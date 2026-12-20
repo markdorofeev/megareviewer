@@ -1,0 +1,1476 @@
+{
+  "project": "gitlab-org/cli",
+  "iid": "4756",
+  "title": "feat(artifact-central): use the job's token for login --dnf",
+  "description": "## Description\n\n`glab artifact-central login --dnf` now gets its token through `artifactcentral.Obtain`, like every other login: `ARTIFACT_CENTRAL_TOKEN`, then the CI/CD ID token, then `CI_JOB_TOKEN`, and otherwise the token stored in glab's configuration. `--require-build-attribution` and `ARTIFACT_CENTRAL_REQUIRE_BUILD_ATTRIBUTION=true` now work with `--dnf`.\n\nThis is option 2 of the work item. Option 3, carrying the attribution through the refresh timer, is not possible from the client:\n\n- Rails copies the `gitlab.job` claim from a verified ID token into the minted token (`token_issuer.rb`), refuses an ID token older than 15 minutes (`ci_id_token.rb`, `MAX_AGE`), and caps an attributed token at the ID token's expiry, the job timeout (`id_token_ttl_ceiling!`).\n- Neither Rails nor Artifact Registry can renew a token and keep its claims, and ADR-020 (constraints 3 and 5) rules it out.\n- Artifact Registry records build attribution on publishes only. On an RPM pull, it only sets the `auth_method` usage label.\n\n### Behaviour\n\n- **A token from the job:**\n  - `--dnf` installs no refresh timer, and the output says why.\n  - A timer an earlier login installed stays, and the login warns that its next run replaces the token with one that has no build attribution.\n  - When build attribution is required, the login refuses such a timer before any exchange, unless `--no-refresh-timer` removes it.\n  - The stored-credential client is built only when `Obtain` falls back to it, so root's configuration for the host can't fail a login that has the job's credentials. The signing keys come through the unauthenticated registry client.\n- **`--dnf --refresh`:** still exchanges only through the stored-credential client, even in a job, and fails with the reason when build attribution is required.\n- **`--duration`:** stays ignored for `--dnf`. An exchanged job token lasts until the job's timeout, at most 12 hours.\n- **The timer path checks:** the checks on the glab binary and configuration directory still run before any exchange when no job credentials are present. With job credentials, they run after `Obtain`, and only when it fell back to the stored credential.\n- **`--no-refresh-timer`:** removes the timer before the repository and token are written, so a failed removal leaves nothing written.\n- **`--apt`:** stops printing its timer suggestion for a token from the job.\n- **Not covered, CI auto-login:** with `GLAB_ENABLE_CI_AUTOLOGIN=true` and neither an ID token nor `ARTIFACT_CENTRAL_TOKEN`, the stored-credential client can authenticate with `CI_JOB_TOKEN`. That token doesn't count as the job's (`FromJob` stays false), so `--dnf` still installs a timer for it, as it did before this change.\n- **Logins outside a job:** unchanged.\n\n### Changes\n\n- `Outcome.FromJob` and `HasJobCredentials()` in `internal/api/artifactcentral`.\n- `runDNF` is split into `refreshDNF` and `loginDNF`. `checkDNFAttribution` and `checkTimerPaths` are new, and `docker.go` now shares the `obtainError` mapping.\n- The help text is updated, and `docs/source/artifact-central/login.md` is regenerated.\n\n### Changed tests\n\n`TestLogin_DNF_RequiredBuildAttributionIsReportedBeforeThePreflight` pinned the refusal of build attribution for every `--dnf` login, which this change removes on purpose. Two tests replace it:\n\n- `TestLogin_DNF_InvalidRequireBuildAttributionIsReportedBeforeThePreflight` keeps the ordering check for an invalid value.\n- `TestLogin_DNF_RefreshRefusesRequiredBuildAttribution` pins the refresh refusal.\n\n`TestLogin_DNF_RequiredBuildAttribution` now expects `Obtain`'s error.\n\n## Related Issues\n\nResolves https://gitlab.com/gitlab-org/cli/-/work_items/8871\n\n## How has this been tested?\n\n**Output on `main` and on this branch:**\n\n- On `main`, `--dnf --require-build-attribution` fails before any exchange with `--dnf does not support build attribution: it exchanges the token stored in glab's configuration and never presents the job's ID token`.\n- On this branch, in a job with an ID token, it presents the ID token, writes the attributed token, and prints `Nothing refreshes the token: it came from this CI/CD job's credentials, which a timer running outside the job does not have.` (`TestLogin_DNF_RequiredBuildAttributionWithAnIDToken`).\n\n**New tests in `dnf_job_test.go`:**\n\n- each source of the token (ID token, `ARTIFACT_CENTRAL_TOKEN`, the `CI_JOB_TOKEN` fallback) and `--duration` ignored in a job;\n- a timer an earlier login installed: kept with a warning, refused when build attribution is required, and removed with `--no-refresh-timer`;\n- the timer path checks: skipped for a token from the job, and run after a fallback to the stored credential;\n- the refresh ignoring the job's credentials.\n\n**Other new tests:**\n\n- `TestLogin_Apt_JobTokenSuggestsNoTimer` for `--apt`;\n- `FromJob` assertions on each `Obtain` tier, and `TestHasJobCredentials`.\n\n**Commands run:**\n\n```shell\ngo test ./internal/api/artifactcentral/... ./internal/commands/artifactcentral/... ./internal/commands/auth/...\nmake lint\ngo run ./scripts/comment-overlap -threshold 1.0 -max-findings 0 ./cmd/... ./internal/...\nmake gen-docs\nlefthook run pre-push\n```\n\n`lefthook run pre-push` ran on push: build, go-lint, go-test (1687 tests), check-generated, markdownlint, rumdl, vale and lychee all passed.\n\n## Checklist\n\n- [ ] This merge request meets the [merge request expectations](https://gitlab.com/gitlab-org/cli/-/blob/main/CONTRIBUTING.md#merge-request-expectations): I am the author, it links an agreed issue I am assigned to (unless it is a trivial fix), it is small and focused, it adds tests for new behavior, it shows that it works, I ran `make check`, and I disclosed any AI-generated content.",
+  "createdAt": "2026-12-15T17:40:14Z",
+  "mergedAt": "2026-12-16T13:28:01Z",
+  "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4756",
+  "author": {
+    "username": "10io"
+  },
+  "diffRefs": {
+    "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+    "headSha": "e613249d0d1721581430af1aa96f714718646edd",
+    "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+  },
+  "diffStatsSummary": {
+    "additions": 723,
+    "deletions": 118,
+    "fileCount": 14
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "dmeshcharakou"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "e613249d0d1721581430af1aa96f714718646edd",
+        "committedDate": "2026-12-16T13:27:35+01:00",
+        "authoredDate": "2026-12-16T13:27:35+01:00"
+      },
+      {
+        "sha": "5738c7189c44c7f19d62811875d6b35f24b156d4",
+        "committedDate": "2026-12-16T13:27:04+01:00",
+        "authoredDate": "2026-12-16T13:27:04+01:00"
+      },
+      {
+        "sha": "2ce36875784e23fd111341c89bef9bac7ca2f390",
+        "committedDate": "2026-12-16T13:26:56+01:00",
+        "authoredDate": "2026-12-16T13:26:56+01:00"
+      },
+      {
+        "sha": "96c6491d6c9f92629b4cc8687c0e7b693e58930a",
+        "committedDate": "2026-12-16T11:23:38+01:00",
+        "authoredDate": "2026-12-16T11:23:38+01:00"
+      },
+      {
+        "sha": "a68f58e87a40b9f90d068f0eff6a2e82c7bb627f",
+        "committedDate": "2026-12-16T11:05:00+01:00",
+        "authoredDate": "2026-12-16T11:05:00+01:00"
+      },
+      {
+        "sha": "c7386a8c850f4df730bac8e79161755a28345401",
+        "committedDate": "2026-12-16T10:35:53+01:00",
+        "authoredDate": "2026-12-16T10:35:53+01:00"
+      },
+      {
+        "sha": "753062759119efe588a1dfbef258be50611ee23a",
+        "committedDate": "2026-12-16T09:56:04+01:00",
+        "authoredDate": "2026-12-16T09:56:04+01:00"
+      },
+      {
+        "sha": "a20b7fb190eee3cb1e4793a452b3490b7d6e6516",
+        "committedDate": "2026-12-15T18:37:40+01:00",
+        "authoredDate": "2026-12-15T18:37:40+01:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/d6ea060db46f3d80b925e1988fc2bc1d310be0bb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492157196",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-15T17:40:14Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a32a48afbdcc5ccca82f20e6d2fe4c0ed3fe4ab8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492157302",
+            "body": "assigned to @10io",
+            "createdAt": "2026-12-15T17:40:15Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4f0734d296ec362e2f804bd08b4a0000497e8c00",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492158027",
+            "body": "started session [13447970](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13447970) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T17:40:20Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6d568066ec9380d33239a409d0adf6c0d54a323e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492158186",
+            "body": "started session [13447964](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13447964) triggered by @10io",
+            "createdAt": "2026-12-15T17:40:21Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1f9b7695a1ab8be8d8f0000d2698149a67c58e9b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492159864",
+            "body": "completed session [13447964](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13447964)",
+            "createdAt": "2026-12-15T17:40:30Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/acab287918967bf0aa4de23bf11d4cca34f9f29f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492169703",
+            "body": "completed session [13447970](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13447970)",
+            "createdAt": "2026-12-15T17:41:30Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c03472d9001233d2d9a14fa205942eb14b6aa8f5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492283639",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- A strict `--dnf` login only works when `FromJob` is set, so skipping the timer path check in validate is safe.\n- The `docker.go` switch to `obtainError` still maps `LegacyExchangeError` to the same hint as before.\n- The regenerated `login.md` matches the new Long text, the environment annotation and the `--duration` help.",
+            "createdAt": "2026-12-15T17:54:38Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4188fa7183a42f53e4dfe8564fbfa6dccd11f56d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492283802",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-15T17:54:38Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3c77c56ca3713359a7534ab57d42829c492b0cdf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497531130",
+            "body": "added 1 commit\n\n<ul><li>753062759119efe588a1dfbef258be50611ee23a - fix(artifact-central): say why a job&#39;s token gets no refresh timer</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4756/diffs?diff_id=2282875969&start_sha=a20b7fb190eee3cb1e4793a452b3490b7d6e6516)",
+            "createdAt": "2026-12-16T08:56:57Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ac0bfa33069167fdaf5c195d9d22554583022fac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497531509",
+            "body": "started session [13493534](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13493534) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T08:57:00Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/572cf0d1a5e79f105b5fd5793723395eea065874",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497532507",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T08:57:07Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/182bb4f46a3b9ca3b6a840a458e23172003b4726",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497540097",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-16T08:58:10Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cb0ee3d6122a2fe29faedb6fb3a814577a972195",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497540317",
+            "body": "completed session [13493534](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13493534)",
+            "createdAt": "2026-12-16T08:58:12Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/de7951ad7e859d76a3cca43afeabb0696cd08d53",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497592438",
+            "body": "Hello @dmeshcharakou ! :wave: \n\nDo you have review capacity for this one? It's adding ID tokens support (which brings build data support) to dnf/apt login commands.\n\nThanks! :bow:",
+            "createdAt": "2026-12-16T09:04:28Z",
+            "system": false,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ca33f954293f4c20dfe5559ced8d00be553f2cba",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497592471",
+            "body": "requested review from @dmeshcharakou",
+            "createdAt": "2026-12-16T09:04:29Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/53540ebb39080f7e0732c3c680bed981f4d3e564",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497775723",
+            "body": "My comment is about the error text that `--dnf` shows when the fallback to the stored credential fails inside a CI/CD job.",
+            "createdAt": "2026-12-16T09:24:32Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7908240793fcb57d4e1200e8ff24151b33951e03",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T13:10:31Z",
+      "resolvedBy": {
+        "username": "10io"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4497775652",
+            "body": "In a CI/CD job, a failed fallback to the stored credential now shows an error that contradicts the new behavior. `obtainError` hands `LegacyExchangeError` to `exchangeError` with `dnfExchange`, whose `failure` text still says \"--dnf reads only the token stored in glab's configuration\". Its `readers` text still makes the hint say \"--dnf does not read the environment\". With this MR, `--dnf` reads `ARTIFACT_CENTRAL_TOKEN` and `ARTIFACT_CENTRAL_ID_TOKEN` from the environment, and the help text now says \"unless the token comes from a CI/CD job's credentials\". The fallback runs in a job when `ARTIFACT_CENTRAL_TOKEN` is unusable or names another host, so a user there gets a message that disagrees with `--help`. Should `dnfExchange` say that only the stored-credential fallback failed?",
+            "createdAt": "2026-12-16T09:24:33Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 273,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "753062759119efe588a1dfbef258be50611ee23a",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4497850415",
+            "body": "blocking: (correctness) Agreed, I think this one needs a fix before merge. I hit the same case: in a job with an expired `ARTIFACT_CENTRAL_TOKEN` and no ID token, `Obtain` warns about the env token, and then the error says \"--dnf reads only the token stored in glab's configuration\". The text lives in `dnfExchange` at `login.go:982-986`, outside the diff, and only `refreshDNF` still matches it.\n\nPerhaps it might be a good idea to give `loginDNF` its own `exchangeConsumer` that says the fallback to the stored credential failed, and keep `dnfExchange` for the refresh. `TestLogin_DNF_IgnoresTheEnvironmentToken` would move with it.",
+            "createdAt": "2026-12-16T09:32:23Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 273,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "753062759119efe588a1dfbef258be50611ee23a",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4497915898",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4756/diffs?diff_id=2282987885&start_sha=753062759119efe588a1dfbef258be50611ee23a#91683b85d972738af9e21fd43474d9a9cebbdc48_273_273)",
+            "createdAt": "2026-12-16T09:38:59Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 273,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "753062759119efe588a1dfbef258be50611ee23a",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4497917480",
+            "body": "note: Fixed in c7386a8c8: `dnfExchange` is now two consumers. The login path says `--dnf` reads only the stored token \"unless the token comes from a CI/CD job's credentials\", and its hint says `--dnf` does not read the variable from the environment. The `--refresh` path keeps the old text, since it never reads a job's credentials. The operator chose this fix.\n\n_🤖 AI-generated comment, verified by the operator._",
+            "createdAt": "2026-12-16T09:39:08Z",
+            "system": false,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 273,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "753062759119efe588a1dfbef258be50611ee23a",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/762b9877d7fb61d335d2d0a9610bd94aaab9a4cf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497775746",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T09:24:33Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8baf66981f914fe90b8f808167759655172e9bd0",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T13:07:14Z",
+      "resolvedBy": {
+        "username": "dmeshcharakou"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4497850390",
+            "body": "blocking: (correctness) In a CI/CD job, `--dnf` can still fail on root's stored config before it tries the job's token.\n\n> func() (*api.Client, error) { return apiClient, nil }\n\n`apiClient` is built from `credHelperApiClient` at line 236, before `Obtain` runs. If root's config has an entry for the `CI_SERVER_URL` host with `is_oauth2: true` and no token, or a token missing from the keyring, the login stops there. I tried it in a small test with an ID token set, and it fails with \"OAuth2 authentication is configured ... but no access or refresh token was found\". `--docker` avoids this because it builds the client inside the `Legacy` closure.\n\nSo a job can still need `sudo glab auth login`, though the help text now says it does not.\n\nI think we can build that client lazily in the `Legacy` closure, as `docker.go` does, and fetch the keys with a client that sends no credential, like `registryAPIClient`. What do you think?",
+            "createdAt": "2026-12-16T09:32:23Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 267,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "c7386a8c850f4df730bac8e79161755a28345401",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4498180031",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4756/diffs?diff_id=2283061976&start_sha=c7386a8c850f4df730bac8e79161755a28345401#91683b85d972738af9e21fd43474d9a9cebbdc48_267_266)",
+            "createdAt": "2026-12-16T10:06:35Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 267,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "c7386a8c850f4df730bac8e79161755a28345401",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4498182472",
+            "body": "note: Fixed in a68f58e87: `loginDNF` now builds the stored-credential client inside the `Legacy` closure, as `--docker` does, and fetches the signing keys with `registryAPIClient`. A job with an ID token no longer touches root's config for the host. `TestLogin_DNF_JobCredentialsNeedNoStoredCredential` sets an `is_oauth2: true` entry with no token for the job host and logs in with the ID token; it fails with the \"OAuth2 authentication is configured ...\" error before this change. `--dnf --refresh` still exchanges the stored credential, so it is unchanged. The operator treated this as blocking (correctness) and chose your proposed fix.\n\n_🤖 AI-generated comment, verified by the operator._",
+            "createdAt": "2026-12-16T10:06:47Z",
+            "system": false,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 267,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "c7386a8c850f4df730bac8e79161755a28345401",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e8f0540d15f1c6a5e8926f048885cd3e0e508ffe",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497850455",
+            "body": "left review comments",
+            "createdAt": "2026-12-16T09:32:23Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9537099f8d93228eeff7114482e69b53f29b8acc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497915991",
+            "body": "added 1 commit\n\n<ul><li>c7386a8c850f4df730bac8e79161755a28345401 - fix(artifact-central): make the --dnf login error match its job credentials</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4756/diffs?diff_id=2282987885&start_sha=753062759119efe588a1dfbef258be50611ee23a)",
+            "createdAt": "2026-12-16T09:39:00Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e1ad152356a46db76aa7b0ecd49e11979c2cb055",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497916708",
+            "body": "started session [13496308](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13496308) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T09:39:03Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f8217e9ce4b6883b810b70ea28671fc98af4be4b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497925815",
+            "body": "completed session [13496308](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13496308)",
+            "createdAt": "2026-12-16T09:40:11Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ae940a4b4cd5e8688b59cc47f2c2d4a6689a4bad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4498180213",
+            "body": "added 1 commit\n\n<ul><li>a68f58e87a40b9f90d068f0eff6a2e82c7bb627f - fix(artifact-central): build the stored-credential client lazily for login --dnf</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4756/diffs?diff_id=2283061976&start_sha=c7386a8c850f4df730bac8e79161755a28345401)",
+            "createdAt": "2026-12-16T10:06:36Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dcf6f7f8db457815f298256b96a49af6b3c9488f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4498180574",
+            "body": "started session [13498391](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13498391) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T10:06:38Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a641b52bfa74a77caf3cf81da9021081b6530986",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4498197225",
+            "body": "completed session [13498391](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13498391)",
+            "createdAt": "2026-12-16T10:07:59Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/269b3801df95029b2f230b249bd177664ad7f36d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4498318156",
+            "body": "My comment is about test isolation in the new DNF login tests in `dnf_test.go`. Since my last review, the `dnfLoginExchange` doc comment now says how job credentials are handled, so that thread is fixed. Nothing else from that review is still open.",
+            "createdAt": "2026-12-16T10:18:39Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/479a452f2ec087b8dead0b801e1530018d0902db",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T13:10:28Z",
+      "resolvedBy": {
+        "username": "10io"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4498318023",
+            "body": "`TestLogin_DNF_FailedFallbackInAJobNamesTheJobCredentials` calls `clearAmbientTokens` but not `clearJobEnv`, so it picks up the job variables of whatever environment runs it. `--dnf` login now goes through `Obtain`, which reads `ARTIFACT_CENTRAL_ID_TOKEN`, `ARTIFACT_CENTRAL_REQUIRE_BUILD_ATTRIBUTION` and `CI_JOB_TOKEN`. If a runner sets `ARTIFACT_CENTRAL_REQUIRE_BUILD_ATTRIBUTION=true`, `Obtain` fails with \"build attribution is required\" before the fallback this test checks, and the test fails. `tokenexchangetest.ClearJobEnv` exists to prevent exactly this, and `newDNFTest` calls it for every other DNF test. The call has to come before the `t.Setenv` lines for `CI_SERVER_URL` and `ARTIFACT_CENTRAL_TOKEN`, or it blanks them too.\n```suggestion:-0+0\n\tclearAmbientTokens(t)\n\tclearJobEnv(t)\n```",
+            "createdAt": "2026-12-16T10:18:39Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 426,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf_test.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf_test.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "e613249d0d1721581430af1aa96f714718646edd",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4498381403",
+            "body": "note: Fixed in 96c6491d6: the test now calls `clearJobEnv(t)` right after `clearAmbientTokens(t)` and before its own `t.Setenv` lines, so the job variables of the environment running it no longer reach `Obtain`. It failed with `ARTIFACT_CENTRAL_REQUIRE_BUILD_ATTRIBUTION=true` set before the change and passes with it. The operator chose this fix.\n\n_🤖 AI-generated comment, verified by the operator._",
+            "createdAt": "2026-12-16T10:25:00Z",
+            "system": false,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 426,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf_test.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf_test.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "e613249d0d1721581430af1aa96f714718646edd",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/de1bcd2d7eb3a7f24d9a68ad11eaa2a880a1ece7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4498318213",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T10:18:40Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/32cc877c76d0f60fced982a64b0cbc948c492048",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4498380166",
+            "body": "added 1 commit\n\n<ul><li>96c6491d6c9f92629b4cc8687c0e7b693e58930a - test(artifact-central): isolate the --dnf fallback error test from job variables</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4756/diffs?diff_id=2283117063&start_sha=a68f58e87a40b9f90d068f0eff6a2e82c7bb627f)",
+            "createdAt": "2026-12-16T10:24:53Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0456ca9a54d4f341d65c1e59e6d83d8b66ddd678",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4498380508",
+            "body": "started session [13499763](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13499763) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T10:24:56Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/aed5f50a03636c4a3ab8aa9036ae891d92a311ef",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4498394519",
+            "body": "completed session [13499763](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13499763)",
+            "createdAt": "2026-12-16T10:26:08Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/262a590773a6c6e28ada57f56b9dab93bb3e571a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4498402842",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, both earlier threads are fixed: the `--dnf` error wording and the order of `clearJobEnv(t)` in the test. Nothing from them still stands.\n\n- `clearJobEnv` runs before the test sets its own variables, so those values are not blanked.\n- `ClearJobEnv` blanks `ARTIFACT_CENTRAL_REQUIRE_BUILD_ATTRIBUTION` and the ID token variables `Obtain` reads for `--dnf`.\n- Only the `--dnf` login error uses the new job-credentials wording. The refresh error keeps the old text.",
+            "createdAt": "2026-12-16T10:26:50Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d7ad2b4f596cd3ce03ff4f6a3d6be8e23435fe6b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4498403053",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T10:26:51Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/010aadc7b6f5b3ce1a54d89df53d56999c20661a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4498469894",
+            "body": "requested review from @dmeshcharakou",
+            "createdAt": "2026-12-16T10:33:25Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9cae5976f0123ad251dda0e1ddfb583a9f60de4f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T13:07:16Z",
+      "resolvedBy": {
+        "username": "dmeshcharakou"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4499484749",
+            "body": "blocking: (correctness) Under CI auto-login, the stored-credential path can also use the job's `CI_JOB_TOKEN`, and `FromJob` stays false then.\n\n`credHelperApiClient` (`login.go:332`) uses `WithoutTokenFromEnvironment()`, but that option leaves `job_token` alone (`client.go:416`), and `job_token` maps to `CI_JOB_TOKEN` when auto-login is on (`config_mapping.go:22`). So in a job with auto-login and no ID token, `obtainLegacy` sends the job token and returns `FromJob=false`.\n\nSo `--dnf` can still install a timer for a token from the job, which is the case this MR wants to stop. And this comment, the `HasJobCredentials` doc and \"A refresh never reads a job's credentials\" (`login.go:981`) describe the set as complete. This was already the case before the MR, but the new text now claims otherwise.\n\nI think we can either count that case in `FromJob`, or say in the comments and the description that it is not covered. What do you think?",
+            "createdAt": "2026-12-16T12:18:08Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 99,
+              "oldLine": null,
+              "newPath": "internal/api/artifactcentral/idtoken.go",
+              "oldPath": "internal/api/artifactcentral/idtoken.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "e613249d0d1721581430af1aa96f714718646edd",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4499608240",
+            "body": "note: Fixed in 2ce368757: the `Outcome.FromJob` and `HasJobCredentials` docs and the comment above `dnfRefreshExchange`/`dnfLoginExchange` no longer claim the job-credential set is complete. They now say that a stored-credential exchange whose client sends `CI_JOB_TOKEN` under CI auto-login is not `FromJob`. The operator chose to correct the claims rather than count that case in `FromJob`, and the MR description now says it is not covered.\n\n_🤖 AI-generated comment, verified by the operator._",
+            "createdAt": "2026-12-16T12:30:20Z",
+            "system": false,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 99,
+              "oldLine": null,
+              "newPath": "internal/api/artifactcentral/idtoken.go",
+              "oldPath": "internal/api/artifactcentral/idtoken.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "e613249d0d1721581430af1aa96f714718646edd",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c95c3e35d7a16b7a4052cb02134e7455dcc2174d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T13:07:19Z",
+      "resolvedBy": {
+        "username": "dmeshcharakou"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4499484940",
+            "body": "blocking: (correctness) With build attribution required and `--no-refresh-timer`, the token is written here before the old timer is removed.\n\nIf `removeRefreshTimer` then fails (line 297), the repo file already holds the attributed token and the timer stays enabled. The command exits non-zero, but the help text says \"The command then writes nothing and exits with an error\" (`login.go:511`).\n\nSo the next timer run replaces the attributed token with one that has none, and that is the thing strict mode should prevent.\n\nPerhaps it might be a good idea to remove the timer before `dnfTarget.login` in the `--no-refresh-timer` case?",
+            "createdAt": "2026-12-16T12:18:09Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 297,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "e613249d0d1721581430af1aa96f714718646edd",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4499608612",
+            "body": "note: Fixed in 5738c7189: with `--no-refresh-timer`, the timer is now removed before the repository and token are written, so a failed removal returns an error and leaves nothing configured. The error no longer says the repository was configured, and `Removed <unit>.timer.` now prints before `Configured dnf repository ...`. `TestLogin_DNF_NoRefreshTimerRemovalFailureWritesNothing` makes `systemctl disable --now` fail and asserts that no repo file or token is written. The operator chose this fix; it applies to every `--no-refresh-timer` login, not only strict ones.\n\n_🤖 AI-generated comment, verified by the operator._",
+            "createdAt": "2026-12-16T12:30:22Z",
+            "system": false,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 297,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "e613249d0d1721581430af1aa96f714718646edd",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/37d4ec037fe6db0da44622cca0bc3a36e69da31d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T13:07:22Z",
+      "resolvedBy": {
+        "username": "dmeshcharakou"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4499485022",
+            "body": "blocking: (correctness) The usual CI case, a job container without systemd, has no test for its output.\n\nIf I move `case !o.dnfTarget.host.systemdBooted()` above this arm, the whole suite still passes. Every job test that checks output uses `withSystemdExec`. The one job test without systemd, `TestLogin_DNF_JobTokenIgnoresDuration`, checks nothing about the timer message.\n\nSo a regression would show job users \"This host is not running systemd ... run this command again\" in place of the job message, and no test would catch it.\n\nI think we can add one test: a job with an ID token on a host without systemd, checking that stdout says the token came from the job and stderr does not say \"not running systemd\". I tried it locally: it passes on this branch and fails with the arms swapped.",
+            "createdAt": "2026-12-16T12:18:10Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 307,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "e613249d0d1721581430af1aa96f714718646edd",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4499609090",
+            "body": "note: Fixed in e613249d0: added `TestLogin_DNF_JobTokenOnAHostWithoutSystemdSaysItCameFromTheJob`, a job login with an ID token on a host without systemd. It asserts stdout says the token came from the job's credentials and stderr does not contain \"not running systemd\". It checks that the unit directory was not created instead of using `assertJobLogin`, whose `assertNoUnits` needs a directory that only exists on a systemd host. The operator chose to add it as you described.\n\n_🤖 AI-generated comment, verified by the operator._",
+            "createdAt": "2026-12-16T12:30:25Z",
+            "system": false,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 307,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/dnf.go",
+              "oldPath": "internal/commands/artifactcentral/login/dnf.go",
+              "diffRefs": {
+                "baseSha": "99aabd2074f19fb56faa451e33d891523cc8e21a",
+                "headSha": "e613249d0d1721581430af1aa96f714718646edd",
+                "startSha": "770a65a60b1900e4d1352270b04168f3cb98816f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6ce11950ef62612cf936a1c98604c2c36443a2c7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499485096",
+            "body": "left review comments",
+            "createdAt": "2026-12-16T12:18:10Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/07c70c0f0ec08240b573741d82d8f594740fe647",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499602183",
+            "body": "added 3 commits\n\n<ul><li>2ce36875784e23fd111341c89bef9bac7ca2f390 - chore(artifact-central): stop the comments claiming the job-credential set is complete</li><li>5738c7189c44c7f19d62811875d6b35f24b156d4 - fix(artifact-central): remove the refresh timer before configuring the dnf repository</li><li>e613249d0d1721581430af1aa96f714718646edd - test(artifact-central): cover the job message on a host without systemd</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4756/diffs?diff_id=2283444064&start_sha=96c6491d6c9f92629b4cc8687c0e7b693e58930a)",
+            "createdAt": "2026-12-16T12:29:47Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/74625f173062e1ee603e2cf1c4b4fa23803de83f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499602574",
+            "body": "started session [13510372](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13510372) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T12:29:50Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e2498424a0d68ea3f116f88cb39393f45c312496",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499602584",
+            "body": "started [review session 13510368](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13510368) and will let you know when it&#39;s finished",
+            "createdAt": "2026-12-16T12:29:50Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bb9317eb01e1a9c9de7125e1d541fd191c0047f5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499606582",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T12:30:12Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ca448033b505ab2ce26699ae4ebe36e78796a72e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499615809",
+            "body": "completed session [13510372](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13510372)",
+            "createdAt": "2026-12-16T12:31:09Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f204b630273ca2f187d4f953ad5fb6b99bd4510c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499685928",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, both earlier threads are fixed: the `--dnf` fallback error is now accurate, and the test clears job variables. Nothing from that review is still open.\n\n- `--no-refresh-timer` removes the timer only after `Obtain` succeeds, before any file is written.\n- `Obtain` sets `FromJob` only on the job-credential paths, matching the new comments.\n- The job-token-without-systemd test relies on the unit directory never existing on the test host.",
+            "createdAt": "2026-12-16T12:37:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/085d5a7d43d2a0a5d699ee6bb318c005d927778e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499686000",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T12:37:56Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/64c9cf9704c4d4434397852fb8634ae56c90b251",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499695062",
+            "body": "requested review from @dmeshcharakou",
+            "createdAt": "2026-12-16T12:38:48Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2cfa6e7b6d09a69a3723d529eff1f88331f48092",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499989456",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-16T13:10:31Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0a2d0933f1040570f8538fa3fefb737691e629ad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500033724",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T13:15:18Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c9530097b15f80d0deaaa8f5a947dd75f8e96da8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500033978",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+            "createdAt": "2026-12-16T13:15:20Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5b62c2e256c7fe41be785083e5cc220c4040f1d6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500161394",
+            "body": "mentioned in commit 278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b",
+            "createdAt": "2026-12-16T13:28:01Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

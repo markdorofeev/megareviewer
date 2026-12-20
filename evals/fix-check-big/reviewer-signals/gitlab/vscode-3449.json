@@ -1,0 +1,1673 @@
+{
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3449",
+  "title": "fix: cancel OAuth token refresh retries and stop on revoked tokens",
+  "description": "## Description\n\nWhen an OAuth token refresh failed, `TokenRefreshService` started a retry loop that nothing could cancel:\n\n- The loop kept running after the account was removed, logging `Account with id … doesn't exist`.\n- Every account change started another loop for the same account.\n- A revoked refresh token was retried forever, and the user was never told.\n\nThis MR keeps one scheduled refresh per account and reconciles it on every account change:\n\n- **Cancellable retries:** removing the account or disposing the service cancels its pending refresh. An account whose token didn't change keeps its pending refresh and backoff, so unrelated account changes no longer stack loops. Results of a refresh that was cancelled or replaced while in flight are ignored.\n- **Backoff:** a failed refresh is retried after 1s, doubling up to 60s. This replaces `ExponentialBackoffCircuitBreaker`, which has no way to cancel its timer.\n- **Revoked tokens:** when GitLab rejects the same refresh token twice in a row, the user gets the re-authenticate prompt once, and the account isn't refreshed again until it changes.\n  - The first rejection is retried because, with two VS Code windows open, both refresh at the same moment. GitLab rejects the slower one before the other window has saved the new token, and the retry picks that token up.\n- **Timing:** the refresh runs 40s before expiry, when `refreshIfNeeded` considers the token due. Both now use `getMsUntilRefresh`; previously the timer fired at expiry.\n- **Other windows:** a window that finds the token already refreshed by another window schedules its next refresh from the new expiry. Previously it never refreshed again.\n- **One prompt per account:** `promptReauthentication` is extracted from `validateAccounts` and skips an account that already has a prompt open, so the startup check and the refresh service don't both prompt.\n\n## Related Issues\n\nPart of #2361\n\n## How has this been tested?\n\n- [ ]\n\n* `token_refresh_service.test.ts` covers cancellation on removal and dispose, no stacking on account changes, the backoff, the retry after another window's refresh, and the prompt after two rejections. 4 of its tests fail on the previous implementation.\n* Manually in the Extension Development Host with a gitlab.com OAuth account, and `SMALL_GRACE_DURATION_JUST_TO_BE_SURE` set to `7170` so the token is refreshed every \\~30s:\n  - Each refresh schedules exactly one next refresh.\n  - Offline, retries back off from 1s to 60s, removing another account doesn't reset them, and refreshing resumes once back online.\n  - Removing the account while offline stops its retries, with no `Account with id … doesn't exist` errors.\n  - After revoking the app on gitlab.com: one prompt; **Ignore Error** stops further attempts; a reload shows one prompt; **Re-authenticate** followed by cancelling sign-in leaves no errors.\n  - Two windows over 5+ refresh cycles: no re-authenticate prompt.\n\n* [ ] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide)\n* [ ] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\n### What CHANGELOG entry will this MR create?\n\n- [x] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feat: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] None - other non-user-facing changes",
+  "createdAt": "2026-10-28T21:15:07Z",
+  "mergedAt": "2026-11-23T21:23:57Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3449",
+  "author": {
+    "username": "juhee.lee"
+  },
+  "diffRefs": {
+    "baseSha": "99004e03892b85ca8cb0d95e5614d3e216b81db9",
+    "headSha": "2c0de664275501523f5ef162ff38a048457218a3",
+    "startSha": "c79cf8c8318eeb57625366ea431b5277cd7dc101"
+  },
+  "diffStatsSummary": {
+    "additions": 515,
+    "deletions": 123,
+    "fileCount": 6
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "dbernardi"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "2c0de664275501523f5ef162ff38a048457218a3",
+        "committedDate": "2026-11-16T14:26:05-07:00",
+        "authoredDate": "2026-11-16T14:13:13-07:00"
+      },
+      {
+        "sha": "86a926203792e63486061e04044cf027a8f6042d",
+        "committedDate": "2026-11-09T17:20:40-07:00",
+        "authoredDate": "2026-11-09T17:15:26-07:00"
+      },
+      {
+        "sha": "c952f47b54fc166be501636e72573b5b12a86e83",
+        "committedDate": "2026-11-09T17:20:38-07:00",
+        "authoredDate": "2026-11-06T14:30:26-07:00"
+      },
+      {
+        "sha": "4b3eaf44157a4ffeba905c54564815fb0aeaeae0",
+        "committedDate": "2026-11-09T17:19:27-07:00",
+        "authoredDate": "2026-10-26T13:33:59-07:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/8676557d307d351b67afa9903751e2b90d5e7920",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4111557775",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-10-28T21:15:07Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0ac3817eef3fadd0c23577343b59f39e366f2d33",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4111557780",
+            "body": "assigned to @juhee.lee",
+            "createdAt": "2026-10-28T21:15:07Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ea5e4ce72bebe1bf6bc2448b362760aeecb0d7df",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4111557986",
+            "body": "started session [10235996](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10235996) triggered by @juhee.lee",
+            "createdAt": "2026-10-28T21:15:10Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/82912dfc5cf92cbb0816859bdf1b7b844a30cb59",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4111560443",
+            "body": "mentioned in merge request !3450",
+            "createdAt": "2026-10-28T21:15:33Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/27fc73fbeebfed0f4e9fcdf7cbad00fb5ba0a709",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4111563844",
+            "body": "completed session [10235996](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10235996)",
+            "createdAt": "2026-10-28T21:16:09Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/87e956681823e11161bb46a72154e14b5e8baae6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4111812754",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nI reviewed the OAuth refresh rework in detail, tracing `TokenRefreshService`'s scheduling/cancellation map, the backoff and \"superseded\" guards, the two-rejections-in-a-row re-authentication flow, and the extracted `promptReauthentication` dedup logic, cross-checking each against the new test suite and the callers in `token_exchange_service.ts` and `validate_accounts.ts`. The change is solid and the one item I flagged is a low-confidence, pre-existing-pattern robustness nit, so this should be quick to merge once the author has a chance to glance at it.\n- Checked `#handleAccountsChange`'s cancel/reschedule split against removal, no-op, and \"unrelated change\" test cases — behavior matches.\n- Verified the two-consecutive-`invalid_grant` prompt logic and its reset on success against the \"wasRejected\" state machine — consistent with described intent.\n- Confirmed `getMsUntilRefresh` refactor preserves `needsRefresh` semantics and is used consistently by both scheduling and refresh-timing logic.",
+            "createdAt": "2026-10-28T21:58:03Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/527944bbfde93b53231e126bb45c2d43fa16dc61",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4111812842",
+            "body": "approved this merge request",
+            "createdAt": "2026-10-28T21:58:04Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dae081b6df66db8f1a41ecb5374f9281fd9147e2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4112254449",
+            "body": "changed the description",
+            "createdAt": "2026-10-28T23:33:21Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f6f52a8424d685fae3d0b36a1602acdb269f3a6c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4112376887",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@peterhegman` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/peterhegman) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/peterhegman.png){width=12} (UTC-7, same timezone as author) | `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-7, same timezone as author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/17558686599) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-10-28T23:45:28Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fc0932811e41128ab16889c2abfc95e93c9f888c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4112496862",
+            "body": "added 1 commit\n\n<ul><li>6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad - fix: cancel OAuth token refresh retries and stop on revoked tokens</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3449/diffs?diff_id=2148703830&start_sha=a7276357f66ac834aabc2a984dfcd3a7e7e50e2c)",
+            "createdAt": "2026-10-29T00:10:52Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/82aa7c75fb1344e4eb24abded304f93c827730ac",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-10T05:47:55Z",
+      "resolvedBy": {
+        "username": "dbernardi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4112499977",
+            "body": "@dbernardi Can you please review this MR?",
+            "createdAt": "2026-10-29T00:11:25Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4145162705",
+            "body": "Adding to my to-do list for today :sunglasses:",
+            "createdAt": "2026-11-02T21:36:19Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4155981332",
+            "body": "Hey @juhee.lee! Sorry for the delay, I had some :robot:'s handle a review on this and I double checked what was going on. There are a few outstanding things that I think you should take a look at before we merge this.\n\n---\n\nI did not have a chance to test this locally, but will add that to my to-dos in the morning!",
+            "createdAt": "2026-11-04T01:51:36Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4181368337",
+            "body": "@dbernardi Addressed the feedbacks! Please take another look at it :bow:",
+            "createdAt": "2026-11-06T21:32:12Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5417599e1560d4fe552eb5bc2a3f1321427da536",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4112500307",
+            "body": "requested review from @dbernardi",
+            "createdAt": "2026-10-29T00:11:30Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3166574df0827057f673e4e55580b1f146ee88c4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4121317064",
+            "body": "<!-- triage-ops plan-mr-review-nudge-dbernardi -->\n⏳ @dbernardi: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-10-30T00:29:25Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/24a09e0a791a86df18e5164e5e9c055c1ec12292",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4136840748",
+            "body": "<!-- triage-ops plan-mr-review-nudge-dbernardi -->\n⏳ @dbernardi: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\ncc @juhee.lee\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-11-02T00:26:52Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e114518605ed8b8af2d7fe109f5649fd3967ed10",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4145162820",
+            "body": "resolved all threads",
+            "createdAt": "2026-11-02T21:36:21Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/09106cc296ddfbc09246ce3ec2d0ff2c508879a9",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-10T05:38:28Z",
+      "resolvedBy": {
+        "username": "dbernardi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4155980104",
+            "body": "**Non-blocking, pre-existing:** the two-windows race you describe in `TokenRefreshService` can still produce a prompt here on the first rejection.\n\nOn startup, `validateAccounts(true)` goes through `RefreshingGitLabService` -> `refreshIfNeeded`, which shares the in-flight refresh promise with the scheduled refresh. When VS Code restores two windows with an expired token, the window that loses the race gets `invalid_grant` here and goes straight to `promptReauthentication`, even though the other window saved a good token and the refresh service's own retry succeeds a second later. If the user then clicks **Re-authenticate**, `removeAccount` deletes the now-valid account from shared storage for both windows.\n\nSince `promptReauthentication` is shared now, would it make sense to give this path the same \"retry once before prompting\" treatment (or leave prompting on `invalid_grant` to the refresh service only)? Fine as a follow-up if you'd rather keep this MR scoped.",
+            "createdAt": "2026-11-04T01:51:22Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 78,
+              "oldLine": null,
+              "newPath": "src/desktop/commands/validate_accounts.ts",
+              "oldPath": "src/desktop/commands/validate_accounts.ts",
+              "diffRefs": {
+                "baseSha": "99004e03892b85ca8cb0d95e5614d3e216b81db9",
+                "headSha": "2c0de664275501523f5ef162ff38a048457218a3",
+                "startSha": "c79cf8c8318eeb57625366ea431b5277cd7dc101"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4181366429",
+            "body": "Fixed. At startup (`validateAccounts(true)`), a rejected refresh (`invalid_grant`) no longer prompts: `TokenRefreshService` is refreshing the same expired token and only prompts once it has ruled out another window's refresh (see the other thread). So the window that loses the race no longer offers **Re-authenticate** for an account that's fine.\n\nThe **Validate Accounts** command still prompts straight away, and so does a rejected access token (`invalid_token`) at startup. I added `FetchError.isInvalidRefresh()` to tell the two apart.",
+            "createdAt": "2026-11-06T21:31:43Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 78,
+              "oldLine": null,
+              "newPath": "src/desktop/commands/validate_accounts.ts",
+              "oldPath": "src/desktop/commands/validate_accounts.ts",
+              "diffRefs": {
+                "baseSha": "99004e03892b85ca8cb0d95e5614d3e216b81db9",
+                "headSha": "2c0de664275501523f5ef162ff38a048457218a3",
+                "startSha": "c79cf8c8318eeb57625366ea431b5277cd7dc101"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4197612186",
+            "body": "Looks good, thanks. `isInvalidRefresh()` only matches 400 `invalid_grant`, so a 401 `invalid_token` still prompts at startup. **Optional:** a test for that 401 case with `quiet` set to `true` would lock in that only `invalid_grant` is deferred to `TokenRefreshService`.",
+            "createdAt": "2026-11-10T00:16:16Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 78,
+              "oldLine": null,
+              "newPath": "src/desktop/commands/validate_accounts.ts",
+              "oldPath": "src/desktop/commands/validate_accounts.ts",
+              "diffRefs": {
+                "baseSha": "99004e03892b85ca8cb0d95e5614d3e216b81db9",
+                "headSha": "2c0de664275501523f5ef162ff38a048457218a3",
+                "startSha": "c79cf8c8318eeb57625366ea431b5277cd7dc101"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/96e2223373e611659daf2365803ccdd2a8de7b8d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-10T05:38:29Z",
+      "resolvedBy": {
+        "username": "dbernardi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4155980115",
+            "body": "**Non-blocking:** \"never\" might be a bit strong here. Node timers in the extension host don't count system sleep (libuv uses a monotonic clock that pauses while the machine is suspended), so if the laptop sleeps past expiry, the single `setTimeout` from `#schedule` still waits out its remaining delay after wake. Until then the LS keeps the expired token, unless something else in the window calls `refreshIfNeeded` (e.g. `CurrentBranchRefresher` on focus, which only applies when a GitLab project is open). The old timer had the same gap, so this isn't a regression.\n\nA cheap fix could be capping the delay in `#schedule` (say `Math.min(delayMs, 60_000)`) and, when the timer fires before the token is due, just rescheduling against `Date.now()` without calling `refreshIfNeeded`. Happy for this to be a follow-up, or to just soften the comment.",
+            "createdAt": "2026-11-04T01:51:22Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 13,
+              "oldLine": null,
+              "newPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "oldPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad",
+                "startSha": "07cec9f40d6ba50678ce401677c13c3ba25f97d5"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4181361722",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3449/diffs?diff_id=2180139233&start_sha=6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad#fc26fcf6a17f81c7c702d8e9e79ccdf2b61f6c1e_13_12)",
+            "createdAt": "2026-11-06T21:30:38Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 13,
+              "oldLine": null,
+              "newPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "oldPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad",
+                "startSha": "07cec9f40d6ba50678ce401677c13c3ba25f97d5"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4181366450",
+            "body": "Did both:\n\n- The timer now waits at most 60s at a time and, each time it fires, compares `Date.now()` with the scheduled time. It calls `refreshIfNeeded` only once that time has passed, so after the machine sleeps past it, the refresh runs within a minute of waking up.\n- Reworded the comment so it doesn't claim the Language Server never gets an expired token.\n\nOne correction on the cause: it holds on Linux, where libuv's timers use `CLOCK_MONOTONIC` and that stops during suspend. On macOS, libuv has used `mach_continuous_time()` since at least 1.40, which keeps counting during sleep, so an overdue timer fires once the event loop wakes. I haven't checked Windows. The cap is still worth it for Linux and for the overflow in the other thread.",
+            "createdAt": "2026-11-06T21:31:43Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 13,
+              "oldLine": null,
+              "newPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "oldPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad",
+                "startSha": "07cec9f40d6ba50678ce401677c13c3ba25f97d5"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4197612201",
+            "body": "Thanks, this looks good, and thanks for the correction on macOS. I checked that the \"refreshes within a minute of waking up\" test fails without the 60s cap, so it's covering the change.",
+            "createdAt": "2026-11-10T00:16:17Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 13,
+              "oldLine": null,
+              "newPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "oldPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad",
+                "startSha": "07cec9f40d6ba50678ce401677c13c3ba25f97d5"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f40a02021d36dcca00c489a8191f073a7f17c8e2",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-23T20:40:00Z",
+      "resolvedBy": {
+        "username": "dbernardi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4155980132",
+            "body": "**Concern (medium):** a slow token save in another window can look like a revoked token, and then this window's refresh stops for good.\n\nEvery window schedules from the same `expiresAtTimestampInSeconds`, so with several windows open they race on every refresh cycle, not just occasionally. The loser gets one retry after 1s. This branch only counts consecutive rejections, it doesn't check that the second rejection was for the same refresh token. If the winning window hasn't saved the new token within that 1s (busy extension host, a keychain prompt blocking `secrets.store`), the loser is rejected again and prompts \"has expired or been revoked\":\n\n- **Re-authenticate** removes an account whose token was actually fine.\n- **Ignore Error** or dismissing the prompt leaves this window's scheduled refresh stopped. When the other window does save, `reloadCache()` doesn't fire `onDidChange` here (it only fires when the set of account IDs changes, see `account_service.ts`), so `#handleAccountsChange()` never reschedules this account.\n\nCould we remember which `refreshToken` was rejected and, on the second rejection, reload the account and only prompt if that token is still current? A bit of random delay in the scheduled refresh time would also make the windows race less often.",
+            "createdAt": "2026-11-04T01:51:22Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 116,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/token_refresh_service.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad",
+                "startSha": "07cec9f40d6ba50678ce401677c13c3ba25f97d5"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4181361729",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3449/diffs?diff_id=2180139233&start_sha=6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad#117b27d61c3ee38fd49c5b54084ad68e0d4d1be7_116_132)",
+            "createdAt": "2026-11-06T21:30:38Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 116,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/token_refresh_service.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad",
+                "startSha": "07cec9f40d6ba50678ce401677c13c3ba25f97d5"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4181366386",
+            "body": "Done. After a rejection, the service reloads the account and remembers which refresh token is stored. It prompts only when the next attempt is also rejected and the same token is still stored afterwards. If another window saves a new token in the meantime, or a network error comes in between, the count starts over.\n\nI also added up to 10s of random delay to each scheduled refresh. Windows sharing an account usually refresh at different moments now, and the later one's `refreshIfNeeded` finds the token already refreshed.\n\nThe Ignore/dismiss part is handled by !3450: `reloadCache()` fires `onDidChange` when a stored secret changes, so `#handleAccountsChange()` reschedules this window once the other window's token lands.\n\nOne case is left: if the other window takes longer than the 1s retry plus the request to save its token, this window can still prompt. That needs both a race and a slow keychain write.",
+            "createdAt": "2026-11-06T21:31:42Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 116,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/token_refresh_service.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad",
+                "startSha": "07cec9f40d6ba50678ce401677c13c3ba25f97d5"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4197612150",
+            "body": "Thanks, this is a big improvement, and the reload-and-compare logic does what you describe. I walked through the case you mention at the end, and I think the window is a bit wider than \"a slow keychain write\":\n\n- Window B prompts if window A's save lands more than about 1s plus one exchange round trip after the exchange (roughly 1.2 to 1.5s in practice). The 1s retry is the only grace, and it doesn't grow, because B prompts on the second rejection.\n- The jitter only applies to the first scheduled refresh. It doesn't apply to retries, or to `RefreshingGitLabService` callers, which call `refreshIfNeeded` right away. When the save is slow, the windows are also more likely to overlap, so the jitter helps least in exactly that case.\n- If the user clicks **Re-authenticate** on that prompt, the account is removed in every window. If A's save lands while the prompt is open, `removeAccount` can also hit the \"Task cancelled because the GitLab token ... has changed\" assertion in `#validateSecretIsUpToDate`, so the user sees an error on top of losing a valid account.\n\nWould you be open to making the prompt independent of how long the save takes? For example, keep retrying with the existing backoff and only prompt once the same refresh token has been rejected over some minimum span (say 30s). A genuinely revoked token would still prompt within about half a minute, and the race would never prompt. Happy for this to be a follow-up if you'd rather land the rest first.",
+            "createdAt": "2026-11-10T00:16:16Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 116,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/token_refresh_service.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad",
+                "startSha": "07cec9f40d6ba50678ce401677c13c3ba25f97d5"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4248597201",
+            "body": "@dbernardi Makes sense! Thank you for catching this. Since we already have a stacked MR, I decided to address this in this MR.\n\nThe prompt now waits until the same stored refresh token has been rejected for 30s while backing off (1s, 2s, 4s, 8s, 16s), so a revoked token prompts about 31s after the first rejection. If another window stores a new token, or a network error comes in between, the 30s starts over.",
+            "createdAt": "2026-11-16T21:28:22Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 116,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/token_refresh_service.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad",
+                "startSha": "07cec9f40d6ba50678ce401677c13c3ba25f97d5"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4305709995",
+            "body": "Thanks, this resolves it. I walked through the cases I was worried about:\n\n- **Two windows racing:** the losing window now only prompts if the other window's save takes more than about 30s. If the save lands earlier, the next retry's `refreshIfNeeded` sees the new expiry and the loop resets.\n- **Account removed or re-authenticated in another window during the backoff:** `reloadCache()` cancels the entry and `isSuperseded()` drops the in-flight result, so there's no stray prompt or timer.\n- **Token changes or network errors:** both restart the 30s through `trackRejection`, and the tests check this with fake timers.\n\n**Optional:** the description still says \"rejects the same refresh token twice in a row\" and \"the prompt after two rejections\". Worth updating to the 30s behavior before merging.",
+            "createdAt": "2026-11-23T20:39:53Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 116,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/token_refresh_service.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad",
+                "startSha": "07cec9f40d6ba50678ce401677c13c3ba25f97d5"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f3f0ea99ac742b71ce71ad72b3daf48b0177ef28",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-10T05:38:29Z",
+      "resolvedBy": {
+        "username": "dbernardi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4155980743",
+            "body": "**Question:** when another window already refreshed, this reschedules the timer, but nothing in this window fires `onDidChange` (as the comment above says). So the listeners that hand the token to the Language Server in this window keep the old token until something else fires a change.\n\nThis was already the case on `main`, but the updated comment in `token_exchange_service.ts` now says the Language Server \"never gets an expired token\", which doesn't hold for the windows that didn't do the refresh. Would it make sense to have `reloadCache()` fire `onDidChange` when token values change, not only account IDs? That would also let the previous thread recover on its own, since `#handleAccountsChange()` would pick up the new expiry.",
+            "createdAt": "2026-11-04T01:51:23Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 140,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/token_refresh_service.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.ts",
+              "diffRefs": {
+                "baseSha": "99004e03892b85ca8cb0d95e5614d3e216b81db9",
+                "headSha": "2c0de664275501523f5ef162ff38a048457218a3",
+                "startSha": "c79cf8c8318eeb57625366ea431b5277cd7dc101"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4181366415",
+            "body": "!3450 (stacked on this MR) covers this: `reloadCache()` fires `onDidChange` when any stored secret changes, not only when account IDs change. A window that didn't do the refresh picks up the new token on its next `reloadCache()`, and the change reaches its Language Server sync and `TokenRefreshService`.\n\nI also reworded the comment in `token_exchange_service.ts` here, since the \"never gets an expired token\" claim only holds with !3450.",
+            "createdAt": "2026-11-06T21:31:43Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 140,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/token_refresh_service.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.ts",
+              "diffRefs": {
+                "baseSha": "99004e03892b85ca8cb0d95e5614d3e216b81db9",
+                "headSha": "2c0de664275501523f5ef162ff38a048457218a3",
+                "startSha": "c79cf8c8318eeb57625366ea431b5277cd7dc101"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4197612215",
+            "body": "Sounds good, I'm fine with handling this in https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3450+. The reworded comment here works for me.",
+            "createdAt": "2026-11-10T00:16:17Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 140,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/token_refresh_service.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.ts",
+              "diffRefs": {
+                "baseSha": "99004e03892b85ca8cb0d95e5614d3e216b81db9",
+                "headSha": "2c0de664275501523f5ef162ff38a048457218a3",
+                "startSha": "c79cf8c8318eeb57625366ea431b5277cd7dc101"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cab9d0c34803f324724e850cb12f3a597285020d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-10T00:15:30Z",
+      "resolvedBy": {
+        "username": "dbernardi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4155980751",
+            "body": "**Nit (low):** Node fires a `setTimeout` after 1ms when the delay is above `2 ** 31 - 1` ms (about 24.8 days). Before this MR the timer ran once, but now the success path reschedules every time, so a corrupted or very long `expiresAtTimestampInSeconds` would turn into a loop reading the keychain about every millisecond. Not reachable with normal GitLab token lifetimes, but `Math.min(delayMs, 2 ** 31 - 1)` here is a cheap guard.",
+            "createdAt": "2026-11-04T01:51:23Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 120,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/token_refresh_service.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.ts",
+              "diffRefs": {
+                "baseSha": "99004e03892b85ca8cb0d95e5614d3e216b81db9",
+                "headSha": "2c0de664275501523f5ef162ff38a048457218a3",
+                "startSha": "c79cf8c8318eeb57625366ea431b5277cd7dc101"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4181366466",
+            "body": "Covered by the 60s cap from the sleep thread: no single timer is longer than 60s now, so a delay can't go past `2 ** 31 - 1`. Added a test with a token that expires in 30 days.",
+            "createdAt": "2026-11-06T21:31:44Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 120,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/token_refresh_service.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.ts",
+              "diffRefs": {
+                "baseSha": "99004e03892b85ca8cb0d95e5614d3e216b81db9",
+                "headSha": "2c0de664275501523f5ef162ff38a048457218a3",
+                "startSha": "c79cf8c8318eeb57625366ea431b5277cd7dc101"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7fc6a75c37f2341b34107ac9669a44e743554bb9",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-10T05:38:30Z",
+      "resolvedBy": {
+        "username": "dbernardi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4155980757",
+            "body": "A few test gaps in `token_refresh_service.test.ts` for claims in the description:\n\n- Nothing checks that the backoff stops growing at `MAX_RETRY_DELAY_MS` (60s).\n- No test for rejection, then a network error, then a rejection, to show the \"in a row\" count resets.\n- No test removes or replaces the account while `refreshIfNeeded` is still pending, which is the case `isSuperseded()` exists for. \"stops retrying when the account is removed\" removes it during the backoff wait.\n- \"keeps a single retry loop when unrelated account changes happen\" and \"does not retry, even after account changes\" call the change listener with nothing actually changed. A second account being added or removed would exercise the real scenario.\n- No test fires `onDidChange` during the refresh's own `updateAccountSecret()` (what happens in practice) to show only one timer is left.\n\nAlso minor and not a regression: a missing `oauthClientIds` entry or a 401 `invalid_client` still retries every 60s forever without telling the user. Could be a follow-up.",
+            "createdAt": "2026-11-04T01:51:23Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4181366481",
+            "body": "Added a test for each:\n\n- the backoff stays at 60s (`caps the backoff at 60 seconds`);\n- a rejection, then a network error, then a rejection doesn't prompt;\n- the account removed while `refreshIfNeeded` is pending, for both a successful and a failed refresh;\n- the unrelated-change tests now add and remove a second account;\n- `onDidChange` fired from inside the refresh leaves one timer.\n\nThe missing `oauthClientIds` entry and the 401 `invalid_client` still retry silently. I'll leave those for a follow-up so this MR stays scoped.",
+            "createdAt": "2026-11-06T21:31:44Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4197612228",
+            "body": "Thanks for adding these, they all check out. One small thing: GitLab Duo's two suggestions on `token_refresh_service.test.ts` (lines 132 and 151) are still worth applying. I tried removing the `clearTimeout` calls in `#cancel` and `dispose()`, and both of those tests still passed with `expect(clearTimeout).toHaveBeenCalled()`. With `jest.getTimerCount()` they fail as expected. Other tests already cover that behavior, so there's no coverage gap, but those two assertions don't test anything right now.",
+            "createdAt": "2026-11-10T00:16:17Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/36551cb2c84b8c2e75990d7a645db9809b942bf9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155980774",
+            "body": "left review comments",
+            "createdAt": "2026-11-04T01:51:23Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0f5f61ee50c47d564f50ccbf0b2356003ad0853c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4181361768",
+            "body": "added 1 commit\n\n<ul><li>0a69643d191f60b9316161e7d96ec4664fd75db8 - fix: handle token refresh races between windows and after sleep</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3449/diffs?diff_id=2180139233&start_sha=6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad)",
+            "createdAt": "2026-11-06T21:30:38Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d2ae926fcda80a8930c2495cfcfbea436a9a3b9c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4181366262",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@kjamoralin` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/kjamoralin) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/kjamoralin.png){width=12} (UTC-7, same timezone as author) | `@erran` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/erran) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/erran.png){width=12} (UTC+0, 7 hours ahead of author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/18297923340) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-11-06T21:31:40Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2bcf1ca6f2d2520de29323a0769c316acca55906",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4181366497",
+            "body": "left review comments",
+            "createdAt": "2026-11-06T21:31:44Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/87e45c3a727082e5934638aa375175abba7d9aa7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4181423217",
+            "body": "The change is sound: it keeps one cancellable refresh per account, backs off retries, and prompts once for a revoked token. I found only two weak test assertions, and fixing them takes a couple of lines. I traced the supersede checks, the two-rejection prompt logic, the startup quiet path, and the `onDidChange` interactions in the account service, and they hold. There were no earlier discussions to reconcile.",
+            "createdAt": "2026-11-06T21:45:09Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/131b8901e96a684a8b7cef81b75238e79d17173f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-10T05:47:54Z",
+      "resolvedBy": {
+        "username": "dbernardi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4181423151",
+            "body": "This test passes even if removed accounts are never cancelled. `#wait` calls `clearTimeout(undefined)` every time it schedules, so the first `accountsChangeListener()` already satisfies `toHaveBeenCalled()`. Asserting on the remaining timer count checks the cancellation. Only account 2's timer should be left.\n```suggestion:-0+0\n    expect(jest.getTimerCount()).toBe(1);\n```",
+            "createdAt": "2026-11-06T21:45:09Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 132,
+              "oldLine": 80,
+              "newPath": "src/desktop/accounts/token_refresh_service.test.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.test.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "0a69643d191f60b9316161e7d96ec4664fd75db8",
+                "startSha": "4c5ec0fef61628eb386217e0837e6e2c08e36660"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4197609628",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3449/diffs?diff_id=2187042085&start_sha=0a69643d191f60b9316161e7d96ec4664fd75db8#083184a4228be38065ea93f020345c9dc110c039_132_131)",
+            "createdAt": "2026-11-10T00:15:33Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 132,
+              "oldLine": 80,
+              "newPath": "src/desktop/accounts/token_refresh_service.test.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.test.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "0a69643d191f60b9316161e7d96ec4664fd75db8",
+                "startSha": "4c5ec0fef61628eb386217e0837e6e2c08e36660"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d559c48b1e785dde6d9be4f1cc60a7ab60656d5f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-10T05:47:54Z",
+      "resolvedBy": {
+        "username": "dbernardi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4181423185",
+            "body": "This dispose test is vacuous for the same reason. Scheduling the account already calls `clearTimeout(undefined)` in `#wait`, so the assertion holds even if `dispose()` clears nothing. Assert that no timers are left after dispose.\n```suggestion:-0+0\n    expect(jest.getTimerCount()).toBe(0);\n```",
+            "createdAt": "2026-11-06T21:45:09Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 151,
+              "oldLine": 99,
+              "newPath": "src/desktop/accounts/token_refresh_service.test.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.test.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "0a69643d191f60b9316161e7d96ec4664fd75db8",
+                "startSha": "4c5ec0fef61628eb386217e0837e6e2c08e36660"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4197609637",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3449/diffs?diff_id=2187042085&start_sha=0a69643d191f60b9316161e7d96ec4664fd75db8#083184a4228be38065ea93f020345c9dc110c039_151_150)",
+            "createdAt": "2026-11-10T00:15:33Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 151,
+              "oldLine": 99,
+              "newPath": "src/desktop/accounts/token_refresh_service.test.ts",
+              "oldPath": "src/desktop/accounts/token_refresh_service.test.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "0a69643d191f60b9316161e7d96ec4664fd75db8",
+                "startSha": "4c5ec0fef61628eb386217e0837e6e2c08e36660"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f2e72e3fbe20a7a78730c1f8def5460b97b6d2d1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4181423272",
+            "body": "requested changes",
+            "createdAt": "2026-11-06T21:45:11Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bd5b1e333143ecfb9506ee6cd33e66c07f08e90d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4197609709",
+            "body": "added 1 commit\n\n<ul><li>ef57d37675c45c744c1fc364548c4d1bd4e4481e - chore: address duo feedbacks to remove weak test assertion</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3449/diffs?diff_id=2187042085&start_sha=0a69643d191f60b9316161e7d96ec4664fd75db8)",
+            "createdAt": "2026-11-10T00:15:34Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2d9befc397132a495ee11c2ee83c7cf6e69dea3d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4197612253",
+            "body": "left review comments",
+            "createdAt": "2026-11-10T00:16:17Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/81009b31bcd72e4ca105b435d03f273441cd11bf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4197622025",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- Both new timer-count assertions fail if cancellation or dispose misses a timer, so the earlier vacuous-test concern no longer applies.\n- Retry, supersede, prompt and removal paths in `token_refresh_service.ts` keep one entry per account, and a revoked token stops after two rejections.\n- `validate_accounts.ts`, `fetch_error.ts` and `getMsUntilRefresh` hold up: quiet startup skips only `invalid_grant`, and other callers are unaffected.",
+            "createdAt": "2026-11-10T00:18:42Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ac416c1a155e23da7f43694c965b4bc912150826",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4197622057",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-10T00:18:43Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/57833caad68131d2833457afa80ef09432aebf71",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4197660532",
+            "body": "added 96 commits\n\n<ul><li>ef57d37675c45c744c1fc364548c4d1bd4e4481e...99004e03892b85ca8cb0d95e5614d3e216b81db9 - 93 commits from branch <code>main</code></li><li>4b3eaf44157a4ffeba905c54564815fb0aeaeae0 - fix: cancel OAuth token refresh retries and stop on revoked tokens</li><li>c952f47b54fc166be501636e72573b5b12a86e83 - fix: handle token refresh races between windows and after sleep</li><li>86a926203792e63486061e04044cf027a8f6042d - chore: address duo feedbacks to remove weak test assertion</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3449/diffs?diff_id=2187070875&start_sha=ef57d37675c45c744c1fc364548c4d1bd4e4481e)",
+            "createdAt": "2026-11-10T00:28:46Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/21180530035f3951e12064f31f8d2dbf022a4511",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4197716916",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- Cancellation holds: removal, dispose, and supersession paths all clear timers and ignore in-flight results via the `isSuperseded` check.\n- Retry and prompt logic holds: backoff is capped, the stored-token comparison gates the prompt, and a failed keychain reload keeps retrying.\n- The new `promptReauthentication` guard and the startup `quiet` skip are consistent with the refresh service, and there are no import cycles.",
+            "createdAt": "2026-11-10T00:44:39Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/13979403e5d0d7087d9c852a1f7a024a0981b2b3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4197717002",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-10T00:44:41Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b1e343067617b685c38d2d52e8a0d940413aca0e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4198742345",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-10T05:38:31Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9f8aa1c4a2c34f84b24bf967d97db532c4a14e3e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-23T20:40:03Z",
+      "resolvedBy": {
+        "username": "dbernardi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4198742800",
+            "body": "@juhee.lee I've approved this, thanks for working through all the feedback! :tada:\n\nI'm leaving it unmerged so you can decide what to do about the [two-window race thread](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3449#note_4155980132). You can either address it in this MR, or defer it to a follow-up and merge this as is. Either works for me. If you defer it, please link the follow-up issue in that thread before resolving it.",
+            "createdAt": "2026-11-10T05:38:37Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4248713865",
+            "body": "@dbernardi Thank you for the review! I addressed your feedback on two-window race in this MR. Please take a look and let me know!",
+            "createdAt": "2026-11-16T21:47:27Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4278894619",
+            "body": "Taking a look today :eyes:",
+            "createdAt": "2026-11-19T19:09:27Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4305710056",
+            "body": "Re-reviewed the 30s change in `token_refresh_service.ts`, and it looks good to me. Approving again once the race thread is resolved. :thumbsup:",
+            "createdAt": "2026-11-23T20:39:54Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/852132a1618f35c8dce4b56779970832d2a061d9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4248590905",
+            "body": "added 1 commit\n\n<ul><li>2c0de664275501523f5ef162ff38a048457218a3 - fix: wait 30s of rejections before prompting to re-authenticate</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3449/diffs?diff_id=2211493368&start_sha=86a926203792e63486061e04044cf027a8f6042d)",
+            "createdAt": "2026-11-16T21:27:32Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9a5d79dae4bc35652711e461e66efbf1283ce746",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4248661205",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked that a refresh superseded or cancelled mid-flight is ignored, because `dispose()` and `#cancel` remove the map entry.\n- I checked the backoff timing: retries at 1, 3, 7, 15 and 31 seconds match the tests.\n- I checked that `onDidChange` fired by `updateAccountSecret` during a refresh replaces the schedule once, with no duplicate loop.",
+            "createdAt": "2026-11-16T21:38:29Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/be3cbd53eb0f2299da9e792d11bca63e94d1978b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4248661275",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-16T21:38:30Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1d2b1253dfc789dcd10faa5f99eb3f3222c00bf2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4248716856",
+            "body": "requested review from @dbernardi and removed approval",
+            "createdAt": "2026-11-16T21:47:48Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0445a02169df5bbd6d4fdcdad814e93e511586da",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4259473114",
+            "body": "<!-- triage-ops plan-mr-review-nudge-dbernardi info -->\n`dbernardi` currently has 14 active review requests — response may be delayed. Consider reassigning to a different reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-11-17T22:34:42Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/075f9bf4bf48c7190e889a241f55c231275a6397",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4305709956",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-23T20:39:52Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a17954c4f67f03c1b38fc39b4df23954e9c53671",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4305711004",
+            "body": "resolved all threads",
+            "createdAt": "2026-11-23T20:40:03Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f41d6918d16dbcba230c6624ecb08bbb54468b22",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4305714721",
+            "body": "LGTM :rocket: Thank you for your patience in my review here, things had been stacking up and this fell through the cracks :rocket:",
+            "createdAt": "2026-11-23T20:40:37Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d9ae48dba91a6499fefb043e9f259ad7e002fb5a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4305715216",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-11-23T20:40:41Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ed69654e91c55ca984ace8010780ed35ac7d86a2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4306000105",
+            "body": "mentioned in commit d38fcc6704011580c589ad386887df2ab893fd91",
+            "createdAt": "2026-11-23T21:23:58Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2a02b3eb175f48fe0dd43b96e5bd110cae8499aa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4320511521",
+            "body": ":tada: This MR is included in version 7.9.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.9.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-11-25T11:05:39Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/44731c48e342293c53a7e00b882132ceb6a52b13",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4335669105",
+            "body": "mentioned in issue #2361",
+            "createdAt": "2026-11-26T22:17:25Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

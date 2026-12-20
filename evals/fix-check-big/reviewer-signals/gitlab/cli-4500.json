@@ -1,0 +1,2425 @@
+{
+  "project": "gitlab-org/cli",
+  "iid": "4500",
+  "title": "feat(analytics): add glab analytics query backed by the GLQL API",
+  "description": "## Description\n\nAdds `glab analytics query`, which runs a GLQL query through the GLQL API and prints the results. It's the first step of https://gitlab.com/gitlab-org/cli/-/work_items/8777. The prototype in https://gitlab.com/gitlab-org/cli/-/merge_requests/4416 shows where it goes next.\n\n- Pass a query as the argument, or `-` to read a query or a GLQL block from standard input. Blocks can be YAML or front matter, like in GitLab Markdown.\n- It runs in `--group`, `--repo` or the current project, unless the block or the query names its own.\n- It prints the first page as a table, or the API response as is with `--output json`.\n- It never retries. A query that times out can only time out once every 15 minutes, for everyone, so a retry would use that up.\n- It needs GitLab 18.7 or later, and says so on a `404`.\n- It's experimental, so the output can still change as the follow-ups land. No new dependencies.\n\nPaging, nicer table cells, flags that build a block, and charts come later, as tasks on https://gitlab.com/gitlab-org/cli/-/work_items/8777.\n\n## Related Issues\n\nRelated to https://gitlab.com/gitlab-org/cli/-/work_items/8777\n\n## How has this been tested?\n\n- Unit tests against a stubbed GLQL API: scoping (`--group`, `-R`, `GITLAB_GROUP`, the current project, a block's own scope), YAML and front matter blocks, table and JSON output, and error handling, including that `429` and `503` are sent once.\n- `make check` passes.\n- Ran it against GitLab.com. The output is below.\n\n## Screenshots (if appropriate):\n\nA front matter block with Windows line endings and no scope, scoped by `-R`:\n\n```shell\n$ printf -- '---\\r\\nfields: title,state\\r\\nlimit: 3\\r\\n---\\r\\ntype = MergeRequest AND state = merged\\r\\n' | glab analytics query - -R gitlab-org/cli\nTitle                                                        State\ntest(govern): wait out ETXTBSY before running fake opencode  merged\nchore(deps): update module k8s.io/apimachinery to v0.37.3    merged\nchore(deps): update module charm.land/bubbletea/v2 to v2.1.3 merged\n```\n\nA query that names another project wins over `-R`:\n\n```shell\n$ glab analytics query 'type = MergeRequest AND project = \"gitlab-org/glql\" AND state = merged' -R gitlab-org/cli --output json --jq '.data.count'\n436\n```\n\nAn analytics block from standard input:\n\n```shell\n$ printf 'mode: analytics\\ndimensions: merged(weekly)\\nmetrics: throughputCount\\nquery: type = MergeRequest AND merged >= -14d\\n' | glab analytics query - -R gitlab-org/cli\nMerged      Throughput count\n2026-11-16  24\n2026-11-23  47\n2026-11-30  36\n```\n\nThis MR contains AI-generated content, written with Claude Code.",
+  "createdAt": "2026-11-19T06:04:58Z",
+  "mergedAt": "2026-12-15T04:18:56Z",
+  "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4500",
+  "author": {
+    "username": "ekigbo"
+  },
+  "diffRefs": {
+    "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+    "headSha": "221b7701f55bb44820f8cead3d0f519bc239693c",
+    "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+  },
+  "diffStatsSummary": {
+    "additions": 925,
+    "deletions": 0,
+    "fileCount": 10
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "jay_mccure"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "221b7701f55bb44820f8cead3d0f519bc239693c",
+        "committedDate": "2026-12-14T09:32:13+11:00",
+        "authoredDate": "2026-12-14T09:32:13+11:00"
+      },
+      {
+        "sha": "73b34cee5fa1c5749eaf121174c53f4d6b5e824c",
+        "committedDate": "2026-12-03T15:26:29+05:30",
+        "authoredDate": "2026-12-03T15:26:29+05:30"
+      },
+      {
+        "sha": "0f78688f82ec5116ff1be45a5ed6023e41808936",
+        "committedDate": "2026-12-03T19:53:41+11:00",
+        "authoredDate": "2026-12-03T19:53:41+11:00"
+      },
+      {
+        "sha": "3d8a57f68a986350ac8912a432f7f14f30bef2b8",
+        "committedDate": "2026-12-03T12:28:12+05:30",
+        "authoredDate": "2026-12-03T12:28:12+05:30"
+      },
+      {
+        "sha": "7eb347a25413c29e7b20bca65a145f6eb7b08b3a",
+        "committedDate": "2026-12-03T10:52:31+05:30",
+        "authoredDate": "2026-12-03T10:52:31+05:30"
+      },
+      {
+        "sha": "48ca3c99a7e9d11ec4a2bae16a045dbc936f9da4",
+        "committedDate": "2026-12-03T08:15:42+05:30",
+        "authoredDate": "2026-12-03T08:15:42+05:30"
+      },
+      {
+        "sha": "0a695092b6f987dc6f12ab67b7a4e3695aee28cb",
+        "committedDate": "2026-12-03T08:00:31+05:30",
+        "authoredDate": "2026-11-19T17:04:13+11:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/18cde2ad1cb00835ce8c228ba703998e80da3971",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4271921037",
+            "body": "assigned to @ekigbo",
+            "createdAt": "2026-11-19T06:04:58Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2369f299e62319c9edd890f4a89628cafb722140",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4271921186",
+            "body": "started session [11639852](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/11639852) triggered by @ekigbo",
+            "createdAt": "2026-11-19T06:05:01Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/20158813a0baf98f5ef20afbed27f262d8e81289",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4271921780",
+            "body": "completed session [11639852](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/11639852)",
+            "createdAt": "2026-11-19T06:05:11Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/25a7b62fd9178748a26cc65cefe2780c9680382d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4271929864",
+            "body": "mentioned in task #8780",
+            "createdAt": "2026-11-19T06:06:49Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d768d5675b5571d4a0d27a44530ba8d8ec858236",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4271930170",
+            "body": "mentioned in task #8781",
+            "createdAt": "2026-11-19T06:06:52Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/acf777ecc96ae51543f9ce192b8f17ac50e58908",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4271937926",
+            "body": "mentioned in issue #8777",
+            "createdAt": "2026-11-19T06:08:14Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a10dfd17dcb7d8a9ff2d92cf324aa98628c80450",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4272383497",
+            "body": "mentioned in task #8779",
+            "createdAt": "2026-11-19T07:33:37Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dba673514e25e330228226b456a0f73f1f0e5583",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4272384344",
+            "body": "mentioned in task #8782",
+            "createdAt": "2026-11-19T07:33:48Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b3eedd82dd0033985d5e4b6a8743b42ec7af5752",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4272386001",
+            "body": "mentioned in task #8787",
+            "createdAt": "2026-11-19T07:34:06Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7ca98b792f67a5858dc2bac88feb1e389e40928e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4352850335",
+            "body": "added 138 commits\n\n<ul><li>8f04cf16ba468da2586d5a1d9b0b5e88524c6f20...fe153c04ad9a321f256b33663e8038c29641b9ea - 137 commits from branch <code>main</code></li><li>24412c26cce573b92d4995f54adf4be2e67748d2 - feat(analytics): add glab analytics query backed by the GLQL API</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4500/diffs?diff_id=2244615113&start_sha=8f04cf16ba468da2586d5a1d9b0b5e88524c6f20)",
+            "createdAt": "2026-11-30T07:43:38Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f2711501a49ff16f0ffc73c9149aeb9995185828",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4352853436",
+            "body": "changed the description",
+            "createdAt": "2026-11-30T07:44:16Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/01196dc995239a8086895ddaeec9474042a6796b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382514702",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-03T02:09:27Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/55b4dbb783465f280d17fff613828242cbc71b01",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382514708",
+            "body": "<p>changed title from <code class=\"idiff\"><span class=\"idiff left deletion\">Draft: </span>feat(analytics): add glab analytics query backed by the GLQL API<span class=\"idiff right deletion\"> [skip ci]</span></code> to <code class=\"idiff\">feat(analytics): add glab analytics query backed by the GLQL API</code></p>",
+            "createdAt": "2026-12-03T02:09:27Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8e9f67c0ab746849d7a0fdb7b713c4890e467154",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382514721",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-03T02:09:27Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9e7556f2a9f91c38be5379a0bc810ec8d78af300",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382514962",
+            "body": "started session [12586179](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12586179) triggered by @gitlab-bot",
+            "createdAt": "2026-12-03T02:09:31Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b42edec6ac5ac4db4395e9fd4282508817fab173",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382519693",
+            "body": "completed session [12586179](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12586179)",
+            "createdAt": "2026-12-03T02:10:43Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1dbdc115add4097e2275de753420a718fcf8f205",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382628246",
+            "body": "I left comments on how the query command picks its scope, its help text, the `run` signature, error handling for repo lookup, the exported error in the GLQL API package, and test coverage.",
+            "createdAt": "2026-12-03T02:34:34Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8b8929c46fe990d3a2ad9b5199cacb23e605dddb",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-03T06:58:38Z",
+      "resolvedBy": {
+        "username": "ekigbo"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4382628165",
+            "body": "`ErrUnavailable` is exported but only used inside this package. The query package and the tests never reference it. The tests match on the message text instead. Unexport it, or use it with `require.ErrorIs` in the 404 test.",
+            "createdAt": "2026-12-03T02:34:34Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 16,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/api/glql.go",
+              "oldPath": "internal/commands/analytics/api/glql.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "221b7701f55bb44820f8cead3d0f519bc239693c",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4383691265",
+            "body": "Kept it exported for the follow-up `sources` command, and the 404 test now asserts it with `require.ErrorIs` (48ca3c99a).",
+            "createdAt": "2026-12-03T06:58:37Z",
+            "system": false,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 16,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/api/glql.go",
+              "oldPath": "internal/commands/analytics/api/glql.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "221b7701f55bb44820f8cead3d0f519bc239693c",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5d03e15284197b50ecb69e6b3d5bc6a02c21c028",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-03T06:58:40Z",
+      "resolvedBy": {
+        "username": "ekigbo"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4382628173",
+            "body": "The group case runs before the `scopeInQuery` check, so `group:` is added even when the query already names a project or group. `--group x` with `project = \"a/b\"` sends both scopes, which contradicts the docs ('unless the query names its own project or group'). `GroupOverride` also returns `GITLAB_GROUP` from the environment. A user with that variable set gets a hidden `group:` added to every bare query, including ones that name a project. The tests never cover this path. Should the `scopeInQuery` guard apply to the group case too, and should `GITLAB_GROUP` be documented or ignored here?",
+            "createdAt": "2026-12-03T02:34:35Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 123,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "24412c26cce573b92d4995f54adf4be2e67748d2",
+                "startSha": "9573ad34568f1e6626476ee6d4bba02e86684f05"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4382636208",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4500/diffs?diff_id=2252724876&start_sha=24412c26cce573b92d4995f54adf4be2e67748d2#7fa4c5028ff9fb24428474e8e0e4618cae5ab861_123_117)",
+            "createdAt": "2026-12-03T02:36:58Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 123,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "24412c26cce573b92d4995f54adf4be2e67748d2",
+                "startSha": "9573ad34568f1e6626476ee6d4bba02e86684f05"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4383691375",
+            "body": "The scope regex is gone. The scope is always sent as an option, and the API gives a project or group named in the query precedence, so `--group x` with `project = \"a/b\"` runs in `a/b`. `GITLAB_GROUP` works as it does for other commands, and is now documented under `help:environment` and tested (48ca3c99a).",
+            "createdAt": "2026-12-03T06:58:39Z",
+            "system": false,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 123,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "24412c26cce573b92d4995f54adf4be2e67748d2",
+                "startSha": "9573ad34568f1e6626476ee6d4bba02e86684f05"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4fd5a3ed5dcaf28d1b78a460a4938d1ed4058517",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-03T06:58:43Z",
+      "resolvedBy": {
+        "username": "ekigbo"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4382628186",
+            "body": "The `Long` text is hard-wrapped inside its paragraphs. Cobra prints `Long` verbatim, so the terminal re-wraps around these source breaks and leaves orphan fragments. The project rule is one source line per paragraph. The suggestion below rewrites the paragraphs that way. Run `make gen-docs` after applying it, because `docs/source/analytics/query.md` copies this text. You could also turn the three input sources into a list.\n```suggestion:-0+13\n\t\t\tRuns a GitLab Query Language (GLQL) query through the GLQL API, which compiles and runs it on the server. Requires GitLab 18.7 or later.\n\n\t\t\tPass a bare query, or a full GLQL block: YAML with a %[1]squery%[1]s key, or options in %[1]s---%[1]s front matter above the query, as in GitLab Markdown. Options include %[1]sfields%[1]s, %[1]smode%[1]s, %[1]sdimensions%[1]s and %[1]smetrics%[1]s. Read it from an argument, from a file with %[1]s--file%[1]s, or from standard input with %[1]s-%[1]s. A block is sent unchanged.\n\n\t\t\tA bare query runs in the group from %[1]s--group%[1]s, the project from %[1]s--repo%[1]s, or the current project, unless the query names its own project or group.\n\n\t\t\tFor the query syntax, see https://docs.gitlab.com/user/glql/.\n```",
+            "createdAt": "2026-12-03T02:34:35Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 47,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "0a695092b6f987dc6f12ab67b7a4e3695aee28cb",
+                "startSha": "2113362dfba067f9fb8bd6c1de7cb02432d21917"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4382669154",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4500/diffs?diff_id=2252734745&start_sha=0a695092b6f987dc6f12ab67b7a4e3695aee28cb#7fa4c5028ff9fb24428474e8e0e4618cae5ab861_47_49)",
+            "createdAt": "2026-12-03T02:46:13Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 47,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "0a695092b6f987dc6f12ab67b7a4e3695aee28cb",
+                "startSha": "2113362dfba067f9fb8bd6c1de7cb02432d21917"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4383691513",
+            "body": "Done: one source line per paragraph, the input forms as a list, and the docs regenerated (48ca3c99a).",
+            "createdAt": "2026-12-03T06:58:41Z",
+            "system": false,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 47,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "0a695092b6f987dc6f12ab67b7a4e3695aee28cb",
+                "startSha": "2113362dfba067f9fb8bd6c1de7cb02432d21917"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/247cbe2cfb813dfa7a37f374885380fde189ccca",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-03T06:58:45Z",
+      "resolvedBy": {
+        "username": "ekigbo"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4382628195",
+            "body": "`run` takes the whole `*cobra.Command` but only uses it for `cmd.Context()`. The command-structure convention is `run(ctx context.Context) error`, with `RunE` passing `cmd.Context()`. Take the context directly, and change the `RunE` call and the `analyticsapi.Run` call to match.",
+            "createdAt": "2026-12-03T02:34:35Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 177,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "0a695092b6f987dc6f12ab67b7a4e3695aee28cb",
+                "startSha": "2113362dfba067f9fb8bd6c1de7cb02432d21917"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4382669164",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4500/diffs?diff_id=2252734745&start_sha=0a695092b6f987dc6f12ab67b7a4e3695aee28cb#7fa4c5028ff9fb24428474e8e0e4618cae5ab861_177_178)",
+            "createdAt": "2026-12-03T02:46:14Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 177,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "0a695092b6f987dc6f12ab67b7a4e3695aee28cb",
+                "startSha": "2113362dfba067f9fb8bd6c1de7cb02432d21917"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4383691683",
+            "body": "Done: `run(ctx context.Context)`, with `RunE` passing `cmd.Context()` (48ca3c99a).",
+            "createdAt": "2026-12-03T06:58:44Z",
+            "system": false,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 177,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "0a695092b6f987dc6f12ab67b7a4e3695aee28cb",
+                "startSha": "2113362dfba067f9fb8bd6c1de7cb02432d21917"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5d835971deacd52cb89389092d17ec7d83ec4538",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-03T07:35:00Z",
+      "resolvedBy": {
+        "username": "ekigbo"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4382628210",
+            "body": "When there is no `--repo` and `baseRepo()` fails, the code drops the error and runs the query with no project or group. Any failure resolving the repo (a broken remote, an ambiguous remote, a git error) is hidden. The user then gets instance-wide results with no hint of why. The rule is to surface the error or log it through `internal/dbg`. Could you add `dbg.Debugf` for the swallowed error, and check that only a 'not in a repository' error takes this path?",
+            "createdAt": "2026-12-03T02:34:35Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 126,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "24412c26cce573b92d4995f54adf4be2e67748d2",
+                "startSha": "9573ad34568f1e6626476ee6d4bba02e86684f05"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4382636218",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4500/diffs?diff_id=2252724876&start_sha=24412c26cce573b92d4995f54adf4be2e67748d2#7fa4c5028ff9fb24428474e8e0e4618cae5ab861_126_117)",
+            "createdAt": "2026-12-03T02:36:58Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 126,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "24412c26cce573b92d4995f54adf4be2e67748d2",
+                "startSha": "9573ad34568f1e6626476ee6d4bba02e86684f05"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4383875435",
+            "body": "Fixed in 7eb347a25: only `ErrNotAGitRepository` and `ErrNoGitRemotes` run unscoped. Any other error, such as a host mismatch, is returned. Both paths are tested.",
+            "createdAt": "2026-12-03T07:34:59Z",
+            "system": false,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 126,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "24412c26cce573b92d4995f54adf4be2e67748d2",
+                "startSha": "9573ad34568f1e6626476ee6d4bba02e86684f05"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e6aae818ee4fdafdf1494c25ecde35e7c9a7dd1c",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-03T06:58:48Z",
+      "resolvedBy": {
+        "username": "ekigbo"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4382628220",
+            "body": "Several new input paths have no test. These are: an explicit `-R/--repo` scoping a bare query, the error when both an argument and `--file` are given, `--group` together with `-R` being rejected, `--file` pointing at a missing file, and the TTY hint being absent when output is not a TTY. Each branch gated by a flag or argument shape should have a test. Could you add them?",
+            "createdAt": "2026-12-03T02:34:36Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 424,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query_test.go",
+              "oldPath": "internal/commands/analytics/query/query_test.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "221b7701f55bb44820f8cead3d0f519bc239693c",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4383691807",
+            "body": "Added tests for `-R`, `--group` with `-R`, `GITLAB_GROUP`, and no row-count hint when output is piped (48ca3c99a). `--file` was removed, so its paths are gone.",
+            "createdAt": "2026-12-03T06:58:46Z",
+            "system": false,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 424,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query_test.go",
+              "oldPath": "internal/commands/analytics/query/query_test.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "221b7701f55bb44820f8cead3d0f519bc239693c",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b12df44c39c72722cb8aed48267761fe8de6eb27",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382628255",
+            "body": "requested changes",
+            "createdAt": "2026-12-03T02:34:36Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4e2b18da5953a971ee4352ac68a86c43e4504c8f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382636240",
+            "body": "added 1 commit\n\n<ul><li>0a695092b6f987dc6f12ab67b7a4e3695aee28cb - feat(analytics): add glab analytics query backed by the GLQL API</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4500/diffs?diff_id=2252724876&start_sha=24412c26cce573b92d4995f54adf4be2e67748d2)",
+            "createdAt": "2026-12-03T02:36:58Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ba3c0f8e9be96446761d498735d528049ccfa720",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382636307",
+            "body": "started session [12586931](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12586931) triggered by @gitlab-bot",
+            "createdAt": "2026-12-03T02:37:00Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8f5303077e81590849acef354f6a376dc05b8398",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382636796",
+            "body": "changed the description",
+            "createdAt": "2026-12-03T02:37:09Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5b1e7e071a183a4816be5e763ffcde735f58ad5f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382638136",
+            "body": "changed the description",
+            "createdAt": "2026-12-03T02:37:35Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9925f36eef5db4b542a1e7556103fdb23fa0d88d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382640093",
+            "body": "completed session [12586931](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12586931)",
+            "createdAt": "2026-12-03T02:38:12Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c5cda6740e15763155daab4a0eccd5767b51ae30",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382641517",
+            "body": "changed the description",
+            "createdAt": "2026-12-03T02:38:31Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/672222f1123aac841261e507b65acbd0a9de3619",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382669178",
+            "body": "added 1 commit\n\n<ul><li>48ca3c99a7e9d11ec4a2bae16a045dbc936f9da4 - refactor(analytics): follow command conventions in analytics query</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4500/diffs?diff_id=2252734745&start_sha=0a695092b6f987dc6f12ab67b7a4e3695aee28cb)",
+            "createdAt": "2026-12-03T02:46:14Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/84d55513ff3f9a76fddd8f482823556592f3bfb7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382669272",
+            "body": "started session [12587206](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12587206) triggered by @gitlab-bot",
+            "createdAt": "2026-12-03T02:46:16Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/61f5ca9d65acd108b549184970b5919fa03ab25d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382670682",
+            "body": "changed the description",
+            "createdAt": "2026-12-03T02:46:45Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2fdbe8df1fbf57f8380bcc7360d70c437b58cf2e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382671661",
+            "body": "changed the description",
+            "createdAt": "2026-12-03T02:47:03Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4965701ad350709a2fa7897a323a30c5fec6d2c4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382673439",
+            "body": "completed session [12587206](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12587206)",
+            "createdAt": "2026-12-03T02:47:27Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c70d6fa65c759e4583377ffc70a2893689d0a374",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4382866004",
+            "body": "I reviewed the changes since my last review and found no new issues. Previous findings:\n\n- **Fixed:** `internal/commands/analytics/api/glql.go`: The 404 test now asserts `require.ErrorIs(t, err, analyticsapi.ErrUnavailable)`, so the exported sentinel is used across packages.\n- **Fixed:** `internal/commands/analytics/query/query.go`: Scope is now added only when the block has no `project` or `group`. The docs and a test state that the API gives the query's own scope precedence. `GITLAB_GROUP` is documented in the env annotation and tested.\n- **Fixed:** `internal/commands/analytics/query/query.go`: Each paragraph of `Long` is now one source line, and the input forms are a list.\n- **Fixed:** `internal/commands/analytics/query/query.go`: `run` now takes `ctx context.Context`, and `RunE` passes `cmd.Context()`.\n- **Fixed:** `internal/commands/analytics/query/query_test.go`: Tests now cover `-R` scoping, `--group` with `-R` being rejected, and no row-count hint when output is piped. The `--file` paths are gone from the command.\n- **Partially fixed:** `internal/commands/analytics/query/query.go`: The swallowed repo error is now logged with `dbg.Debugf` and returned when `--repo` is set. Any other `baseRepo()` error, such as a host mismatch, still runs the query unscoped. Only a not-a-repository or no-remotes error should take that path.",
+            "createdAt": "2026-12-03T03:30:57Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8f786f6d5e0d5f1a49d24acfe436fcacbe4691df",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4383292038",
+            "body": "changed the description",
+            "createdAt": "2026-12-03T05:22:42Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/668d3f07462a9877cfcb06ce4d66df24ca3bb390",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4383301297",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-03T05:25:30Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/845c243be08542c29425bd69186df019f492c19e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4383309394",
+            "body": "The change is in good shape. The earlier concerns are addressed, and only one low-risk front matter edge case remains, which needs a small fix. All six earlier threads look fixed in the code: the sentinel error test, scope handling, `Long` formatting, the `run` signature, the swallowed repo error, and the missing tests.",
+            "createdAt": "2026-12-03T05:27:47Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/aee28b01799fb0b341f1d895ce8df4f9f8b6aa4d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-03T07:35:02Z",
+      "resolvedBy": {
+        "username": "ekigbo"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4383309373",
+            "body": "Front matter with no options misparses. For `---\\n---\\ntype = Issue`, `rest` starts with `---\\n`, so `\\n---\\n` is never found. The text then falls through to the bare-query path and the literal `---\\n...` is sent as the query. Front matter that is only the closing delimiter, or has no trailing newline after it, takes the same path. Should an empty front matter block be accepted, or rejected with a clear error?",
+            "createdAt": "2026-12-03T05:27:47Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 139,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "48ca3c99a7e9d11ec4a2bae16a045dbc936f9da4",
+                "startSha": "2113362dfba067f9fb8bd6c1de7cb02432d21917"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4383874721",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4500/diffs?diff_id=2253062012&start_sha=48ca3c99a7e9d11ec4a2bae16a045dbc936f9da4#7fa4c5028ff9fb24428474e8e0e4618cae5ab861_139_140)",
+            "createdAt": "2026-12-03T07:34:50Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 139,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "48ca3c99a7e9d11ec4a2bae16a045dbc936f9da4",
+                "startSha": "2113362dfba067f9fb8bd6c1de7cb02432d21917"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4383875603",
+            "body": "Fixed in 3d8a57f68: empty front matter and a closing `---` at the end of the input now parse. Front matter with no query fails with a clear error instead of being sent as text. Covered by three new tests.",
+            "createdAt": "2026-12-03T07:35:01Z",
+            "system": false,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 139,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "48ca3c99a7e9d11ec4a2bae16a045dbc936f9da4",
+                "startSha": "2113362dfba067f9fb8bd6c1de7cb02432d21917"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/769dc49bcca160bde76adfcbcee444eb79d6bbe2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4383309404",
+            "body": "requested changes",
+            "createdAt": "2026-12-03T05:27:48Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d99c4cbf8da3885c8750d07b5418a26d6e005f35",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4383874819",
+            "body": "added 2 commits\n\n<ul><li>7eb347a25413c29e7b20bca65a145f6eb7b08b3a - fix(analytics): run unscoped only outside a repository</li><li>3d8a57f68a986350ac8912a432f7f14f30bef2b8 - fix(analytics): accept empty GLQL front matter</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4500/diffs?diff_id=2253062012&start_sha=48ca3c99a7e9d11ec4a2bae16a045dbc936f9da4)",
+            "createdAt": "2026-12-03T07:34:51Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/62e3af20ba393b731c9dd175f1efca1c0b1841cc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4383875056",
+            "body": "started session [12596633](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12596633) triggered by @gitlab-bot",
+            "createdAt": "2026-12-03T07:34:55Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e04a0e37a718195e8fa5ebed00900a27ef489696",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4383875722",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-03T07:35:02Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d53f0a2028da8d4f4c4f8a4bf4db57a0b4e1359f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4383881967",
+            "body": "completed session [12596633](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12596633)",
+            "createdAt": "2026-12-03T07:36:10Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8345b509257524d2fd91ef34db5a7711f923c6fc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4383900691",
+            "body": "My comments are about how `parseBlock` handles front matter in the query command.\n\nSince my last review, the earlier threads on `ErrUnavailable`, scope handling, the `Long` text, `ctx`, git errors, test coverage and front matter parsing are all fixed. One new issue is open.",
+            "createdAt": "2026-12-03T07:39:02Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0fc3ae7c46d72a96143a1359bac7f0042196d2f4",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-03T08:53:44Z",
+      "resolvedBy": {
+        "username": "ekigbo"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4383900612",
+            "body": "Front matter that is a YAML null, such as `---\\nnull\\n---\\ntype = Issue` or a `~` line, makes the command panic. In yaml.v3, unmarshaling `null` into `&block` resets the map to nil, with no error. The next line, `block[\"query\"] = query`, then writes to a nil map. Reset `block` to an empty map after the unmarshal. I could not read the yaml module source in this checkout, so I am going from the library's documented null handling. Does a test with `null` front matter pass?\n```suggestion:-0+2\n\t\t\tif block == nil {\n\t\t\t\tblock = map[string]any{}\n\t\t\t}\n\t\t\tif query = strings.TrimSpace(query); query != \"\" {\n\t\t\t\tblock[\"query\"] = query\n\t\t\t}\n```",
+            "createdAt": "2026-12-03T07:39:02Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 150,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "221b7701f55bb44820f8cead3d0f519bc239693c",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d29f75b5753201108d1852e1d8631bef4984dfa9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4383900718",
+            "body": "requested changes",
+            "createdAt": "2026-12-03T07:39:03Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e3b9cb1cb7c8773e088a5dccd614d322efaf2f52",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4384417763",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-03T08:53:44Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/edf697a6c3b4fbffda5d90e7b90f8f76669c0d7b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4384417888",
+            "body": "added 1 commit\n\n<ul><li>0f78688f82ec5116ff1be45a5ed6023e41808936 - chore: Apply 1 suggestion(s) to 1 file(s)</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4500/diffs?diff_id=2253209504&start_sha=3d8a57f68a986350ac8912a432f7f14f30bef2b8)",
+            "createdAt": "2026-12-03T08:53:45Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bb7951a0e7b48c56d557d9c97682009b54274e1c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4384418552",
+            "body": "started session [12600846](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12600846) triggered by @gitlab-bot",
+            "createdAt": "2026-12-03T08:53:49Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c1d4f2e65af18097143ad48027f0708c57c249ca",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4384430224",
+            "body": "completed session [12600846](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12600846)",
+            "createdAt": "2026-12-03T08:55:10Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dcb00c7af850dda49130b9988f2c9522920a0480",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4384434515",
+            "body": "My comments are about the front matter handling in `query.go` and the test coverage around it.\n\nSince my last review, all five earlier threads have been fixed, and the new comment is the only point that still stands.",
+            "createdAt": "2026-12-03T08:55:44Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8569f547a182622cfc48c187f8c4baa46ff1c00d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-03T09:57:12Z",
+      "resolvedBy": {
+        "username": "ekigbo"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4384434455",
+            "body": "The new nil-map reset has no test. The panic it prevents happens when front matter is a YAML `null` or `~`, for example `---\\nnull\\n---\\ntype = Issue`, because yaml.v3 sets the map to nil without an error. Delete these lines and no test in `query_test.go` fails, so a refactor could bring the panic back. Could you add a case like `TestEmptyFrontMatterIsAccepted` that sends `null` front matter and expects `{\"query\": ..., \"project\": ...}`?",
+            "createdAt": "2026-12-03T08:55:44Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 147,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "221b7701f55bb44820f8cead3d0f519bc239693c",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4384962644",
+            "body": "Added `TestNullFrontMatterIsAccepted` for `null` and `~` front matter in 73b34cee5. It fails with a nil-map panic without the reset.",
+            "createdAt": "2026-12-03T09:57:11Z",
+            "system": false,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 147,
+              "oldLine": null,
+              "newPath": "internal/commands/analytics/query/query.go",
+              "oldPath": "internal/commands/analytics/query/query.go",
+              "diffRefs": {
+                "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+                "headSha": "221b7701f55bb44820f8cead3d0f519bc239693c",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6600c26362ce745af4fa23cce99591b3edc4ca44",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4384434553",
+            "body": "requested changes",
+            "createdAt": "2026-12-03T08:55:45Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2d4a46db5b14cff16c98239226e85c4727b0e19c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4384959233",
+            "body": "added 1 commit\n\n<ul><li>73b34cee5fa1c5749eaf121174c53f4d6b5e824c - test(analytics): cover null GLQL front matter</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4500/diffs?diff_id=2253362715&start_sha=0f78688f82ec5116ff1be45a5ed6023e41808936)",
+            "createdAt": "2026-12-03T09:56:50Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5d5041747aae2cc77a8210baf86aa3964d4dffd3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4384962804",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-03T09:57:12Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1c50476ce4d75166de777549536d7e7dc6042cc4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4384963243",
+            "body": "started session [12605633](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12605633) triggered by @gitlab-bot",
+            "createdAt": "2026-12-03T09:57:15Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c6ec87c0fd0084596c6f535fecc1c14bd7750aed",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4384975946",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I traced `null` and `~` front matter through `parseBlock`. The nil-map reset runs before the query is written, so nothing panics.\n- I confirmed the new test checks the exact block sent, so removing the reset would make it fail.\n- I checked the new test's subtest closure and loop variable. Go 1.22+ scoping keeps the table loop safe.",
+            "createdAt": "2026-12-03T09:58:38Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cb77ceef70418da75b8570d38a54ed3493582935",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4384976040",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-03T09:58:39Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/638b36216ad61f57850de6f610374231e98e234f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4384981614",
+            "body": "completed session [12605633](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12605633)",
+            "createdAt": "2026-12-03T09:59:13Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a4649a0872289dc83b5a3178a6250f714bb6aee8",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T04:07:25Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4415425684",
+            "body": "Hi @phikai would you be free to review this addition?",
+            "createdAt": "2026-12-07T13:01:06Z",
+            "system": false,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4416953992",
+            "body": "@ekigbo I'll pass this to @jay_mccure - especially since this introduces a new top level command.",
+            "createdAt": "2026-12-07T15:28:50Z",
+            "system": false,
+            "author": {
+              "username": "phikai",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4432957014",
+            "body": "Hi @ekigbo :wave: I think this is a good idea, nice work. `GLQL` from the terminal could be a powerful tool when combined with agents, it could easily get real data rather than having scrape together lists. Most of my feedback is on top-level naming to begin with, so the rest of the work in https://gitlab.com/gitlab-org/cli/-/work_items/8777 can build on it. `glab analytics` seems like the correct name.\n\n1. **Will `glab analytics` only support GLQL?** The parent's help says it \"Runs GitLab Query Language (GLQL) queries through the GLQL API\", but https://gitlab.com/gitlab-org/cli/-/work_items/8787 plans `analytics ci jobs` on GraphQL `jobAnalytics`, because GLQL has no job source.\n   - If `analytics` is GLQL only, the description is right as it is. Is a job source planned, so that `ci jobs` can wait for it? If it isn't, what would `ci jobs` add over `glab api graphql`?\n   - If not, could the help lead with what the family is, and still name GLQL? For example: \"View GitLab analytics and metrics, powered by GitLab Query Language (GLQL).\"\n2. **Mark the parent experimental too**, like `orbit`, so the noun can still change without a breaking change.\n3. **Names for the planned subcommands**, I think these can be decided in subsequent MRs, but just some thoughts. `glab analytics <area> <metric>`:\n\n   | Planned | Suggested | Why |\n   |---|---|---|\n   | `analytics ci status` | `analytics ci stats` | Avoids clashing with `glab ci status` |\n   | `analytics ci recent` | Wondering what this brings over `glab ci list`? |  |\n   | `analytics mr-throughput` | `analytics mr throughput` | Same nested shape as `ci` |\n   | `analytics sources` | `analytics fields`, or `query --list-sources` | \"Sources\" is a GLQL term, but it might make sense if this command is purely for GLQL |\n4. **Make it clear to agents which command to use.** Between `search`, `orbit query` and `analytics query`, an agent has three plausible commands for \"find X in GitLab\". A one-line cross-reference in each parent's help, plus a short \"which command\" section in the bundled `glab` skill, would make the choice explicit.\n\n@james.casey any concerns from you?",
+            "createdAt": "2026-12-09T03:54:27Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4457119873",
+            "body": "Thanks for the tag. No objection to landing this as experimental, but I do think we shoul mark the parent `analytics` command experimental too.",
+            "createdAt": "2026-12-11T09:48:29Z",
+            "system": false,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4472008235",
+            "body": "Great questions @jay_mccure \n\n> **Will `glab analytics` only support GLQL?**\n\nI think for the foreseeable future this should be glql only, I've gone back and forth on this a little bit and ultimately if data we need isnt queryable via glql then that should be fixed, rather than using other work arounds.\n\nI like your suggestion of `\"View GitLab analytics and metrics, powered by GitLab Query Language (GLQL).\"`\n\n> **Mark the parent experimental too**\n\nSounds good! This will also buy some extra time on the decision about whether this is glql only so that makes sense.\n\nPoint 3 and 4 make sense too, so i'll update subsequent commands",
+            "createdAt": "2026-12-13T22:32:39Z",
+            "system": false,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4485295032",
+            "body": "This looks good to merge, thank you @ekigbo, thanks for adding analytics to `glab` :rocket: :bow: :tada:",
+            "createdAt": "2026-12-15T04:07:25Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4991e26114968b09defbb8f549d22438fc0bdcca",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4415426102",
+            "body": "requested review from @phikai",
+            "createdAt": "2026-12-07T13:01:09Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/42b1f299968c959a2806feaa21ce4f951f750e85",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4416954629",
+            "body": "requested review from @jay_mccure and removed review request for @phikai",
+            "createdAt": "2026-12-07T15:28:53Z",
+            "system": true,
+            "author": {
+              "username": "phikai",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d654dba5c683404861e17dae819ebd034a30b789",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4427662119",
+            "body": "<!-- triage-ops plan-mr-review-nudge-jay_mccure info -->\n`jay_mccure` currently has 11 active review requests — response may be delayed. Consider reassigning to a different reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-12-08T15:38:14Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cdd38347d5bd4cbfa827d917e360a076550e9886",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4472007506",
+            "body": "added 1 commit\n\n<ul><li>221b7701f55bb44820f8cead3d0f519bc239693c - refactor(analytics): mark the analytics command experimental</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4500/diffs?diff_id=2276070018&start_sha=73b34cee5fa1c5749eaf121174c53f4d6b5e824c)",
+            "createdAt": "2026-12-13T22:32:23Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a889cbe208291a4406ae1d99125464eda71e2b2e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4472007618",
+            "body": "started session [13285057](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13285057) triggered by @gitlab-bot",
+            "createdAt": "2026-12-13T22:32:26Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/24c8c1125df7fbc1d0f3c4d876b57359f69b1aa2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4472011575",
+            "body": "completed session [13285057](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13285057)",
+            "createdAt": "2026-12-13T22:33:32Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e082461e7f2f5bc11f2a6be8320229339eb7c2c3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4472016070",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll nine threads from my last review are fixed, and none are still open.\n\n- Null and `~` front matter reach the nil-map reset, so the new test covers the panic path.\n- The parent command's `Short`, `Long` and `ExperimentalString` match the regenerated `_index.md` and README entry.\n- `text.ExperimentalString` is added after `heredoc.Docf`, the same as in the stack and autoflow commands.",
+            "createdAt": "2026-12-13T22:35:25Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3bd51451cc1fe0bbc53216aa4c2914d8c77ca2ed",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4472016101",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-13T22:35:26Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b8e18b7c4aa6e35778a9b9b14c3cb69cea54aaae",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4472032038",
+            "body": "mentioned in task #8864",
+            "createdAt": "2026-12-13T22:40:55Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/64c46eeb6493ec9a6b16f7299b200f5df63489cf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4472032511",
+            "body": "mentioned in task #8786",
+            "createdAt": "2026-12-13T22:41:07Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/360ca28d9bc8867d96e26b69ba5b7cba1d0fa9fd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4472032607",
+            "body": "mentioned in task #8785",
+            "createdAt": "2026-12-13T22:41:09Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a1737d0c352fcb9b7025169478a2b6f887576a91",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485212995",
+            "body": "requested review from @duo-security-review-gitlab-org",
+            "createdAt": "2026-12-15T03:44:52Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/27ee881f9af370e1f0806d0f29f48fced216aba5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485213007",
+            "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13384769\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-15T03:44:52Z",
+            "system": false,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5838c468bde001f0e124bd9ef9120af843a2ff9c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485213021",
+            "body": "started session [13384769](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13384769) triggered by @jay_mccure",
+            "createdAt": "2026-12-15T03:44:53Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ccffaf1db60fd93f3fd8619219c99a0b8437d9ee",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485222969",
+            "body": "left review comments",
+            "createdAt": "2026-12-15T03:47:43Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3a33b22ef48512f6b4023f248a12ecea98e016a6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485223200",
+            "body": "completed session [13384769](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13384769)",
+            "createdAt": "2026-12-15T03:47:47Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/683d1004e79f70197e14fb9e94ba0e5ce4598ef9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485295029",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-15T04:07:25Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4c77161a2450aaa17470fd37a8fc5b59ee48ca1f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485295046",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-15T04:07:25Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e80e299b1ecef519316216b885a88ca7439bd828",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485295060",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-15T04:07:25Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/27fddcf7644d2fd1694dbb0d1a4092b8f1ead1ee",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485295107",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+            "createdAt": "2026-12-15T04:07:26Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eb886e6f1e54223814b2b493ad4196c4cb78148b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485307809",
+            "body": "One non-blocking suggestion, we could improve the error when we aren't in a repo, to suggest the `-R` or `--group` flag.\n\n```\n❯ cd /tmp && glab analytics query 'type = MergeRequest AND state = merged'\n\n   ERROR\n\n  GLQL query failed: Error: `project or group` is required for merge requests.\n```",
+            "createdAt": "2026-12-15T04:10:05Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/41fd42eed752586905782c349228399ebed4f122",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485351325",
+            "body": "mentioned in commit a955f8cc72d3c523c5cd74adc2a92a0cb6b52152",
+            "createdAt": "2026-12-15T04:18:56Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0f30278f15ea8c861637e3abd10317710cdfc835",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486389355",
+            "body": "mentioned in commit a484f4e11162eae17740371d6feea31816dbdb9e",
+            "createdAt": "2026-12-15T07:56:09Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/726ad707364edd09866527b827742e972677e111",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486392567",
+            "body": "mentioned in merge request !4753",
+            "createdAt": "2026-12-15T07:56:41Z",
+            "system": true,
+            "author": {
+              "username": "ekigbo",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

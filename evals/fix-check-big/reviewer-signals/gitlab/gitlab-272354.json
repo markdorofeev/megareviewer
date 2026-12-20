@@ -1,0 +1,2863 @@
+{
+  "project": "gitlab-org/gitlab",
+  "iid": "272354",
+  "title": "Update open merge request pages when draft notes change",
+  "description": "## What does this MR do and why?\n\nWhen an agent posts draft review comments through the API, the reviewer can't see them on the open merge request page until they reload. The \"Your review\" count stays at its old value. Published comments already show up live, but drafts didn't.\n\nWith this change, the merge request page updates its drafts as soon as they change anywhere: created, edited, deleted, or published, through the API, the UI, or another tab. Only the draft's author gets the update, because drafts are private.\n\nBehind the `live_draft_notes_updates` feature flag (`gitlab_com_derisk`, off by default).\n\n<details><summary>How it works</summary>\n\n- `Noteable::NotesChannel` subscribers on a merge request also stream `[merge_request, current_user]`, a stream only that user receives.\n- `MergeRequests::DraftNotesBroadcaster#broadcast(user)` sends `{ event: 'drafts_updated' }` on that stream. It's called from `DraftNotes::CreateService`, `DestroyService`, `PublishService`, and the new `MergeRequests::UpdateDraftNoteService`.\n- `MergeRequests::UpdateDraftNoteService` replaces the direct `draft_note.update` / `save!` calls in the REST API and the drafts controller. The upcoming MCP draft note tool (https://gitlab.com/gitlab-org/gitlab/-/merge_requests/255477) can call it too, so its edits show up live.\n- On the frontend, the notes subscription debounces `drafts_updated` the same way it debounces `updated`, then re-fetches drafts. The re-fetch only places drafts that are new to the page in the diffs and discussions, so nothing is added twice, and it keeps any open draft editor open with its unsaved text.\n- Small behavior change: a REST API draft update that fails validation now returns the standard 400 validation error instead of raising from `save!`.\n- Not covered: Duo Code Review's bulk-inserted drafts. They belong to the Duo bot user, so no person is watching them.\n\n</details>\n\n## References\n\n- Feature flag rollout: https://gitlab.com/gitlab-org/gitlab/-/work_items/641110\n- MCP draft note tool: https://gitlab.com/gitlab-org/gitlab/-/work_items/627153\n\n## Screenshots or screen recordings\n\nThe \"Your review\" count and the review drawer now update without a page reload. I verified this through an end-to-end test in GDK.\n\n## How to set up and validate locally\n\n1. In a Rails console, enable the flag:\n   ```ruby\n   Feature.enable(:live_draft_notes_updates)\n   ```\n1. Restart Rails: `gdk restart rails-web`.\n1. Sign in and open a merge request. Note the count on **Your review**.\n1. Without reloading the page, create a draft through the API with a personal access token for the same user:\n   ```shell\n   curl -X POST -H \"PRIVATE-TOKEN: <token>\" --data-urlencode \"note=Draft from the API\" \\\n     \"https://gdk.test:3443/api/v4/projects/<project_id>/merge_requests/<iid>/draft_notes\"\n   ```\n   Within about a second, the **Your review** count goes up by one.\n1. Update the draft (`PUT .../draft_notes/<id>` with a new `note`). Open **Your review** and confirm the new text shows.\n1. Delete the draft (`DELETE .../draft_notes/<id>`). The count drops back.\n1. Sign in as a second user on the same merge request in another browser. Repeat steps 4 to 6 as the first user and confirm nothing changes on the second user's page.\n\n## MR acceptance checklist\n\nEvaluate this MR against the [MR acceptance checklist](https://docs.gitlab.com/development/code_review/#acceptance-checklist).\nIt helps you analyze changes to reduce risks in quality, performance, reliability, security, and maintainability.",
+  "createdAt": "2026-11-18T23:13:04Z",
+  "mergedAt": "2026-12-18T20:29:18Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272354",
+  "author": {
+    "username": "jessieay"
+  },
+  "diffRefs": {
+    "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+    "headSha": "670a8f25aa575de1445fbac5a0ff1d2b845b40b7",
+    "startSha": "9551cf3843e33a0eead98e526d54d32091077bae"
+  },
+  "diffStatsSummary": {
+    "additions": 832,
+    "deletions": 25,
+    "fileCount": 29
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "knejad"
+      },
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "zhaochen_li"
+      },
+      {
+        "username": "apennells"
+      },
+      {
+        "username": "iamphill"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "670a8f25aa575de1445fbac5a0ff1d2b845b40b7",
+        "committedDate": "2026-12-15T14:50:57-08:00",
+        "authoredDate": "2026-12-15T14:50:57-08:00"
+      },
+      {
+        "sha": "8adb1fa05dd489c4d8223a8496f9eaae875c4e61",
+        "committedDate": "2026-12-15T13:03:00-08:00",
+        "authoredDate": "2026-12-15T12:57:24-08:00"
+      },
+      {
+        "sha": "41f45b0c9d7b03d6ab12e46fe149372a748a777f",
+        "committedDate": "2026-12-15T12:59:08-08:00",
+        "authoredDate": "2026-12-03T12:01:54-08:00"
+      },
+      {
+        "sha": "a4ed4db4a773034b212c68206106deea32b3857c",
+        "committedDate": "2026-12-15T12:58:59-08:00",
+        "authoredDate": "2026-11-18T15:50:27-08:00"
+      },
+      {
+        "sha": "87cfcabb5681ce043cc18f9ff3b9ea4ca8a988c0",
+        "committedDate": "2026-12-15T12:58:45-08:00",
+        "authoredDate": "2026-11-18T15:40:11-08:00"
+      },
+      {
+        "sha": "cfca021efb731cd49699fe3c23b6a21349283796",
+        "committedDate": "2026-12-15T12:58:40-08:00",
+        "authoredDate": "2026-11-18T15:21:03-08:00"
+      },
+      {
+        "sha": "653d02a9cc459fd9bc456688c7840064d2177dc6",
+        "committedDate": "2026-12-15T12:58:35-08:00",
+        "authoredDate": "2026-11-18T15:13:34-08:00"
+      },
+      {
+        "sha": "fa2a7d54f9ea4a99ecdb1b7d6a696561ac1b528f",
+        "committedDate": "2026-12-15T12:58:25-08:00",
+        "authoredDate": "2026-11-18T15:06:49-08:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/6860d70b82e2bd053e74f093cf5f7f75a4c5d4b0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270047645",
+            "body": "assigned to @jessieay",
+            "createdAt": "2026-11-18T23:13:05Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/25cb2bbca56105d835108150a93988f9f9fee455",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270047976",
+            "body": "started session [11626870](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/11626870) triggered by @jessieay",
+            "createdAt": "2026-11-18T23:13:08Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5233049a98a8343d35de09aa877c9ce97f4ee6c2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270050045",
+            "body": "completed session [11626870](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/11626870)",
+            "createdAt": "2026-11-18T23:13:25Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d00e25917b7a0813b8206410b455ad19c21c3721",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270074310",
+            "body": "added 1 commit\n\n<ul><li>7d0935d78c42b289b4375a532f708141df841d17 - Link live_draft_notes_updates flag to its merge request</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2221850514&start_sha=7402c58ca8a0add5bbb8bf0805ea8e9afcb3c2db)",
+            "createdAt": "2026-11-18T23:16:24Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4e5fa3ff6726a80a537d947446421f03b7b8d90d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270075040",
+            "body": "changed the description",
+            "createdAt": "2026-11-18T23:16:34Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d6a9325d283a387155eabdc4e06a0f0f3756f99c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270089441",
+            "body": "mentioned in issue #627153",
+            "createdAt": "2026-11-18T23:19:52Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/871ea39a8d76096ca3f1aac9d06fb0937424a79f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270094763",
+            "body": "mentioned in issue #641110",
+            "createdAt": "2026-11-18T23:20:55Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f178e7215020074cbdf1e6f94105838368ee5fdd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270107987",
+            "body": "added 1 commit\n\n<ul><li>ed3f3210078e8b76928c6a745691dd0d690050f8 - Link live_draft_notes_updates flag to its rollout issue</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2221871367&start_sha=7d0935d78c42b289b4375a532f708141df841d17)",
+            "createdAt": "2026-11-18T23:23:42Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e8bc3f850c62ae66906ef793020fffbdbc504a2a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270108094",
+            "body": "changed the description",
+            "createdAt": "2026-11-18T23:23:44Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1eed792d672f115c2156573e6ed61cdd986b4813",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270124411",
+            "body": "mentioned in merge request !255477",
+            "createdAt": "2026-11-18T23:26:31Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c7db707a6d80b5df2eabf71d77025e4e6b02c168",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270127404",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-11-18T23:27:15Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/af03952c3c1277ac6428b79d6de5bc366eec6475",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270127405",
+            "body": "<p>changed title from <code class=\"idiff\"><span class=\"idiff left right deletion\">Draft: [skip ci] </span>Update open merge request pages when draft notes change</code> to <code class=\"idiff\">Update open merge request pages when draft notes change</code></p>",
+            "createdAt": "2026-11-18T23:27:15Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/34ad18f98d9c0ee52fe0c9ee3cb767b1a5923097",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270127406",
+            "body": "changed the description",
+            "createdAt": "2026-11-18T23:27:15Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b286395290c7bc7e2209c1a899bf279ed7c3bd79",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270127425",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-11-18T23:27:15Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8b61ec17048cf0d187ed0f91111e12fe375ec982",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270128030",
+            "body": "started session [11627532](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/11627532) triggered by @gitlab-bot",
+            "createdAt": "2026-11-18T23:27:24Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/491b137fa5f61e2391a75327fc582af9b405306f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-20T06:28:26Z",
+      "resolvedBy": {
+        "username": "jessieay"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4270142321",
+            "body": "\n\nAdding exclusions to RuboCop TODO files manually is discouraged.\n\nIf it is not possible to resolve the exception, then\n[inline disabling](https://docs.gitlab.com/development/rubocop_development_guide/#disabling-rules-inline)\nshould be used.\n\n----\n\nTo reduce noise, this message will only appear once per file.\n\n\n<!-- \"generated_by_480afa\" -->",
+            "createdAt": "2026-11-18T23:30:26Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1464,
+              "oldLine": null,
+              "newPath": ".rubocop_todo/gitlab/bounded_contexts.yml",
+              "oldPath": ".rubocop_todo/gitlab/bounded_contexts.yml",
+              "diffRefs": {
+                "baseSha": "bf0c2844d5f71c55fe7f5ac3394735e7c23aa0d1",
+                "headSha": "ed3f3210078e8b76928c6a745691dd0d690050f8",
+                "startSha": "6944de7d98c97224cb6d9e779492add4805ced92"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4270200326",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2221921690&start_sha=ed3f3210078e8b76928c6a745691dd0d690050f8#524033b41a44697f301c27f8cf7f99d5b2133140_1464_1464)",
+            "createdAt": "2026-11-18T23:43:38Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1464,
+              "oldLine": null,
+              "newPath": ".rubocop_todo/gitlab/bounded_contexts.yml",
+              "oldPath": ".rubocop_todo/gitlab/bounded_contexts.yml",
+              "diffRefs": {
+                "baseSha": "bf0c2844d5f71c55fe7f5ac3394735e7c23aa0d1",
+                "headSha": "ed3f3210078e8b76928c6a745691dd0d690050f8",
+                "startSha": "6944de7d98c97224cb6d9e779492add4805ced92"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4282342288",
+            "body": "<details><summary>🤖</summary>\n\nFixed in 5b2ea8f157f6ec2a4af77ee3dbf16c01d87b7a7a: the service moved to `MergeRequests::UpdateDraftNoteService` in the `MergeRequests` bounded context, so the TODO entry is gone.\n\n</details>",
+            "createdAt": "2026-11-20T06:28:24Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1464,
+              "oldLine": null,
+              "newPath": ".rubocop_todo/gitlab/bounded_contexts.yml",
+              "oldPath": ".rubocop_todo/gitlab/bounded_contexts.yml",
+              "diffRefs": {
+                "baseSha": "bf0c2844d5f71c55fe7f5ac3394735e7c23aa0d1",
+                "headSha": "ed3f3210078e8b76928c6a745691dd0d690050f8",
+                "startSha": "6944de7d98c97224cb6d9e779492add4805ced92"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/729c02049c4b8846eec35e49d526a31ac6216214",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270142383",
+            "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          4 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (857 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">41f45b0c9d7b03d6ab12e46fe149372a748a777f: The commit body should not contain more than 72 characters per line. For more information, take a look at our <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#commit-messages-guidelines\">Commit message guidelines</a>.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">a4ed4db4a773034b212c68206106deea32b3857c: The commit body should not contain more than 72 characters per line. For more information, take a look at our <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#commit-messages-guidelines\">Commit message guidelines</a>.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\"><p>~\"feature::addition\" and ~\"feature::enhancement\" merge requests typically have a documentation change. Consider adding a documentation update or confirming the documentation plan with the <a href=\"https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments\">assigned Technical Writer</a>.</p>\n\n<p>For more information, see:</p>\n\n<ul>\n  <li>The Handbook page on <a href=\"https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification\">merge request types</a>.</li>\n  <li>The <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#definition-of-done\">definition of done</a> documentation.</li>\n</ul></td>\n    </tr>\n  </tbody>\n</table>\n<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          2 Messages\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\"><strong><a href=\"https://docs.gitlab.com/development/changelog/\">CHANGELOG missing</a></strong>:</p>\n\n<p>If this merge request needs a changelog entry, add the <code>Changelog</code> trailer to the commit message you want to add to the changelog.</p>\n\n<p>If this merge request <a href=\"https://docs.gitlab.com/development/changelog/#what-warrants-a-changelog-entry\">doesn't need a CHANGELOG entry</a>, feel free to ignore this message.</td>\n    </tr>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\">config/feature_flags/gitlab_com_derisk/live_draft_notes_updates.yml: Consider filling <code>feature_issue_url:</code></td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"backend\" | `@vwolanyk` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/vwolanyk) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/vwolanyk.png){width=12} (UTC-5, 3 hours ahead of author) (trainee maintainer) |\n| ~\"frontend\" | `@anguslab` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/anguslab) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/anguslab.png){width=12} (UTC+0, 8 hours ahead of author) |\n| ~\"Merge Requests backend\" | `@zhaochen_li` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/zhaochen_li) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/zhaochen_li.png){width=12} (UTC+11, 19 hours ahead of author) |\n\n### Trainee maintainer suggestions\n\nThe roulette suggests a trainee maintainer for the maintainer review when the MR risk is medium or higher,\nor when the risk is not known yet. This gives trainee maintainers more review practice\n([details](https://gitlab.com/gitlab-org/gitlab/-/work_items/639580)).\nA trainee maintainer cannot approve as a maintainer.\n\nIf you are the trainee maintainer, review the MR first. Then assign a maintainer of the same category to approve and merge it.\nUse the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/) to find an available maintainer.\n\n\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19127232479) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-11-18T23:30:26Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1e46c3c19bd4fe8430939b4959fb396673dffb60",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270148729",
+            "body": "completed session [11627532](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/11627532)",
+            "createdAt": "2026-11-18T23:31:56Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/977ba47aaa528f767ce04e3feba9cf2b2fdb9e46",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270196953",
+            "body": "I left comments on the review drawer's draft state after a refresh, the new broadcast methods on `MergeRequest`, and the request spec coverage for failed draft updates.",
+            "createdAt": "2026-11-18T23:42:45Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8057dd056b207d0c901dfabca6715168ad0ed5ce",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-20T06:28:40Z",
+      "resolvedBy": {
+        "username": "jessieay"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4270196857",
+            "body": "A refresh after a partly failed publish wipes the \"could not be published\" message from the review drawer. `publishReviewInBatches` stores `publish_errors` on the client-side draft only. The server never returns it. `PublishService` now broadcasts `drafts_updated` even when some drafts failed, and the publishing tab receives it too. About 750ms later `refreshDrafts` replaces `this.drafts` with the server list, and `SET_BATCH_COMMENTS_DRAFTS` carries over only `isEditing` and `editedNote`. Should `publish_errors` be carried over the same way? A mutation spec for it would help.\n```suggestion:-0+0\n          const {\n            isEditing = false,\n            editedNote = null,\n            publish_errors: publishErrors,\n          } = currentDrafts.get(draft.id) ?? {};\n          return processDraft({ ...draft, isEditing, editedNote, publish_errors: publishErrors });\n```",
+            "createdAt": "2026-11-18T23:42:45Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 29,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/batch_comments/store/mutations.js",
+              "oldPath": "app/assets/javascripts/batch_comments/store/mutations.js",
+              "diffRefs": {
+                "baseSha": "bf0c2844d5f71c55fe7f5ac3394735e7c23aa0d1",
+                "headSha": "5b2ea8f157f6ec2a4af77ee3dbf16c01d87b7a7a",
+                "startSha": "c2334f01bc31b3d7879673c7fc6ba38d753ac3bc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4270247106",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2221946586&start_sha=5b2ea8f157f6ec2a4af77ee3dbf16c01d87b7a7a#1dd6bd1ca05eb81176ef3c9f9c61b4cf27e88a33_29_28)",
+            "createdAt": "2026-11-18T23:54:06Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 29,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/batch_comments/store/mutations.js",
+              "oldPath": "app/assets/javascripts/batch_comments/store/mutations.js",
+              "diffRefs": {
+                "baseSha": "bf0c2844d5f71c55fe7f5ac3394735e7c23aa0d1",
+                "headSha": "5b2ea8f157f6ec2a4af77ee3dbf16c01d87b7a7a",
+                "startSha": "c2334f01bc31b3d7879673c7fc6ba38d753ac3bc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4282342556",
+            "body": "<details><summary>🤖</summary>\n\nFixed in b9a8994d5e367ea4e76d5382d633f2da26968439: `SET_BATCH_COMMENTS_DRAFTS` now keeps `publish_errors` on drafts already on the page, with a mutation spec.\n\n</details>",
+            "createdAt": "2026-11-20T06:28:29Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 29,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/batch_comments/store/mutations.js",
+              "oldPath": "app/assets/javascripts/batch_comments/store/mutations.js",
+              "diffRefs": {
+                "baseSha": "bf0c2844d5f71c55fe7f5ac3394735e7c23aa0d1",
+                "headSha": "5b2ea8f157f6ec2a4af77ee3dbf16c01d87b7a7a",
+                "startSha": "c2334f01bc31b3d7879673c7fc6ba38d753ac3bc"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/96f04872603dc73dddf3be71fc07e533636e188f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-20T06:28:46Z",
+      "resolvedBy": {
+        "username": "jessieay"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4270196880",
+            "body": "This adds `broadcast_draft_notes_changed` and `live_draft_notes_updates_enabled?` to `MergeRequest`, which is far over 1000 lines. Project guidance says new behavior should go in a dedicated class in its bounded context. That class would take the merge request in `initialize`, for example a small draft-notes broadcaster that the four draft services and `Noteable::NotesChannel` call. `Noteable#broadcast_notes_changed` is a precedent, but it lives on the shared concern. Is there a reason to keep these on the model?",
+            "createdAt": "2026-11-18T23:42:46Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 2842,
+              "oldLine": null,
+              "newPath": "app/models/merge_request.rb",
+              "oldPath": "app/models/merge_request.rb",
+              "diffRefs": {
+                "baseSha": "bf0c2844d5f71c55fe7f5ac3394735e7c23aa0d1",
+                "headSha": "5b2ea8f157f6ec2a4af77ee3dbf16c01d87b7a7a",
+                "startSha": "c2334f01bc31b3d7879673c7fc6ba38d753ac3bc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4270247119",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2221946586&start_sha=5b2ea8f157f6ec2a4af77ee3dbf16c01d87b7a7a#ef51b30fcc35462117070f3fe498d3949c279cb9_2842_2842)",
+            "createdAt": "2026-11-18T23:54:06Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 2842,
+              "oldLine": null,
+              "newPath": "app/models/merge_request.rb",
+              "oldPath": "app/models/merge_request.rb",
+              "diffRefs": {
+                "baseSha": "bf0c2844d5f71c55fe7f5ac3394735e7c23aa0d1",
+                "headSha": "5b2ea8f157f6ec2a4af77ee3dbf16c01d87b7a7a",
+                "startSha": "c2334f01bc31b3d7879673c7fc6ba38d753ac3bc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4282343497",
+            "body": "<details><summary>🤖</summary>\n\nFixed in b9a8994d5e367ea4e76d5382d633f2da26968439: the broadcast moved to `MergeRequests::DraftNotesBroadcaster`, and `MergeRequest` is unchanged from `master`.\n\n</details>",
+            "createdAt": "2026-11-20T06:28:43Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 2842,
+              "oldLine": null,
+              "newPath": "app/models/merge_request.rb",
+              "oldPath": "app/models/merge_request.rb",
+              "diffRefs": {
+                "baseSha": "bf0c2844d5f71c55fe7f5ac3394735e7c23aa0d1",
+                "headSha": "5b2ea8f157f6ec2a4af77ee3dbf16c01d87b7a7a",
+                "startSha": "c2334f01bc31b3d7879673c7fc6ba38d753ac3bc"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ba125e89811b11805dd74314f9f4e8d10eddd9f0",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-20T06:28:51Z",
+      "resolvedBy": {
+        "username": "jessieay"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4270196898",
+            "body": "The MR describes a REST behavior change: a failing draft update now returns the standard 400 validation error instead of raising from `save!`. No request spec covers that. The only 400 examples in this file are for create. The controller spec's invalid case was updated, and `UpdateService` has a failing-save unit test. The API's `render_validation_error!(draft_note)` branch is untested, so please add a request spec that forces `save` to fail and expects 400 with the error message.",
+            "createdAt": "2026-11-18T23:42:46Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 377,
+              "oldLine": null,
+              "newPath": "spec/requests/api/draft_notes_spec.rb",
+              "oldPath": "spec/requests/api/draft_notes_spec.rb",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "670a8f25aa575de1445fbac5a0ff1d2b845b40b7",
+                "startSha": "9551cf3843e33a0eead98e526d54d32091077bae"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4282343875",
+            "body": "<details><summary>🤖</summary>\n\nFixed in b9a8994d5e367ea4e76d5382d633f2da26968439: added a request spec that makes `save` fail and expects a 400 with the error message.\n\n</details>",
+            "createdAt": "2026-11-20T06:28:48Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 377,
+              "oldLine": null,
+              "newPath": "spec/requests/api/draft_notes_spec.rb",
+              "oldPath": "spec/requests/api/draft_notes_spec.rb",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "670a8f25aa575de1445fbac5a0ff1d2b845b40b7",
+                "startSha": "9551cf3843e33a0eead98e526d54d32091077bae"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ac4b6f9db43619caface1bc88b5b9648bb2ef136",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270196968",
+            "body": "requested changes",
+            "createdAt": "2026-11-18T23:42:47Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/879a1cef5335dfdeb8d79b8ba7c67a9f6d11827a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270200380",
+            "body": "added 1 commit\n\n<ul><li>5b2ea8f157f6ec2a4af77ee3dbf16c01d87b7a7a - Move draft note update service into the MergeRequests context</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2221921690&start_sha=ed3f3210078e8b76928c6a745691dd0d690050f8)",
+            "createdAt": "2026-11-18T23:43:38Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/418775c4cda3aed20c8a7ae69ef9e7a8b5be0c32",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270200533",
+            "body": "changed the description",
+            "createdAt": "2026-11-18T23:43:40Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2963b0f81337b4b227d33347170aa062a62eb1f3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270200737",
+            "body": "started session [11628234](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/11628234) triggered by @gitlab-bot",
+            "createdAt": "2026-11-18T23:43:43Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6d11da80da863ed63d271d6ff200623261810322",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270203861",
+            "body": "changed the description",
+            "createdAt": "2026-11-18T23:44:27Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b25382cf31706d0ce0ee82ae786b28cc9c1d614e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270221671",
+            "body": "completed session [11628234](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/11628234)",
+            "createdAt": "2026-11-18T23:48:10Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5d7d1394cc62fcb85ade6352247794ae7670d883",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270247155",
+            "body": "added 1 commit\n\n<ul><li>b9a8994d5e367ea4e76d5382d633f2da26968439 - Address Duo review on live draft note updates</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2221946586&start_sha=5b2ea8f157f6ec2a4af77ee3dbf16c01d87b7a7a)",
+            "createdAt": "2026-11-18T23:54:06Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2afa7fd8e9281e76a06bdc9a3a8e03586e81f48b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270247425",
+            "body": "started session [11628651](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/11628651) triggered by @gitlab-bot",
+            "createdAt": "2026-11-18T23:54:11Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b0bbd470afcadcc241bd50b28da88600ad794982",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270247776",
+            "body": "changed the description",
+            "createdAt": "2026-11-18T23:54:16Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/64fd6c4358c0cf183f20d9942d7774c1cd447f6b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270268029",
+            "body": "completed session [11628651](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/11628651)",
+            "createdAt": "2026-11-18T23:58:36Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/42564e3fcb1520c72639f5f92467df18bc490389",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270347052",
+            "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n**jest-integration vue3**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/18165987018)\n\nNo changed integration spec files detected in this MR.\n\n<details><summary>7 slow waits in unchanged specs</summary>\n\n| File | Test | Wait |\n| --- | --- | --- |\n| `ee/spec/frontend/integration/work_items/details/status_spec.js` | Work item status widget with the work items list mounted changes the status without refetching the work item list | ⚠️ 2.4s (ceiling 3s) |\n| `ee/spec/frontend/integration/work_items/awards/award_emoji_spec.js` | Work item award emoji reactions when reactions are not permitted when the note award permission is denied shows the existing note reaction but blocks adding or toggling it | ⚠️ 2.4s (ceiling 3s) |\n| `ee/spec/frontend/integration/work_items/details/workplan_spec.js` | Work item workplan integration test when the work item has an agent plan widget when the user has update permission when the drawer can open the work item page in the app opens the workplan on the work item page without a reload | ⚠️ 2.2s (ceiling 3s) |\n| `ee/spec/frontend/integration/work_items/details/milestone_spec.js` | Work item milestone widget lists milestones in the order the server returns them and marks expired ones | ⚠️ 2.1s (ceiling 3s) |\n| `ee/spec/frontend/integration/work_items/list/drawer_spec.js` | WorkItem integration test with mounted list with selected issue when assignee is changed in the drawer updates assignee in the list without refetching | ⚠️ 2.1s (ceiling 3s) |\n| `ee/spec/frontend/integration/work_items/details/children_spec.js` | Work item children integration test when the work item has children shows each child with its labels, milestone and assignee | ⚠️ 2.1s (ceiling 3s) |\n| `ee/spec/frontend/integration/rich_text_editor/autocomplete_spec.js` | Rich text editor - autocomplete when a member is mentioned when Escape is pressed keeps the typed text in its own paragraph | ⚠️ 2.0s (ceiling 3s) |\n\n</details>\n\n<details><summary>Full suite stats</summary>\n\n|  | Tests | Passed | Failed | Skipped | Suites | Test duration | CI job duration |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ✅ | 968 | 968 | 0 | 0 | 143 | 21m 28s | 13m 44s |\n\n</details>\n\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/18165987228)\n\n**+7 new examples** across 8 files | **+1s vs master**\n\n<details><summary>Per-file breakdown</summary>\n\n| File | Runtime (master -> now) | Delta Runtime |\n| --- | --- | --- |\n| `spec/channels/noteable/notes_channel_spec.rb` | — -> 2s | — |\n| `spec/controllers/projects/merge_requests/drafts_controller_spec.rb` | — -> 31s | — |\n| `spec/requests/api/draft_notes_spec.rb` | — -> 27s | — |\n| `spec/services/draft_notes/create_service_spec.rb` | — -> 2s | — |\n| `spec/services/draft_notes/destroy_service_spec.rb` | — -> 7s | — |\n| `spec/services/draft_notes/publish_service_spec.rb` | — -> 57s | — |\n| `spec/services/merge_requests/draft_notes_broadcaster_spec.rb` (new) | — -> 0s | within noise |\n| `spec/services/merge_requests/update_draft_note_service_spec.rb` (new) | — -> 0s | within noise |\n\n</details>\n\n<!-- /section:rspec -->",
+            "createdAt": "2026-11-19T00:13:51Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_89f97e2c57b0b54a4f819e2d9d97018b",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9c74199a50e89a0b3ca3dcac07d9413d692b2fd8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270423511",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll three threads from my earlier review are fixed.\n\n- The `stream_for [noteable, current_user]` and `broadcast_to([merge_request, user])` calls use the same key, so only the draft author gets events.\n- No caller of `DraftNotes::DestroyService#execute` uses its return value, so the new trailing broadcast call is safe.\n- `UpdateDraftNoteService` assigns the same attributes as before, and 400 errors render through `render_validation_error!`.",
+            "createdAt": "2026-11-19T00:29:48Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3d5ae89c18d3844dc1239c3bfc60b4aa358939b6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270423562",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-19T00:29:48Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9054d074faedf4df8611c012fb159ba0a60b6f69",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4281626502",
+            "body": "mentioned in issue components/agents-and-flows/gitlab-merge-request#53",
+            "createdAt": "2026-11-20T03:21:32Z",
+            "system": true,
+            "author": {
+              "username": "jecsanders",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ae7f088d680fb0805237603b540545bd205a27b9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4282340792",
+            "body": "requested review from @zhaochen_li",
+            "createdAt": "2026-11-20T06:28:05Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e298c40cc2516213e33f34e50d08cfcdd5375731",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T16:37:10Z",
+      "resolvedBy": {
+        "username": "knejad"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4282345589",
+            "body": "Hey @zhaochen_li - what do you think of this change? As the MR description notes, when agents post draft reviews I always need to refresh to see them. This MR fixes that. But, I am not much of a FE developer nor am I that familiar with the overall merge requests area of the product so it is possible this isn't a great change. Let me know!",
+            "createdAt": "2026-11-20T06:29:13Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4308428903",
+            "body": "Hey @zhaochen_li - let me know if I should ask someone else from your group to look at this. I'd love to see it go live!",
+            "createdAt": "2026-11-24T06:33:55Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4318069035",
+            "body": "Hi @jessieay Sorry for the delay on this MR, and it looks great!\n\nSome thoughts from my side,\n- Each change triggers a full re-detch\n- Some frontend edge cases to take care of for the ~frontend maintainer (I am mainly backend and DB)\n- Our team is discussing [adding guidance for team member MRs in Code Review areas](https://gitlab.com/gitlab-com/content-sites/handbook/-/merge_requests/22162), which looks exactly for this MR :smile: Maybe worth considering following the guidance? For example, start with an issue, and some verifications (FYI @marc_shaw for bringing up the guidance)",
+            "createdAt": "2026-11-25T05:41:47Z",
+            "system": false,
+            "author": {
+              "username": "zhaochen_li",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4318291744",
+            "body": "Hey @zhaochen_li -\n\n> Each change triggers a full re-detch\n\nCan you be more specific here? Are you saying this should be done differently? If so, how?\n\n> Some frontend edge cases to take care of for the ~frontend maintainer\n\nYes of course, I was waiting for your input first as someone with subject-matter expertise\n\n> Our team is discussing [adding guidance for team member MRs in Code Review areas](https://gitlab.com/gitlab-com/content-sites/handbook/-/merge_requests/22162), which looks exactly for this MR\n\nI read through that MR, thanks for linking to it. I think this change somewhat applies but it is more of a feature enhancement than an actual new feature. In an ideal world, all parts of the GitLab UI would reload without a page refresh. Many already do! Just not draft notes. \n\nI see the need for this change every day so I wanted to take a bias for action and see if I could get it into the world. \n\nI definitely understand the team's need to own the MR page but my hope was that this was scoped enough (and the need clear enough!) that it could be introduced through this MR rather than going through a whole issue + triage with the team. This is a small usability issue I run into hourly and I'd love to help fix it.\n\nHappy to chat with @francoisrose to make sure it is still OK for engineers outside of the team to help with the team's feature area :smile:",
+            "createdAt": "2026-11-25T06:35:18Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4324168432",
+            "body": "Thanks @jessieay! We're still discussing and refining that guidance, so if anything whatever path we end up with in this MR can help us shape it.\n\nIt sounds to me like this MR needs some ~frontend input, so I'd be interested to get @iamphill's take on it before we decide if it's a bigger/trickier change than expected. Phil, could you please take a look?",
+            "createdAt": "2026-11-25T17:17:04Z",
+            "system": false,
+            "author": {
+              "username": "francoisrose",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4329991371",
+            "body": "> Each change triggers a full re-detch\n\nSorry, that was too vague :pray: The tab that made the change also gets its own `drafts_updated` event, so each draft created, edited, or deleted in the UI is followed by a `GET drafts` that re-fetches and re-serializes every draft on the MR. The `updated` event avoids this by fetching only notes changed since `last_fetched_at`.\n\nI just felt it was worth raising, because someone reading or writing a review would get these background refetches the whole time. Could that cause any visible flicker in the review drawer or the diffs? I don't think it needs to change in this MR, since it's behind the flag and a user usually has few drafts on an MR.\n\nLGTM for ~backend",
+            "createdAt": "2026-11-26T09:35:00Z",
+            "system": false,
+            "author": {
+              "username": "zhaochen_li",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4330426221",
+            "body": "I think this is fine. I have left a comment on a possible race condition where multiple requests can happen and an older request can overwrite a newer one.\n\nThe main issue (which I think is what @zhaochen_li mentions) is when I post a draft, the `POST` already returns the rendered draft, and then the `drafts_updated` event makes a new `GET` that returns every draft note. Could the broadcast include `action` and `draft_ids`, so the page only fetches the drafts that changed? :thinking:\n\nI also haven't checked if this would work on rapid diffs, worth double checking :thumbsup:",
+            "createdAt": "2026-11-26T10:25:27Z",
+            "system": false,
+            "author": {
+              "username": "iamphill",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4390717480",
+            "body": "Thanks both! @zhaochen_li @iamphill, I've done what you suggested: the broadcast now includes `action` and `draft_ids`, and the page uses them like this:\n\n- **Deleted or published:** the page removes those drafts. No request.\n- **Created:** the page skips drafts it already has, so the tab you're typing in no longer re-fetches after you post.\n- **Updated:** the page fetches only those drafts, using a new `ids[]` filter on the drafts list endpoint.\n\nEvents that arrive within 750ms of each other still turn into a single request, so an agent posting 20 drafts causes one small fetch, not 20 full ones.\n\nThe downside is that this MR diff is no quite a lot larger. If it feels too big, I could separate this into a stacked diff.\n\n**Rapid Diffs:** it works. In this recording an agent creates, edits, then deletes a draft through the API while the Rapid Diffs page is open, and the page updates each time without a reload. The page requested only `drafts?ids[]=<id>` for the create and the edit, and made no request for the delete.\n\n![rapid-diffs-live-drafts](/uploads/5b8592b2182b51b2ee692945e319902a/rapid-diffs-live-drafts.webm)\n\n<details><summary>Details</summary>\n\n- A page that receives an event without `draft_ids` falls back to fetching every draft. This covers a page built with the new code getting an event from a server still on the old code during a deploy.\n- If the event for a draft the tab just created arrives before the tab's own `POST` response, the draft could have been added twice. Adding a draft now does nothing if the page already has it.\n- Fetched drafts keep what the page holds locally, like an edit in progress.\n\n</details>",
+            "createdAt": "2026-12-03T20:29:14Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4411603666",
+            "body": "Thanks @jessieay, LGTM for ~\"Merge Requests backend\" :thumbsup: Could we fix the undercoverage in `rspec:coverage` before merging?",
+            "createdAt": "2026-12-07T05:22:42Z",
+            "system": false,
+            "author": {
+              "username": "zhaochen_li",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4493895753",
+            "body": " @zhaochen_li  Sorry for the delay, was out last week. Undercoverage is fixed :white_check_mark:",
+            "createdAt": "2026-12-15T21:07:20Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4506736189",
+            "body": "Thanks @jessieay, coverage looks good now. LGTM for ~\"Merge Requests backend\" :thumbsup: approving. Left a note inline.\n\nHey @apennells could you pls perform the ~backend trainee maintainer review pls?",
+            "createdAt": "2026-12-17T03:40:07Z",
+            "system": false,
+            "author": {
+              "username": "zhaochen_li",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4514000572",
+            "body": "No issues from my perspective, great work @jessieay :fire: \n\nLooks like we'll still need a BE maintainer here. @knejad would you be able to do the final review?",
+            "createdAt": "2026-12-17T18:21:24Z",
+            "system": false,
+            "author": {
+              "username": "apennells",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4522899354",
+            "body": "Looks good to me too! Agreed we need to bump the milestone in the FF file, but no need to block the MR. Happy to merge :rocket:",
+            "createdAt": "2026-12-18T16:37:10Z",
+            "system": false,
+            "author": {
+              "username": "knejad",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/76d03d836d3208a0c4d500dd38cfabf7cb3e31f7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4282560980",
+            "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n**jest-integration**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19127232546)\n\nNo changed integration spec files detected in this MR.\n\n<details><summary>5 slow waits in unchanged specs</summary>\n\n| File | Test | Wait |\n| --- | --- | --- |\n| `ee/spec/frontend/integration/wikis/wiki_form_spec.js` | Wiki form on an existing project wiki page when the user goes back after typing when the changes are discarded shows the page instead of the form | ⚠️ 3.5s (ceiling 6s) |\n| `ee/spec/frontend/integration/work_items/details/time_tracking_spec.js` | Work item time tracking widget when a comment applies a quick action when a comment applies /estimate 3w 1d 2h refetches the widget and shows the new values | ⚠️ 2.6s (ceiling 6s) |\n| `ee/spec/frontend/integration/work_items/details/time_tracking_spec.js` | Work item time tracking widget when the user edits time tracking in the widget shows the time spent against the estimate in the progress bar | ⚠️ 2.3s (ceiling 6s) |\n| `ee/spec/frontend/integration/work_items/details/weight_spec.js` | Work item weight widget with the work items list mounted when the weight is changed in the drawer shows the new weight on the list row | ⚠️ 2.2s (ceiling 6s) |\n| `ee/spec/frontend/integration/work_items/details/description_spec.js` | Work item description editor suggests members after @ | ⚠️ 2.0s (ceiling 6s) |\n\n</details>\n\n<details><summary>Full suite stats</summary>\n\n|  | Tests | Passed | Failed | Skipped | Suites | Test duration | CI job duration |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ✅ | 2049 | 2042 | 0 | 7 | 247 | 35m 50s | 25m 9s |\n\n</details>\n\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19127232800)\n\n**+8 new examples** across 8 files | **−19s vs master**\n\n<details><summary>Per-file breakdown</summary>\n\n| File | Runtime (master -> now) | Delta Runtime |\n| --- | --- | --- |\n| `spec/channels/noteable/notes_channel_spec.rb` | 11s -> 4s | −7s |\n| `spec/controllers/projects/merge_requests/drafts_controller_spec.rb` | 1m 2s -> 52s | −10s |\n| `spec/requests/api/draft_notes_spec.rb` | 1m 2s -> 51s | −11s |\n| `spec/services/draft_notes/create_service_spec.rb` | 5s -> 2s | within noise |\n| `spec/services/draft_notes/destroy_service_spec.rb` | 9s -> 18s | +9s |\n| `spec/services/draft_notes/publish_service_spec.rb` | 48s -> 51s | within noise |\n| `spec/services/merge_requests/draft_notes_broadcaster_spec.rb` (new) | — -> 0s | within noise |\n| `spec/services/merge_requests/update_draft_note_service_spec.rb` (new) | — -> 0s | within noise |\n\n</details>\n\n<!-- /section:rspec -->",
+            "createdAt": "2026-11-20T07:12:14Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d4257ad2f9bbf59962f3641382478ab0c2bc1d05",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4298550922",
+            "body": "<!-- triage-ops plan-mr-review-nudge-zhaochen_li -->\n⏳ @zhaochen_li: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-11-23T07:29:58Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/29e0725757b65d96d4553f0fa01173cb8ae47ae8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4309066137",
+            "body": "<!-- triage-ops plan-mr-review-nudge-zhaochen_li -->\n⏳ @zhaochen_li: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\ncc @jessieay\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-11-24T08:29:58Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e6d05e3c19f76afb4cb93f90b5de2ad55a44fbcc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4324168493",
+            "body": "requested review from @iamphill",
+            "createdAt": "2026-11-25T17:17:04Z",
+            "system": true,
+            "author": {
+              "username": "francoisrose",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/21c99579cec7a20b7e8cf18e9ee0848dd8ea9321",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4329992289",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-26T09:35:07Z",
+            "system": true,
+            "author": {
+              "username": "zhaochen_li",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ac2a7d86ab8d49cdde78f6d0a4a7027c199f16f1",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T01:30:12Z",
+      "resolvedBy": {
+        "username": "jessieay"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4330426182",
+            "body": "This resets `fetchDraftsPromise` for every call to `refreshDrafts` so there is probably a chance that we could have multiple draft fetch requests happening at once.",
+            "createdAt": "2026-11-26T10:25:26Z",
+            "system": false,
+            "author": {
+              "username": "iamphill",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 98,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/batch_comments/store/actions.js",
+              "oldPath": "app/assets/javascripts/batch_comments/store/actions.js",
+              "diffRefs": {
+                "baseSha": "bf0c2844d5f71c55fe7f5ac3394735e7c23aa0d1",
+                "headSha": "b9a8994d5e367ea4e76d5382d633f2da26968439",
+                "startSha": "0676bf682068fff555a71db626d69e1e2e75d526"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4390687565",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2254981664&start_sha=b9a8994d5e367ea4e76d5382d633f2da26968439#e6c9f42e3dfb5b2a486f123da9e9224cc0ccaef0_98_104)",
+            "createdAt": "2026-12-03T20:25:02Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 98,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/batch_comments/store/actions.js",
+              "oldPath": "app/assets/javascripts/batch_comments/store/actions.js",
+              "diffRefs": {
+                "baseSha": "bf0c2844d5f71c55fe7f5ac3394735e7c23aa0d1",
+                "headSha": "b9a8994d5e367ea4e76d5382d633f2da26968439",
+                "startSha": "0676bf682068fff555a71db626d69e1e2e75d526"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4390717447",
+            "body": "Fixed in 65e26bf0e7998b75e24dd50e53a2fe647e04a481\n\nRefreshes now run one at a time: each one waits for the previous response before sending its own request, so an older response can no longer overwrite a newer one.\n\n<details><summary>Why queue instead of \"latest request wins\"</summary>\n\nRefreshes now fetch only the drafts that changed (see the main thread). Two back-to-back refreshes can be for different drafts, and both responses need to land, so dropping the older one would lose drafts. The spec `starts a refresh only after the previous one finished` covers the ordering.\n\n</details>",
+            "createdAt": "2026-12-03T20:29:14Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 98,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/batch_comments/store/actions.js",
+              "oldPath": "app/assets/javascripts/batch_comments/store/actions.js",
+              "diffRefs": {
+                "baseSha": "bf0c2844d5f71c55fe7f5ac3394735e7c23aa0d1",
+                "headSha": "b9a8994d5e367ea4e76d5382d633f2da26968439",
+                "startSha": "0676bf682068fff555a71db626d69e1e2e75d526"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/669b3ee58eb288a1a88d251a86418ce1502aa348",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4330426320",
+            "body": "left review comments",
+            "createdAt": "2026-11-26T10:25:27Z",
+            "system": true,
+            "author": {
+              "username": "iamphill",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d6b12cfb19cfb7d631f6955299a5f89245721053",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359098944",
+            "body": "mentioned in merge request components/agents-and-flows/gitlab-merge-request!184",
+            "createdAt": "2026-11-30T19:31:13Z",
+            "system": true,
+            "author": {
+              "username": "kensmith2",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f098d1cdf07ec3cd685a7e8209e787f3534ba14c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4390687652",
+            "body": "added 8784 commits\n\n<ul><li>b9a8994d5e367ea4e76d5382d633f2da26968439...39eba45747bb351092406cd4dcaf103629d07f6d - 8778 commits from branch <code>master</code></li><li>ea1679d9ce49c609354f34d01c21d2eff1288ca8 - Update open merge request pages when draft notes change</li><li>fa478e5a04471be8bfc532b7e31a4080895ea4fe - Link live_draft_notes_updates flag to its merge request</li><li>3aca32b3f70acb73539e54d4e92ca91ae934fdcb - Link live_draft_notes_updates flag to its rollout issue</li><li>99f51ee0dfff3ef76c4f7d19c87cdd25cc6848f6 - Move draft note update service into the MergeRequests context</li><li>5dbd7bc3a423bc4c83cec570de2eb0e710586874 - Address Duo review on live draft note updates</li><li>65e26bf0e7998b75e24dd50e53a2fe647e04a481 - Fetch only the draft notes that changed on live updates</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2254981664&start_sha=b9a8994d5e367ea4e76d5382d633f2da26968439)",
+            "createdAt": "2026-12-03T20:25:03Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/af5dc76d170d52f75ebbf0ec1176def796dc428b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4390688532",
+            "body": "started session [12662795](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/12662795) triggered by @gitlab-bot",
+            "createdAt": "2026-12-03T20:25:09Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0f5cfdb7f7f0b9a06035943548724d0ca1c244bb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4390690755",
+            "body": "reset approvals from @zhaochen_li by pushing to the branch",
+            "createdAt": "2026-12-03T20:25:22Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9dc90ecc81b603f3aad2310efc876fd5e98243c0",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T21:06:06Z",
+      "resolvedBy": {
+        "username": "jessieay"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4390714060",
+            "body": "\n```suggestion\n    destroy # rubocop:disable Rails/SaveBang -- TODO: Reason why the rule must be disabled\n```\n\nConsider removing this inline disabling and adhering to the rubocop rule.\n\nIf that isn't possible, please provide the reason as a code comment in the\nsame line where the rule is disabled separated by ` -- `.\nSee [rubocop best practices](https://docs.gitlab.com/development/rubocop_development_guide/#disabling-rules-inline).\n\n----\n\n[Improve this message](https://gitlab.com/gitlab-org/gitlab/-/blob/master/tooling/danger/rubocop_inline_disable_suggestion.rb)\nor [have feedback](https://gitlab.com/gitlab-org/gitlab/-/issues/428157)?\n\n\n<!-- \"generated_by_480afa\" -->",
+            "createdAt": "2026-12-03T20:28:42Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 42,
+              "oldLine": null,
+              "newPath": "spec/services/draft_notes/destroy_service_spec.rb",
+              "oldPath": "spec/services/draft_notes/destroy_service_spec.rb",
+              "diffRefs": {
+                "baseSha": "39eba45747bb351092406cd4dcaf103629d07f6d",
+                "headSha": "65e26bf0e7998b75e24dd50e53a2fe647e04a481",
+                "startSha": "beb2713f9ab2ab337c6f426ee69e89746816dfdc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4493874276",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2281848113&start_sha=65e26bf0e7998b75e24dd50e53a2fe647e04a481#a8274b9cac614f51097b40b7f013405a9a6e7895_42_42)",
+            "createdAt": "2026-12-15T21:04:20Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 42,
+              "oldLine": null,
+              "newPath": "spec/services/draft_notes/destroy_service_spec.rb",
+              "oldPath": "spec/services/draft_notes/destroy_service_spec.rb",
+              "diffRefs": {
+                "baseSha": "39eba45747bb351092406cd4dcaf103629d07f6d",
+                "headSha": "65e26bf0e7998b75e24dd50e53a2fe647e04a481",
+                "startSha": "beb2713f9ab2ab337c6f426ee69e89746816dfdc"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0aa1718c4a628b33138101cec091c4484ccf2d41",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4390717498",
+            "body": "left review comments",
+            "createdAt": "2026-12-03T20:29:15Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dc6f72fd55dce54e63004d3b2ab362762de7db88",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4390724142",
+            "body": "completed session [12662795](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/12662795)",
+            "createdAt": "2026-12-03T20:30:11Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3bdf0c5044270e9db33edef52dc229284fdd0012",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4390903554",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nEverything I raised in my last review is now fixed, and none of it still stands.\n\n- The `[noteable, current_user]` stream matches the `[merge_request, user]` broadcast key, and the helper method is private.\n- `published_draft_ids` loads before `delete_all` in `create_review`, so there's no extra query and failed drafts are excluded.\n- The `ids` param path only returns the signed-in author's own drafts.",
+            "createdAt": "2026-12-03T20:55:47Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c158b204d5472e63650d82c91b98344ad0c1910b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4390903602",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-03T20:55:47Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e0c7559f01f9ea9e15c058dc29650b7709df4240",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T01:30:10Z",
+      "resolvedBy": {
+        "username": "jessieay"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4396927823",
+            "body": "This removes the drafts straight away, outside the `refreshDraftsPromise` queue. If a fetch for one of these drafts is still in flight, `UPDATE_DRAFTS` adds it back when the response lands. Nothing removes it again until a reload :thinking:\n\nCould removals go through the same queue, so they run after any in-flight refresh?",
+            "createdAt": "2026-12-04T13:52:13Z",
+            "system": false,
+            "author": {
+              "username": "iamphill",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 34,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/batch_comments/drafts_updated_handler.js",
+              "oldPath": "app/assets/javascripts/batch_comments/drafts_updated_handler.js",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "670a8f25aa575de1445fbac5a0ff1d2b845b40b7",
+                "startSha": "9551cf3843e33a0eead98e526d54d32091077bae"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4493885156",
+            "body": "Thanks, fixed in 8adb1fa05dd4. Removals now go through the same queue as refreshes, so a removal waits for any fetch already in progress, and that fetch's response can no longer add the draft back.\n\n<details><summary>Details</summary>\n\nAny fetch queued after the removal is sent after the draft is gone on the server, so it won't return the draft either. There's a new test in `actions_spec.js` for this case: a removal made while a fetch for the same draft is in progress.\n\n</details>",
+            "createdAt": "2026-12-15T21:05:47Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 34,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/batch_comments/drafts_updated_handler.js",
+              "oldPath": "app/assets/javascripts/batch_comments/drafts_updated_handler.js",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "670a8f25aa575de1445fbac5a0ff1d2b845b40b7",
+                "startSha": "9551cf3843e33a0eead98e526d54d32091077bae"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/feb81b7d7bd5fad5df722d5a87f33becd40920ee",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4396927900",
+            "body": "left review comments",
+            "createdAt": "2026-12-04T13:52:13Z",
+            "system": true,
+            "author": {
+              "username": "iamphill",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/99e77d24320dbc8d3ba23e248c2e947c85646798",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4411603655",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-07T05:22:42Z",
+            "system": true,
+            "author": {
+              "username": "zhaochen_li",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dcd327df98170daac899cd526d5ca16c68167aed",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4411603657",
+            "body": "left review comments",
+            "createdAt": "2026-12-07T05:22:42Z",
+            "system": true,
+            "author": {
+              "username": "zhaochen_li",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bcd9a17ff5c0b011e36418c8e9644d54cba078a1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493874463",
+            "body": "added 8246 commits\n\n<ul><li>65e26bf0e7998b75e24dd50e53a2fe647e04a481...7537d74df775c582d4bdb351654502e4d4950012 - 8239 commits from branch <code>master</code></li><li>fa2a7d54f9ea4a99ecdb1b7d6a696561ac1b528f - Update open merge request pages when draft notes change</li><li>653d02a9cc459fd9bc456688c7840064d2177dc6 - Link live_draft_notes_updates flag to its merge request</li><li>cfca021efb731cd49699fe3c23b6a21349283796 - Link live_draft_notes_updates flag to its rollout issue</li><li>87cfcabb5681ce043cc18f9ff3b9ea4ca8a988c0 - Move draft note update service into the MergeRequests context</li><li>a4ed4db4a773034b212c68206106deea32b3857c - Address Duo review on live draft note updates</li><li>41f45b0c9d7b03d6ab12e46fe149372a748a777f - Fetch only the draft notes that changed on live updates</li><li>8adb1fa05dd489c4d8223a8496f9eaae875c4e61 - Queue draft removals behind in-flight refreshes</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2281848113&start_sha=65e26bf0e7998b75e24dd50e53a2fe647e04a481)",
+            "createdAt": "2026-12-15T21:04:21Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/733313fb6dc4792577f1b47b9620e78c1baec030",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493875199",
+            "body": "started session [13464352](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13464352) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T21:04:28Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5e9cc2402baafbcb9f640a588dc792bec81db50c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493877563",
+            "body": "reset approvals from @zhaochen_li by pushing to the branch",
+            "createdAt": "2026-12-15T21:04:45Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ef15f91038f6c4bb385bc36f5cbfcc1aadd313b8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493885194",
+            "body": "left review comments",
+            "createdAt": "2026-12-15T21:05:48Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/434256464c103b92d9c51784ee418280a6717082",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493885484",
+            "body": "requested review from @iamphill",
+            "createdAt": "2026-12-15T21:05:50Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/92cfa97dab745b085360964f46d5b91d1e62a06e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493885556",
+            "body": "requested review from @zhaochen_li",
+            "createdAt": "2026-12-15T21:05:51Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d2f5e75a52ce1e848364e27e2477318cc85fed6f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493910327",
+            "body": "completed session [13464352](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13464352)",
+            "createdAt": "2026-12-15T21:09:33Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cd0c79ecd8e43be7aad3a30034027e74ee42e7d4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493970803",
+            "body": "<!-- memory-metric-warning:total_memory_used_by_dependencies_on_boot_prod_env_mb -->\n:white_check_mark: The latest `memory-on-boot` job no longer suggests the changes in this merge request\nnotably increase memory use compared with `master`.\n\n```plaintext\nMemory used by dependencies on boot (total_memory_used_by_dependencies_on_boot_prod_env_mb)\n\n  This pipeline: 1412.0 MiB (runs: 1370.6, 1415.1, 1377.6, 1412.0, 1418.0)\n  master:        1413.6 MiB\n  Change:        -1.6 MiB (notable above +/-35.0 MiB)\n\nNo notable change from master.\n```\n\nSee the [job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19016374685) for details. Later pipelines that warn update this note.",
+            "createdAt": "2026-12-15T21:16:59Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/514433a946d7d9fb750f30197db517b04f876f86",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494171695",
+            "body": "My comments are about the code comments in the drafts controller and the draft notes broadcaster, how the page handles `drafts_updated` events, and catching up on drafts after a reconnect.\n\nSince my last review, these are fixed: `publish_errors` now survives draft refreshes, the broadcast logic moved into `MergeRequests::DraftNotesBroadcaster`, and a request spec covers a failed `save`. None of those earlier threads are still open.",
+            "createdAt": "2026-12-15T21:43:30Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d614933d88af333520bc7001fed7704e746bec27",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T22:56:39Z",
+      "resolvedBy": {
+        "username": "jessieay"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4494171576",
+            "body": "This branch can't run, and its comment is wrong. `drafts_updated` is new in this MR, and `DraftNotesBroadcaster#broadcast` always sends `draft_ids` (it returns early when the list is empty). So no older server sends this event without IDs. The `refreshAll` branch and its spec only test a payload the backend never sends. Is it there for a future payload? If so, the comment should say that. Otherwise the branch could go.",
+            "createdAt": "2026-12-15T21:43:30Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 37,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/batch_comments/drafts_updated_handler.js",
+              "oldPath": "app/assets/javascripts/batch_comments/drafts_updated_handler.js",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "8adb1fa05dd489c4d8223a8496f9eaae875c4e61",
+                "startSha": "ced84abde242523e524a17d6668c51d792fe60a8"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4494605477",
+            "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2282060898&start_sha=8adb1fa05dd489c4d8223a8496f9eaae875c4e61#1ed3ad93f9557f8dd29055f5ab5b33eb47ac06c7_37_32)",
+            "createdAt": "2026-12-15T22:52:15Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 37,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/batch_comments/drafts_updated_handler.js",
+              "oldPath": "app/assets/javascripts/batch_comments/drafts_updated_handler.js",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "8adb1fa05dd489c4d8223a8496f9eaae875c4e61",
+                "startSha": "ced84abde242523e524a17d6668c51d792fe60a8"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4494625581",
+            "body": "Removed in 670a8f25aa57. You're right: this MR is the first to send `drafts_updated`, and it always includes IDs, so the page never receives an event without them. I removed the branch and its spec.",
+            "createdAt": "2026-12-15T22:55:59Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 37,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/batch_comments/drafts_updated_handler.js",
+              "oldPath": "app/assets/javascripts/batch_comments/drafts_updated_handler.js",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "8adb1fa05dd489c4d8223a8496f9eaae875c4e61",
+                "startSha": "ced84abde242523e524a17d6668c51d792fe60a8"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/93e883e892ed9287907d762bac850a3710e46440",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T22:56:35Z",
+      "resolvedBy": {
+        "username": "jessieay"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4494171609",
+            "body": "Draft changes made while the websocket is disconnected never reach the page. ActionCable reconnects on its own after sleep or a network blip, and the `connected` callback then calls `fetchUpdatedNotes()` to catch up on notes. Nothing does the same for drafts, so the \"Your review\" count stays stale until reload. Calling `useBatchComments().refreshDrafts()` in `connected` would fix it. It does nothing before the first fetch, so the first connect is safe. Should drafts catch up on reconnect the way notes do?",
+            "createdAt": "2026-12-15T21:43:30Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 202,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/notes/store/legacy_notes/actions.js",
+              "oldPath": "app/assets/javascripts/notes/store/legacy_notes/actions.js",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "670a8f25aa575de1445fbac5a0ff1d2b845b40b7",
+                "startSha": "9551cf3843e33a0eead98e526d54d32091077bae"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4494625607",
+            "body": "Yes, fixed in 670a8f25aa57. After a reconnect the page now refreshes its drafts, so changes made while the socket was down show up.\n\n<details><summary>Details</summary>\n\n- It runs on reconnects only, not the first connect. Drafts are often already loaded by the time the socket first connects, so refreshing then would add a request on every page load.\n- It only runs when `live_draft_notes_updates` is on. The controller now passes the flag to the page, so with the flag off, reconnects behave as before.\n\n</details>",
+            "createdAt": "2026-12-15T22:56:00Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 202,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/notes/store/legacy_notes/actions.js",
+              "oldPath": "app/assets/javascripts/notes/store/legacy_notes/actions.js",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "670a8f25aa575de1445fbac5a0ff1d2b845b40b7",
+                "startSha": "9551cf3843e33a0eead98e526d54d32091077bae"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/942aae59e59c0c1e8e53a972e40c05e3cbfa6d12",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T22:56:32Z",
+      "resolvedBy": {
+        "username": "jessieay"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4494171629",
+            "body": "According to custom instructions in 'Code Comments': This method has a prose description and a `@return` tag. `Gitlab/MethodCommentYardOnly` rejects prose above a Ruby method, and the project's rules ask authors to drop `@return` tags from methods they add. The name already says what it returns. The nil case comes from `draft_notes`, and the signed-out controller spec covers it.\n```suggestion:-0+3\n  def requested_draft_notes\n```",
+            "createdAt": "2026-12-15T21:43:30Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 142,
+              "oldLine": null,
+              "newPath": "app/controllers/projects/merge_requests/drafts_controller.rb",
+              "oldPath": "app/controllers/projects/merge_requests/drafts_controller.rb",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "8adb1fa05dd489c4d8223a8496f9eaae875c4e61",
+                "startSha": "ced84abde242523e524a17d6668c51d792fe60a8"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4494605504",
+            "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2282060898&start_sha=8adb1fa05dd489c4d8223a8496f9eaae875c4e61#9d48562f247cc42411cde6f2005fe6f6abe70688_142_142)",
+            "createdAt": "2026-12-15T22:52:15Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 142,
+              "oldLine": null,
+              "newPath": "app/controllers/projects/merge_requests/drafts_controller.rb",
+              "oldPath": "app/controllers/projects/merge_requests/drafts_controller.rb",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "8adb1fa05dd489c4d8223a8496f9eaae875c4e61",
+                "startSha": "ced84abde242523e524a17d6668c51d792fe60a8"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4494625634",
+            "body": "Removed in 670a8f25aa57.",
+            "createdAt": "2026-12-15T22:56:00Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 142,
+              "oldLine": null,
+              "newPath": "app/controllers/projects/merge_requests/drafts_controller.rb",
+              "oldPath": "app/controllers/projects/merge_requests/drafts_controller.rb",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "8adb1fa05dd489c4d8223a8496f9eaae875c4e61",
+                "startSha": "ced84abde242523e524a17d6668c51d792fe60a8"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/98eb0bb06835ca20f926148d9ef6f4757a4b0859",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T01:30:07Z",
+      "resolvedBy": {
+        "username": "jessieay"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4494171652",
+            "body": "According to custom instructions in 'Code Comments': This `@note` only describes the `action:` and `draft_ids:` arguments. The project's rules ask to remove a `@note` that describes an argument, and move the explanation to the class comment or the MR description. The list of allowed actions would fit a one-line class comment.\n```suggestion:-0+2\n    def broadcast(user, action:, draft_ids:)\n```",
+            "createdAt": "2026-12-15T21:43:31Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 13,
+              "oldLine": null,
+              "newPath": "app/services/merge_requests/draft_notes_broadcaster.rb",
+              "oldPath": "app/services/merge_requests/draft_notes_broadcaster.rb",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "8adb1fa05dd489c4d8223a8496f9eaae875c4e61",
+                "startSha": "ced84abde242523e524a17d6668c51d792fe60a8"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4494605532",
+            "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2282060898&start_sha=8adb1fa05dd489c4d8223a8496f9eaae875c4e61#46632071c2f7599e82cd6584beb5bea653e9e367_13_14)",
+            "createdAt": "2026-12-15T22:52:15Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 13,
+              "oldLine": null,
+              "newPath": "app/services/merge_requests/draft_notes_broadcaster.rb",
+              "oldPath": "app/services/merge_requests/draft_notes_broadcaster.rb",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "8adb1fa05dd489c4d8223a8496f9eaae875c4e61",
+                "startSha": "ced84abde242523e524a17d6668c51d792fe60a8"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4494625660",
+            "body": "Done in 670a8f25aa57. The list of actions is now a one-line class comment, and the method has no comment.",
+            "createdAt": "2026-12-15T22:56:00Z",
+            "system": false,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 13,
+              "oldLine": null,
+              "newPath": "app/services/merge_requests/draft_notes_broadcaster.rb",
+              "oldPath": "app/services/merge_requests/draft_notes_broadcaster.rb",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "8adb1fa05dd489c4d8223a8496f9eaae875c4e61",
+                "startSha": "ced84abde242523e524a17d6668c51d792fe60a8"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c4dc723ea4c2f011c3bdff16fab52414232a17a7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494171713",
+            "body": "requested changes",
+            "createdAt": "2026-12-15T21:43:31Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1e23aaea588d6a773f914b45eda20243dcfbb7f5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494605599",
+            "body": "added 1 commit\n\n<ul><li>670a8f25aa575de1445fbac5a0ff1d2b845b40b7 - Catch up on drafts after a reconnect</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/272354/diffs?diff_id=2282060898&start_sha=8adb1fa05dd489c4d8223a8496f9eaae875c4e61)",
+            "createdAt": "2026-12-15T22:52:16Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7571ceed24490b67bb611796cc73d0f4f9ddde89",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494606265",
+            "body": "started session [13472147](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13472147) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T22:52:24Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c99cf1f5b7c29712d935f0ee7e1d973ad23898c8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494625671",
+            "body": "left review comments",
+            "createdAt": "2026-12-15T22:56:00Z",
+            "system": true,
+            "author": {
+              "username": "jessieay",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c68e69cc72c7402ae7638ce5c7ee1abddb1708a6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494633503",
+            "body": "completed session [13472147](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13472147)",
+            "createdAt": "2026-12-15T22:57:30Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dcf91d0e98e953bca1eb7964a80fccbaec290dd5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494687204",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, all of my earlier threads are fixed, and none are still open.\n\n- The reconnect refresh uses the same flag and target project that the backend uses for streaming.\n- `removeDrafts` waits for in-flight refreshes, so old responses can't bring back removed drafts.\n- The reconnect specs cover the first connect, a reconnect, and the flag-off path.",
+            "createdAt": "2026-12-15T23:07:55Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d16f328c36f00b5b92a30fb3e8e90d46001e5b92",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494687287",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-15T23:07:56Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/67be81a325aa98f18973cede9821498756f408b7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497890576",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T09:36:18Z",
+            "system": true,
+            "author": {
+              "username": "iamphill",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3bf58e9013082bf46f32b2b2230e5e5eff93624d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504892909",
+            "body": "<!-- triage-ops plan-mr-review-nudge-zhaochen_li info -->\n`zhaochen_li` currently has 5 active review requests — response may be delayed. Consider reassigning to a different reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-12-16T21:42:45Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fda44376c1e402923ad367ace03b39f57cfb9d87",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T16:37:17Z",
+      "resolvedBy": {
+        "username": "knejad"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4506736137",
+            "body": "nitpick (non-blocking): `19-7-stable-ee` has already been cut and this MR is labelled `missed:19.7`, so the flag will ship in 19.8. Could we bump `milestone` to `'19.8'`? WDYT?",
+            "createdAt": "2026-12-17T03:40:06Z",
+            "system": false,
+            "author": {
+              "username": "zhaochen_li",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 6,
+              "oldLine": null,
+              "newPath": "config/feature_flags/gitlab_com_derisk/live_draft_notes_updates.yml",
+              "oldPath": "config/feature_flags/gitlab_com_derisk/live_draft_notes_updates.yml",
+              "diffRefs": {
+                "baseSha": "7537d74df775c582d4bdb351654502e4d4950012",
+                "headSha": "670a8f25aa575de1445fbac5a0ff1d2b845b40b7",
+                "startSha": "9551cf3843e33a0eead98e526d54d32091077bae"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/568b688c08ea2d5678bc5465454eb2c88901fd08",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506736180",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T03:40:07Z",
+            "system": true,
+            "author": {
+              "username": "zhaochen_li",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1b7cb4315b0ed7b8c3417843ed1908e659e2d9be",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506736184",
+            "body": "left review comments",
+            "createdAt": "2026-12-17T03:40:07Z",
+            "system": true,
+            "author": {
+              "username": "zhaochen_li",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4042b03fb15d16891e59305daeaba4afa0d7a778",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506736204",
+            "body": "requested review from @apennells",
+            "createdAt": "2026-12-17T03:40:07Z",
+            "system": true,
+            "author": {
+              "username": "zhaochen_li",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9746ca4d4015680a3e7cc2a40cc9817f0db23057",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4509273727",
+            "body": "mentioned in merge request !283413",
+            "createdAt": "2026-12-17T10:18:36Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/463e6ea483d01ad32bd2313771e190fb2c3ae228",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514000613",
+            "body": "requested review from @knejad",
+            "createdAt": "2026-12-17T18:21:24Z",
+            "system": true,
+            "author": {
+              "username": "apennells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4628ae030efa2e9f6e10d939d6f4230f26d144fc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514000684",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T18:21:25Z",
+            "system": true,
+            "author": {
+              "username": "apennells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5481e4e0c78cd2e5213345f0b41c6021660afdc0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522892715",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T16:36:17Z",
+            "system": true,
+            "author": {
+              "username": "knejad",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/641750909b3b3e180cd077d5cc0ea81c509d0e4a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522900023",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-18T16:37:17Z",
+            "system": true,
+            "author": {
+              "username": "knejad",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1718da4fb551cb21e0bba04542bfb73e4c0fc7fa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522912076",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-18T16:38:53Z",
+            "system": true,
+            "author": {
+              "username": "knejad",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/66a9b54ccddfdfe90a59bd22dd60a71573eb799a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523281295",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 16",
+            "createdAt": "2026-12-18T17:24:33Z",
+            "system": true,
+            "author": {
+              "username": "knejad",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/236c76dc1d488ff2a60c9bc4e3d08b8c5433241e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523358256",
+            "body": "removed this merge request from the merge train because the pipeline did not succeed. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+            "createdAt": "2026-12-18T17:33:22Z",
+            "system": true,
+            "author": {
+              "username": "knejad",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0f59a1874836d7a745ba19473ed4095c88306d39",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523363846",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-18T17:33:54Z",
+            "system": true,
+            "author": {
+              "username": "knejad",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/14d936c894c24f1a5d38e504e6f70110c2fd4af3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4524610022",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 17",
+            "createdAt": "2026-12-18T20:11:03Z",
+            "system": true,
+            "author": {
+              "username": "knejad",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cc36f5edcf57c2d9a7ee460aa792dbf7fe26e855",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4524788722",
+            "body": "mentioned in commit 337d83a09a8cdf76e081a6aec84e57ccc6817200",
+            "createdAt": "2026-12-18T20:29:20Z",
+            "system": true,
+            "author": {
+              "username": "knejad",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

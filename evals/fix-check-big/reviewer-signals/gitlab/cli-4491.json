@@ -1,0 +1,4728 @@
+{
+  "project": "gitlab-org/cli",
+  "iid": "4491",
+  "title": "feat(artifact-central): rename glab artifact-registry command",
+  "description": "**When to merge:** any time before Artifact Central GA. glab ships on its own schedule, so this does not wait for the 19.7 monolith cut.\n\nTitle: Draft: [skip ci] feat(artifact-central): rename glab artifact-registry command\n\n## Description\n\nGitLab Artifact Registry is now GitLab Artifact Central. This MR renames the glab command, its config key, and its env vars to match.\n\n| Before | After |\n|---|---|\n| `glab artifact-registry {login,get-token,status}` | `glab artifact-central {login,get-token,status}` |\n| alias `glab ar` | alias `glab ac` |\n| config key `artifact_registry_domains` | `artifact_central_domains` |\n| `GLAB_ARTIFACT_REGISTRY_DOMAINS`, `ARTIFACT_REGISTRY_DOMAINS` | `GLAB_ARTIFACT_CENTRAL_DOMAINS`, `ARTIFACT_CENTRAL_DOMAINS` |\n| default Maven and Gradle repository ID `artifact-registry-<host>` | `artifact-central-<host>` (keep the old one with `--registry-alias artifact-registry-<host>`) |\n| docs `docs/source/artifact-registry/` | `docs/source/artifact-central/` (regenerated with `make gen-docs`) |\n\n**Old names kept, deprecated.** `glab artifact-registry` and `glab ar` still work as a hidden command that prints a deprecation warning and runs `glab artifact-central`. They will be removed in a future release.\n\n**What stays the same on purpose:**\n\n- **Token exchange**: same REST call, same `gitlab-artifact-registry` audience. The server checks it.\n- **sbt realm**: `artifact-registry`. The server sends this in `WWW-Authenticate`.\n- **Go package `internal/api/artifactregistry`**: internal only, no user impact.\n\n**Docs redirects.** Redirect stubs in `docs/source/artifact-registry/` send the five old `/cli/artifact-registry/` pages to `/cli/artifact-central/`. After merge, docs-gitlab-com needs `make sync-glab-nav`.\n\n**Migration hint, not a fallback.** If no `artifact_central_domains` entry matches, but the old `artifact_registry_domains` key in the config file lists the registry, the Docker credential helper prints one warning to stderr. The warning says the key was renamed and tells the user to run `glab artifact-central login --docker --registry <registry>` again. The old names never pick a host or token. The helper has never read domains from the environment, so the old env vars get no warning. `glab config get` and `glab config set` reject `artifact_registry_domains` with `\"artifact_registry_domains\" was renamed to \"artifact_central_domains\"`.\n\n### Release notes\n\n> **Breaking (experimental command)**: `glab artifact-registry` is now `glab artifact-central` (alias `ac`). The config key `artifact_registry_domains` is now `artifact_central_domains`, and the env vars are now `GLAB_ARTIFACT_CENTRAL_DOMAINS` and `ARTIFACT_CENTRAL_DOMAINS`. Only `glab config get` read these env vars, so scripts that rely on it need updating. `login --maven` and `--gradle` now default the repository ID to `artifact-central-<host>`: update it in `pom.xml` or Gradle files, or pass `--registry-alias artifact-registry-<host>`. If you ran `glab artifact-registry login --docker` before, run `glab artifact-central login --docker` again. Until you do, the Docker credential helper prints a warning and does not use Artifact Central credentials.\n\n<details>\n<summary>Why users who ran login --docker must run it again</summary>\n\n`login --docker` stores the registry under the per-host `artifact_registry_domains` key in `config.yml`. The helper now reads only `artifact_central_domains`, so it skips the Artifact Central token exchange for that registry. It falls back to container registry credentials, and `docker pull` from Artifact Central fails with an auth error. The new warning says why. CI jobs start from a clean config, so long-lived machines are the main ones affected. We chose a warning over a silent fallback, so the old key can be removed without a second break.\n\n</details>\n\n## Related Issues\n\n- Rename tracking: https://gitlab.com/gitlab-org/ops/artifact-registry/-/work_items/2072\n- Follow-up (review leftovers, removing the transitional code): https://gitlab.com/gitlab-org/cli/-/work_items/8853\n- Monolith GraphQL rename: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272273\n- Monolith config rename: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272254\n\n## How has this been tested?\n\n- `make test`: 9023 tests pass.\n- `golangci-lint run --new-from-rev=origin/main ./...`: 0 issues.\n- `go run ./scripts/comment-overlap`: no findings in changed files.\n- `make gen-docs`: regenerated; old pages pruned.\n- New tests: helper warning (old config key, no warning for the old env vars, warning with container-registry fallback, no warning for an unrelated domain); `config get` / `config set` rejection; `RenamedKeyError`.\n- `lefthook run pre-commit` and `commit-msg`: pass.\n\n## Screenshots (if appropriate):\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+  "createdAt": "2026-11-18T19:12:52Z",
+  "mergedAt": "2026-12-11T02:20:34Z",
+  "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4491",
+  "author": {
+    "username": "trizzi"
+  },
+  "diffRefs": {
+    "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+    "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+    "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+  },
+  "diffStatsSummary": {
+    "additions": 1297,
+    "deletions": 949,
+    "fileCount": 95
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "jay_mccure"
+      },
+      {
+        "username": "10io"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+        "committedDate": "2026-12-10T15:23:07-08:00",
+        "authoredDate": "2026-12-10T15:23:07-08:00"
+      },
+      {
+        "sha": "7acebc2b432cc56b96768b48ea5333fca5270f96",
+        "committedDate": "2026-12-10T11:58:11+01:00",
+        "authoredDate": "2026-12-10T11:58:11+01:00"
+      },
+      {
+        "sha": "eb56bbce5fffdb43578805037fa9c1840b90dab4",
+        "committedDate": "2026-12-10T11:10:55+01:00",
+        "authoredDate": "2026-12-10T11:10:55+01:00"
+      },
+      {
+        "sha": "ecbac67c1ae83f0dd2f48712d0cd795ae9e14808",
+        "committedDate": "2026-12-10T11:08:58+01:00",
+        "authoredDate": "2026-12-07T13:38:27-08:00"
+      },
+      {
+        "sha": "9de35ac8d087e40c6545c45cbc55e181520d7d7e",
+        "committedDate": "2026-12-10T11:08:58+01:00",
+        "authoredDate": "2026-12-05T15:53:09-08:00"
+      },
+      {
+        "sha": "f611ed7ed24060fcb60b1e622ae0639002120a0e",
+        "committedDate": "2026-12-10T11:08:57+01:00",
+        "authoredDate": "2026-12-04T07:20:48-08:00"
+      },
+      {
+        "sha": "2bc5f90c37590c6ee97c9bc3d444d6abad9cc512",
+        "committedDate": "2026-12-10T11:08:57+01:00",
+        "authoredDate": "2026-12-02T15:44:04-08:00"
+      },
+      {
+        "sha": "270cdff727b8e4c64a35b5042e352b5a39d13d39",
+        "committedDate": "2026-12-10T11:08:56+01:00",
+        "authoredDate": "2026-12-02T07:22:00-08:00"
+      },
+      {
+        "sha": "7cee0ea742d3411b67e4327bdbf314acd826a6c5",
+        "committedDate": "2026-12-10T11:08:56+01:00",
+        "authoredDate": "2026-12-02T07:09:47-08:00"
+      },
+      {
+        "sha": "57c45df600b9923d068c69650c3be65d31bf2587",
+        "committedDate": "2026-12-10T11:08:56+01:00",
+        "authoredDate": "2026-12-02T07:09:37-08:00"
+      },
+      {
+        "sha": "de84a48deab4ccd6d1e46582427f048e335f1852",
+        "committedDate": "2026-12-10T11:08:55+01:00",
+        "authoredDate": "2026-12-01T10:20:54-08:00"
+      },
+      {
+        "sha": "5c2fb6b01e2311841db8f072c25c09f60757e2cd",
+        "committedDate": "2026-12-10T11:08:55+01:00",
+        "authoredDate": "2026-11-30T13:20:12-08:00"
+      },
+      {
+        "sha": "d482b89e01fabe5da071a008db183b21eb600c33",
+        "committedDate": "2026-12-10T11:08:54+01:00",
+        "authoredDate": "2026-11-30T13:01:06-08:00"
+      },
+      {
+        "sha": "346436a1f1201a536713735b993a451555489779",
+        "committedDate": "2026-12-10T11:08:54+01:00",
+        "authoredDate": "2026-11-18T11:17:19-08:00"
+      },
+      {
+        "sha": "2a71f3ebc0e3476c8e4c79afac748ecb05509f6a",
+        "committedDate": "2026-12-10T11:08:53+01:00",
+        "authoredDate": "2026-11-18T11:01:29-08:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/c50147162aad97cfe96712fe8b4e44beaecad439",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4268372621",
+            "body": "assigned to @trizzi",
+            "createdAt": "2026-11-18T19:12:53Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e186c8eb72b50610e8316abed0274539bada2c2d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4268373068",
+            "body": "started session [11610047](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/11610047) triggered by @trizzi",
+            "createdAt": "2026-11-18T19:12:56Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f96f7251a1479b57a72965ba357898f54e2ecacf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4268374756",
+            "body": "completed session [11610047](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/11610047)",
+            "createdAt": "2026-11-18T19:13:07Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/601a6afdb80874f7f9fb14e0cbbd6c05f4dd553e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-02T07:25:29Z",
+      "resolvedBy": {
+        "username": "dmeshcharakou"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4268420855",
+            "body": "<!-- triage-serverless TypeLabelNudger -->\n:wave: `@trizzi` - please see the [following guidance](https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification)\nor try [using AI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=34675721&mergeRequestIid=4491)\nto update this merge request.\n| | 1 Error |\n| -------- | -------- |\n| :x: | Please add ~\"type::bug\" ~\"type::feature\", or ~\"type::maintenance\" label to this merge request. |",
+            "createdAt": "2026-11-18T19:17:58Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e036c1bb26aed2b59d366c322f2d02af07de3e70",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4268514996",
+            "body": "changed the description",
+            "createdAt": "2026-11-18T19:29:42Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fc4639c0293cc2e110069b00c273c4f900f63e2f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4268515025",
+            "body": "added 1 commit\n\n<ul><li>01baed1839834da3b7a42b704b8e455fa9104b2a - feat(artifact-central): warn about the renamed domains key</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2221042629&start_sha=33a9376fbacfe4ec3394ff5f120af5e2965d485d)",
+            "createdAt": "2026-11-18T19:29:42Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c4ea01a1e1441f85d3c256d7cba843925da7f47f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4268523022",
+            "body": "mentioned in issue gitlab-org/ops/artifact-registry#2072",
+            "createdAt": "2026-11-18T19:30:51Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/523f394d43e14af4734a096e073d2dfeb1ccc0dc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4273823474",
+            "body": "mentioned in epic /gitlab-org#24806",
+            "createdAt": "2026-11-19T10:37:31Z",
+            "system": true,
+            "author": {
+              "username": "jdrpereira",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b396830b6a62c15fcf3cd51a4af1fc605be41f97",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4319005307",
+            "body": "mentioned in issue #8803",
+            "createdAt": "2026-11-25T08:34:25Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b7f1435a781576809fc64c77b87b285cc1911ebc",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-03T11:23:43Z",
+      "resolvedBy": {
+        "username": "dmeshcharakou"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4330871747",
+            "body": "Heads-up for the rename: `glab artifact-registry login --dnf` (https://gitlab.com/gitlab-org/cli/-/work_items/8721) is about to open as a stack of three MRs. It installs a root systemd timer whose service runs this command by name.\n\n- The service's `ExecStart=` is built from the command tree, so whichever of the two MRs lands second only renames the help text and one error hint.\n- The names of the files it writes (`glab-dnf-<repository>.service`/`.timer`, the `.repo` file, the key and token files) and the `.repo` file's ownership marker carry no command name, so a rename does not disown files an earlier glab wrote.\n\nOne ordering hazard: if a glab release ships `--dnf` under `artifact-registry` before this rename lands, hosts that installed the timer would run a missing command after upgrading, and their dnf tokens would expire within 12 hours. In that case, could `artifact-registry` stay as a hidden alias for a few releases? Each refresh rewrites its service to the current command name, so timers move over on their own while the alias exists.",
+            "createdAt": "2026-11-26T11:13:05Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4373971675",
+            "body": "Update on this: the ordering hazard is now real, but for `--apt` rather than `--dnf`. v1.134.0 (released 2026-12-01) ships `--apt` with a printed systemd service whose `ExecStart=` runs `glab artifact-registry login --apt ...`, and the help shows the same cron line. After upgrading, those timers run a missing command, and the apt token expires after its `--duration`.\n\nThe apt units are printed and installed by hand, so they do not rewrite themselves on refresh. Perhaps it might be a good idea to keep `artifact-registry` as a hidden, deprecated command for a few releases, and add a release-notes line asking users to re-run `glab artifact-central login --apt` and reinstall the printed units. What do you think?",
+            "createdAt": "2026-12-02T09:24:07Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4377660827",
+            "body": "Done in e15e22b1: `glab artifact-registry` stays as a hidden command that prints a deprecation warning on stderr and then runs as before, so the v1.134.0 apt units and cron line keep working. The commit body carries the release-notes line asking apt users to re-run `glab artifact-central login --apt` and reinstall the printed units. d4f0a592 also keeps it out of the MCP server, like `glab govern`, so each tool is listed once.",
+            "createdAt": "2026-12-02T15:32:16Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/33ae1deb7700e76509bf64b4415e18f242246d99",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4330972683",
+            "body": "mentioned in merge request !4582",
+            "createdAt": "2026-11-26T11:24:24Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/09426a11ca7871deddab35b3f02c1ab8b555d086",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4330976309",
+            "body": "mentioned in merge request !4583",
+            "createdAt": "2026-11-26T11:24:48Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9c4fe2c9c4287229e566e00915f5b067ccddcc3a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4330979723",
+            "body": "mentioned in merge request !4584",
+            "createdAt": "2026-11-26T11:25:13Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2689f4adef9bd4d98ee9fb80af8192b3996480be",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359689499",
+            "body": "mentioned in issue gitlab-org/ops/artifact-registry#2338",
+            "createdAt": "2026-11-30T20:52:24Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0e31c8d5a80fc6d94966fa19e2a6edb059ea4855",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359848616",
+            "body": "added 181 commits\n\n<ul><li>01baed1839834da3b7a42b704b8e455fa9104b2a...13062b0699cb9766ef4c48a2ae912860236615fc - 178 commits from branch <code>main</code></li><li>601ee857e338f5341f72f56df01c78b247387820 - feat(artifact-central): rename glab artifact-registry command</li><li>177c8bcab1aa37abe85068bd66281e5f47fad8e8 - feat(artifact-central): warn about the renamed domains key</li><li>af01c0c2a4a2127fa52c584d6f9969d0eb216456 - chore(artifact-central): update CODEOWNERS paths and regenerate docs</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2246493165&start_sha=01baed1839834da3b7a42b704b8e455fa9104b2a)",
+            "createdAt": "2026-11-30T21:12:40Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e157fd707cb629b077f3661126f969e6d11c5b9e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359852176",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-11-30T21:13:10Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6b5c5591dfb9ce3cd7c42abd287a87c137de57b1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359852180",
+            "body": "<p>changed title from <code class=\"idiff\"><span class=\"idiff left right deletion\">Draft: [skip ci] </span>feat(artifact-central): rename glab artifact-registry command</code> to <code class=\"idiff\">feat(artifact-central): rename glab artifact-registry command</code></p>",
+            "createdAt": "2026-11-30T21:13:10Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/90ee5680b2b7b21a6694827bb76e559148f0c870",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359852185",
+            "body": "changed the description",
+            "createdAt": "2026-11-30T21:13:10Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fb08ca8b5bf0bf9bfe382f408066d3765722b6a2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359852206",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-11-30T21:13:10Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4d44d26d2cdcc8783fdc836bf0af362b8a9220f5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359852589",
+            "body": "requested review from @dmeshcharakou and removed review request for @GitLabDuo",
+            "createdAt": "2026-11-30T21:13:13Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eb920212a228b568e64f95ec369a00c7098cc5c9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359852608",
+            "body": "started session [12375034](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12375034) triggered by @gitlab-bot",
+            "createdAt": "2026-11-30T21:13:13Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/99f3f02840d86ee7990400eb334dc373d159af07",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359853085",
+            "body": "@dmeshcharakou could you review this? It renames `glab artifact-registry` to `glab artifact-central`, rebased onto main with the new `--dnf` and `--apt` login paths renamed too.\n\n**When to merge:** on rename day 2026-12-08, tracked in https://gitlab.com/gitlab-org/ops/artifact-registry/-/work_items/2338.\n\n:robot: Generated by Claude",
+            "createdAt": "2026-11-30T21:13:18Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/93bc69c7d7edd712455f4427f94c955e846d9add",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359862302",
+            "body": "completed session [12375034](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12375034)",
+            "createdAt": "2026-11-30T21:14:39Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/98eaeaceb079085f0518a998573e83ef6bae599b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359902173",
+            "body": "added 1 commit\n\n<ul><li>dc3fbdc3a3caceaa453fc212654c8a98d2a6118e - feat(artifact-central): default Maven and Gradle ID to artifact-central-</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2246508323&start_sha=af01c0c2a4a2127fa52c584d6f9969d0eb216456)",
+            "createdAt": "2026-11-30T21:20:29Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a94117ffdf6d8de6a1eb6dc9e3d4d65f3f6e4ede",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359902368",
+            "body": "started session [12375525](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12375525) triggered by @gitlab-bot",
+            "createdAt": "2026-11-30T21:20:31Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/10cf38855bbca7915e7517ed2d9f149c7e2b5eb9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359902967",
+            "body": "changed the description",
+            "createdAt": "2026-11-30T21:20:38Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9985f8154a2f94472c712378f810895626bcf89b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359915408",
+            "body": "completed session [12375525](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12375525)",
+            "createdAt": "2026-11-30T21:22:07Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/375d9793572a9a32c7a0b25fbf2eaf3f3f828735",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359917839",
+            "body": "I focused my comments on the Artifact Central rename in the login command text and Docker code comments, and on error handling in the Docker auth migration warning.",
+            "createdAt": "2026-11-30T21:22:25Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/79d4d0566fcc847d016e784e46754da317126b0f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-01T18:26:10Z",
+      "resolvedBy": {
+        "username": "trizzi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4359917643",
+            "body": "The comment quotes the command as `glab` then `Artifact Central login`, with the product name in place of the command word. The rename replaced `artifact-registry` with the display name inside a quoted command. It should read `glab artifact-central login`.",
+            "createdAt": "2026-11-30T21:22:25Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 39,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/docker.go",
+              "oldPath": "internal/commands/artifactregistry/login/docker.go",
+              "diffRefs": {
+                "baseSha": "13062b0699cb9766ef4c48a2ae912860236615fc",
+                "headSha": "dc3fbdc3a3caceaa453fc212654c8a98d2a6118e",
+                "startSha": "13062b0699cb9766ef4c48a2ae912860236615fc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4368780319",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2248950084&start_sha=dc3fbdc3a3caceaa453fc212654c8a98d2a6118e#ecd89498148cd731bad8d66ae14ba004c07c5394_39_39)",
+            "createdAt": "2026-12-01T18:25:50Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 39,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/docker.go",
+              "oldPath": "internal/commands/artifactregistry/login/docker.go",
+              "diffRefs": {
+                "baseSha": "13062b0699cb9766ef4c48a2ae912860236615fc",
+                "headSha": "dc3fbdc3a3caceaa453fc212654c8a98d2a6118e",
+                "startSha": "13062b0699cb9766ef4c48a2ae912860236615fc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4368784074",
+            "body": "Fixed in 2e2fee16. The comment now reads `glab artifact-central login`.",
+            "createdAt": "2026-12-01T18:26:08Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 39,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/login/docker.go",
+              "oldPath": "internal/commands/artifactregistry/login/docker.go",
+              "diffRefs": {
+                "baseSha": "13062b0699cb9766ef4c48a2ae912860236615fc",
+                "headSha": "dc3fbdc3a3caceaa453fc212654c8a98d2a6118e",
+                "startSha": "13062b0699cb9766ef4c48a2ae912860236615fc"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d1b3634d5d97371364ca44cba8c96ca32f17b930",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-02T07:25:50Z",
+      "resolvedBy": {
+        "username": "dmeshcharakou"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4359917692",
+            "body": "The `login` Long text still says \"GitLab Artifact Registry\". It is split across lines 276-277 (`...GitLab Artifact` / `Registry, using...`), so the rename missed it. Users see it in `glab artifact-central login --help` and in the regenerated `docs/source/artifact-central/login.md` (line 18). Fix it here and rerun `make gen-docs`.\n```suggestion:-0+1\n\t\t\tConfigure a package manager to authenticate against GitLab Artifact\n\t\t\tCentral, using a short-lived access token exchanged from your GitLab\n```",
+            "createdAt": "2026-11-30T21:22:26Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 340,
+              "oldLine": 340,
+              "newPath": "internal/commands/artifactcentral/login/login.go",
+              "oldPath": "internal/commands/artifactregistry/login/login.go",
+              "diffRefs": {
+                "baseSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674",
+                "headSha": "32c8b1ba21df582cae61ca787caa3162955b5081",
+                "startSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4362822594",
+            "body": "blocking: (correctness) Agreed, and the Docker helper help has the same miss.\n\n`internal/commands/auth/docker/docker.go:60` says \"container and artifact registries\", and `:63` says \"Artifact Registries\". The generated `docs/source/auth/docker-helper.md` shows both texts.\n\nCould you fix both files and run `make gen-docs` again?",
+            "createdAt": "2026-12-01T07:56:56Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 340,
+              "oldLine": 340,
+              "newPath": "internal/commands/artifactcentral/login/login.go",
+              "oldPath": "internal/commands/artifactregistry/login/login.go",
+              "diffRefs": {
+                "baseSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674",
+                "headSha": "32c8b1ba21df582cae61ca787caa3162955b5081",
+                "startSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4368783253",
+            "body": "Thanks, fixed in 2e2fee16. `docker.go` now says \"GitLab container registries and Artifact Central\" in both the short and long help, and I ran `make gen-docs`, so `docs/source/auth/docker-helper.md` matches.",
+            "createdAt": "2026-12-01T18:26:04Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 340,
+              "oldLine": 340,
+              "newPath": "internal/commands/artifactcentral/login/login.go",
+              "oldPath": "internal/commands/artifactregistry/login/login.go",
+              "diffRefs": {
+                "baseSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674",
+                "headSha": "32c8b1ba21df582cae61ca787caa3162955b5081",
+                "startSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4420164462",
+            "body": "changed this line in [version 11 of the diff](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2262557732&start_sha=32c8b1ba21df582cae61ca787caa3162955b5081#4dcd5a7f1b0840d7997868103a4af1fdc22b6802_340_340)",
+            "createdAt": "2026-12-07T21:43:49Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 340,
+              "oldLine": 340,
+              "newPath": "internal/commands/artifactcentral/login/login.go",
+              "oldPath": "internal/commands/artifactregistry/login/login.go",
+              "diffRefs": {
+                "baseSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674",
+                "headSha": "32c8b1ba21df582cae61ca787caa3162955b5081",
+                "startSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/df3d371c55ab6d9e12cdda147dd17d5417b4d72e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-01T18:26:13Z",
+      "resolvedBy": {
+        "username": "trizzi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4359917749",
+            "body": "According to custom instructions in 'Error handling': If `h.cfg.Hosts()` fails, this returns false and the user gets no migration warning and no trace of why. The loop at line 51 does the same by testing `err == nil` and dropping the read error. The project rule is to surface the error or log it through `internal/dbg`, not drop it silently. Could both paths call `dbg.Debugf` with the error before returning false?",
+            "createdAt": "2026-11-30T21:22:26Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 40,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "c5338287010d173ee07360cd44734597213491e8",
+                "headSha": "2e2fee160724109578e1ebf989625daff8ee9b48",
+                "startSha": "c5338287010d173ee07360cd44734597213491e8"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4368784710",
+            "body": "Fixed in 2e2fee16. A `Hosts()` failure and each per-host read error are now logged through `dbg.Debugf` instead of dropped. The warning still doesn't print in those cases, because it's only a hint and shouldn't block `docker pull`.",
+            "createdAt": "2026-12-01T18:26:11Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 40,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "c5338287010d173ee07360cd44734597213491e8",
+                "headSha": "2e2fee160724109578e1ebf989625daff8ee9b48",
+                "startSha": "c5338287010d173ee07360cd44734597213491e8"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4377658896",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2251356769&start_sha=2e2fee160724109578e1ebf989625daff8ee9b48#a3180d82f8b9872d4033fb2c52dc3caa79795b2b_40_45)",
+            "createdAt": "2026-12-02T15:32:05Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 40,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "c5338287010d173ee07360cd44734597213491e8",
+                "headSha": "2e2fee160724109578e1ebf989625daff8ee9b48",
+                "startSha": "c5338287010d173ee07360cd44734597213491e8"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/934025980441e104746c15dbd9168036a0c103de",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359917875",
+            "body": "requested changes",
+            "createdAt": "2026-11-30T21:22:27Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b2a2517e6272aa858caba30a101d6d60d85f713f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-02T07:25:54Z",
+      "resolvedBy": {
+        "username": "dmeshcharakou"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4362822343",
+            "body": "blocking: (correctness) The warning can blame a config key that is not set, and its fix does not help.\n\n**Where:** `internal/commands/auth/docker/artifact_registry.go:39`\n\nScenario: a CI job sets `GLAB_ARTIFACT_REGISTRY_DOMAINS` and runs `docker pull`. The helper prints \"listed under artifact_registry_domains, which glab no longer reads\" and tells the job to log in again.\n\nThe helper never read these env vars. `readDomains` calls `GetWithSource(..., false)` (`helper.go:271`), and it did the same before this MR. So the env vars did not change the Docker credentials, before or after the rename.\n\nSo the user looks for a config key that is not there, and a new login does not fix the pull.\n\nCould you remove the env var check from the warning? Then the \"Migration hint\" paragraph and the release note (\"Update CI scripts\") also need a small change. What do you think?",
+            "createdAt": "2026-12-01T07:56:53Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 39,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "13062b0699cb9766ef4c48a2ae912860236615fc",
+                "headSha": "dc3fbdc3a3caceaa453fc212654c8a98d2a6118e",
+                "startSha": "13062b0699cb9766ef4c48a2ae912860236615fc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4368780415",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2248950084&start_sha=dc3fbdc3a3caceaa453fc212654c8a98d2a6118e#a3180d82f8b9872d4033fb2c52dc3caa79795b2b_39_37)",
+            "createdAt": "2026-12-01T18:25:51Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 39,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "13062b0699cb9766ef4c48a2ae912860236615fc",
+                "headSha": "dc3fbdc3a3caceaa453fc212654c8a98d2a6118e",
+                "startSha": "13062b0699cb9766ef4c48a2ae912860236615fc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4368783579",
+            "body": "Good catch, thanks. Fixed in 2e2fee16. The warning no longer checks `GLAB_ARTIFACT_REGISTRY_DOMAINS` or `ARTIFACT_REGISTRY_DOMAINS`. The helper never read domains from the environment, so those can't be why a pull lost its credentials. It now fires only when the config file lists the domain under `artifact_registry_domains`. In that case, running `glab artifact-central login --docker` again writes `artifact_central_domains`, so the fix it gives does help. The env-var tests now assert that no warning prints.",
+            "createdAt": "2026-12-01T18:26:06Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 39,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "13062b0699cb9766ef4c48a2ae912860236615fc",
+                "headSha": "dc3fbdc3a3caceaa453fc212654c8a98d2a6118e",
+                "startSha": "13062b0699cb9766ef4c48a2ae912860236615fc"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a402f5239a279fc2af5450fa5961e51509824b3b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4362832421",
+            "body": "left review comments",
+            "createdAt": "2026-12-01T07:58:29Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e9cb996bde043db1c4120d153540b8e30a37eb9c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4368756558",
+            "body": "mentioned in merge request gitlab!272286",
+            "createdAt": "2026-12-01T18:24:02Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1f14d640af3d13fc7ebfa2d750706140eb32cfdd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4368780480",
+            "body": "added 19 commits\n\n<ul><li>dc3fbdc3a3caceaa453fc212654c8a98d2a6118e...c5338287010d173ee07360cd44734597213491e8 - 14 commits from branch <code>main</code></li><li>fb91b5b02958a8bfceb2d19bdb55a86bd914186c - feat(artifact-central): rename glab artifact-registry command</li><li>1d5bd19fec4fca5dabd0811d693c917035a241e6 - feat(artifact-central): warn about the renamed domains key</li><li>e84925936c5cab6ed44dddd4e532a4772047020b - chore(artifact-central): update CODEOWNERS paths and regenerate docs</li><li>721f38729607f2ffbe580be25cd5051fe7dfa974 - feat(artifact-central): default Maven and Gradle ID to artifact-central-</li><li>2e2fee160724109578e1ebf989625daff8ee9b48 - fix(artifact-central): warn only for the renamed config key</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2248950084&start_sha=dc3fbdc3a3caceaa453fc212654c8a98d2a6118e)",
+            "createdAt": "2026-12-01T18:25:51Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/770e8818bd16e77ce2986378025346b42720d49c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4368781049",
+            "body": "started session [12462679](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12462679) triggered by @gitlab-bot",
+            "createdAt": "2026-12-01T18:25:54Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7ec0430efe10ffb1e13b2bef399ad2d38d65ef34",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4368794167",
+            "body": "completed session [12462679](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12462679)",
+            "createdAt": "2026-12-01T18:27:05Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/734035568bd5a0b9ca419a8ebeeaaf8046033ee1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4369054012",
+            "body": "requested review from @dmeshcharakou",
+            "createdAt": "2026-12-01T18:59:01Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a9af76ec2c85d98e00c74572662251d832c04ffd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4369572796",
+            "body": "mentioned in merge request gitlab-org/ops/artifact-registry!4008",
+            "createdAt": "2026-12-01T20:08:54Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/36af1b99ead2dc520fc64bd4b191068744016730",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-03T11:23:47Z",
+      "resolvedBy": {
+        "username": "dmeshcharakou"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4373959740",
+            "body": "blocking: (correctness) The hint to log in again leaves out `--hostname`, so following it can save the registry under the wrong host.\n\n`listedUnderLegacyArtifactRegistryDomains` finds the host that lists the registry under the old key, but returns only a bool, so the host is lost. Without `--hostname`, `login --docker` uses the default host and writes `artifact_central_domains` there.\n\nSo a user whose old entry is under `gitlab.example.com`, with gitlab.com as the default host, follows the hint and gets the domain recorded under gitlab.com. The exchange succeeds, the helper uses that token with no fallback, and every `docker pull` from that registry then fails. The test at `artifact_registry_test.go:227` uses `gitlab.example.com`, but checks only part of the command, so it still passes.\n\nI think we can return the matching host and print `--hostname <host>` in the command, and assert the full command in the test. What do you think?",
+            "createdAt": "2026-12-02T09:22:45Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 32,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "c5338287010d173ee07360cd44734597213491e8",
+                "headSha": "2e2fee160724109578e1ebf989625daff8ee9b48",
+                "startSha": "c5338287010d173ee07360cd44734597213491e8"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4377658926",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2251356769&start_sha=2e2fee160724109578e1ebf989625daff8ee9b48#a3180d82f8b9872d4033fb2c52dc3caa79795b2b_32_33)",
+            "createdAt": "2026-12-02T15:32:05Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 32,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "c5338287010d173ee07360cd44734597213491e8",
+                "headSha": "2e2fee160724109578e1ebf989625daff8ee9b48",
+                "startSha": "c5338287010d173ee07360cd44734597213491e8"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4377660542",
+            "body": "Agreed on both. In 5b306f8a, `listedUnderLegacyArtifactRegistryDomains` returns the host and the hint prints `--hostname <host>`. The test now asserts the full command. `artifact-registry` stays as a hidden, deprecated command (e15e22b1), and the release notes ask apt users to re-run `glab artifact-central login --apt` and reinstall the printed units.",
+            "createdAt": "2026-12-02T15:32:14Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 32,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "c5338287010d173ee07360cd44734597213491e8",
+                "headSha": "2e2fee160724109578e1ebf989625daff8ee9b48",
+                "startSha": "c5338287010d173ee07360cd44734597213491e8"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/09a09be50284b8f8a908501c64d9e8f3f6b730b6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4373959849",
+            "body": "left review comments",
+            "createdAt": "2026-12-02T09:22:46Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7030692b285d44f6ecccda891742b6f87fa86928",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4374489163",
+            "body": "Heads-up on overlap with the Go support for `glab artifact-registry` (cli#8667), so the rename and the Go MRs don't collide on 2026-12-08:\n\n- !4554 (`login --go`, in review) adds `netrc.go`, `netrc_test.go` and `goparsenetrc_test.go` under `internal/commands/artifactregistry/login/` and changes `login.go`, `linefile.go` and `docs/source/artifact-registry/login.md`.\n- !4568 (GOAUTH helper, draft) and !4595 (`publish --go`, draft) add the `goauth/` and `publish/` packages and their docs pages, and register them in `artifactregistry.go` and `navigation-glab.yaml`.\n\nI'm aiming to get !4554 merged before the rename. If it lands first, this MR would need to move those three new files too. If the rename lands first, I'll move !4554 and the drafts to `artifactcentral/` and `glab artifact-central` myself. Either order works; I just wanted it visible here so neither side is surprised.",
+            "createdAt": "2026-12-02T10:19:58Z",
+            "system": false,
+            "author": {
+              "username": "daniel-prause",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/34667fd7c0dde0c51b2278839dc4091c77482c57",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4377658998",
+            "body": "added 3 commits\n\n<ul><li>5b306f8ab436879048222cd3d493977f13dcc57f - fix(artifact-central): name the host in the re-login hint</li><li>e15e22b169b331a31e93a88de3dccf4db1445970 - feat(artifact-central): keep artifact-registry as a deprecated command</li><li>d4f0a592d4881047ab8a308b9c25536261f26abe - fix(artifact-central): hide artifact-registry from the MCP server</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2251356769&start_sha=2e2fee160724109578e1ebf989625daff8ee9b48)",
+            "createdAt": "2026-12-02T15:32:06Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4ded71cdd3b26436ded3d68379008f6bb8403bfa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4377659962",
+            "body": "started session [12543624](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12543624) triggered by @gitlab-bot",
+            "createdAt": "2026-12-02T15:32:12Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fadd1317516e6ab4eb0a6f961a1d81af3bc3af7b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4377673205",
+            "body": "completed session [12543624](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12543624)",
+            "createdAt": "2026-12-02T15:33:21Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c0ab99a4246add91307aa972121790ddcedc1f8d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4381822975",
+            "body": "added 29 commits\n\n<ul><li>d4f0a592d4881047ab8a308b9c25536261f26abe...8786d99c55ce47dd987ea77e79d4f4dba90c9c07 - 20 commits from branch <code>main</code></li><li>d72ea7f3bdf592c433420a8bfb809c2e75c006a1 - feat(artifact-central): rename glab artifact-registry command</li><li>a05c3d40e53d732d75b16ebc1fab025c5c25132e - feat(artifact-central): warn about the renamed domains key</li><li>6b9876d4cb719d6fd1848975a07e5f871bc5cf14 - chore(artifact-central): update CODEOWNERS paths and regenerate docs</li><li>d0cb930dad729ef475a4284b2149cd50649ff009 - feat(artifact-central): default Maven and Gradle ID to artifact-central-</li><li>60b4995e8044765c3a4b48ccdb0b9b63c7c5eb74 - fix(artifact-central): warn only for the renamed config key</li><li>22c0205f9349867c96bce31e0ead7e9a82b4eae6 - fix(artifact-central): name the host in the re-login hint</li><li>b61c73ecdbd1eb88e977bababc140e45a70f2e00 - feat(artifact-central): keep artifact-registry as a deprecated command</li><li>460db7c1c171af6240dda542774479dd8ca0538f - fix(artifact-central): hide artifact-registry from the MCP server</li><li>0e91361bd8e452d3e16eaf2d3e7446786564e0eb - fix(artifact-central): rename the dnf refresh hint and regenerate docs</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2252500972&start_sha=d4f0a592d4881047ab8a308b9c25536261f26abe)",
+            "createdAt": "2026-12-02T23:53:47Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2b40ce2e4c0c653773f6d850904e541e4aaf4a22",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4381823179",
+            "body": "started session [12582120](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12582120) triggered by @gitlab-bot",
+            "createdAt": "2026-12-02T23:53:50Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/92ab4285c1797b4d096a578cdf177b07a6f69d59",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4381824668",
+            "body": "requested review from @dmeshcharakou",
+            "createdAt": "2026-12-02T23:54:08Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b011ae46a79858dad3200e556c65213c9866ed01",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-04T04:32:11Z",
+      "resolvedBy": {
+        "username": "trizzi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4381825639",
+            "body": "@dmeshcharakou both of your threads have fixes: the hostname hint in 22c0205f, and the hidden `artifact-registry` alias for the v1.134.0 apt units in b61c73ec. I rebased on `main` and re-requested your review.\n\nThe rebase also brings `main`'s new `--go` login, apt key checks and dnf refresh timer under `artifact-central`. 0e91361b fixes the one old command name left in the dnf hint. Older dnf timers still run `artifact-registry login --dnf --refresh`, and the hidden alias covers them. Tests pass locally, and a new pipeline is running: https://gitlab.com/gitlab-org/cli/-/pipelines/3145871646\n\nCould you take another look? This merges on rename day, 2026-12-09.",
+            "createdAt": "2026-12-02T23:54:19Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4385819617",
+            "body": "@trizzi, thanks for the changes. The MR LGTM :thumbsup: Let's wait for rename day.",
+            "createdAt": "2026-12-03T11:24:28Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8c8c3953f774e621df00b13b626ab8517c2a10f5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4381829537",
+            "body": "completed session [12582120](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12582120)",
+            "createdAt": "2026-12-02T23:55:01Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3dee20c11ee59739927ec88729dd00637a32ad7d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4385813123",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-03T11:23:38Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/679645a41487e22b7ddad5e746bfeb46c90688ad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4385814124",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-03T11:23:47Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/93c2b4f0f3f7f7689acaee7c2cf70acd731ff244",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4393081225",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-04T04:32:11Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/10db18acc916ae55c627d9ab6963cbf85370b34e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4393205604",
+            "body": "added 55 commits\n\n<ul><li>0e91361bd8e452d3e16eaf2d3e7446786564e0eb...0c0820543008716d8b35421e5f631411cb2f3977 - 46 commits from branch <code>main</code></li><li>6223795de9e12322ec9db5e6c08c9282651ed057 - feat(artifact-central): rename glab artifact-registry command</li><li>447ef7812d4898a764704c6f312eb6b900559fdc - feat(artifact-central): warn about the renamed domains key</li><li>9afd213ef6d67d6df6003ef2dc8cf6d4401991ff - chore(artifact-central): update CODEOWNERS paths and regenerate docs</li><li>7f33c7c482d733e1674cbeaefe437541a3b4769f - feat(artifact-central): default Maven and Gradle ID to artifact-central-</li><li>83ecf2144cc3876e4ac85943150d2ae25fac2d22 - fix(artifact-central): warn only for the renamed config key</li><li>fdf0c4d37642d521b64fc3847910b0eead49a941 - fix(artifact-central): name the host in the re-login hint</li><li>1d71cd9309e776d9973d82863c45c9c9899301cb - feat(artifact-central): keep artifact-registry as a deprecated command</li><li>be4f6ea5bfec8a740446ebe1075d7519cfadacad - fix(artifact-central): hide artifact-registry from the MCP server</li><li>9ba3b4587a6bfbe721483c40af87dd2071c59803 - fix(artifact-central): rename the dnf refresh hint and regenerate docs</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2255748213&start_sha=0e91361bd8e452d3e16eaf2d3e7446786564e0eb)",
+            "createdAt": "2026-12-04T05:09:32Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7321832032af155b794a864f16b6fc8de0478e08",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4393205757",
+            "body": "started session [12684724](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12684724) triggered by @gitlab-bot",
+            "createdAt": "2026-12-04T05:09:35Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/88f98347a278f427ec905228a5ecb259340a46a4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4393206410",
+            "body": "reset approvals from @dmeshcharakou by pushing to the branch",
+            "createdAt": "2026-12-04T05:09:44Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7ec7071be2ffa0b077c44d4c33850f1fd3ab45c4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4393206536",
+            "body": "requested review from @timofurrer and @z_painter",
+            "createdAt": "2026-12-04T05:09:46Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3723abe467e5572190a534258d806c098def8451",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4393206738",
+            "body": "@timofurrer could you review this as maintainer? It renames `glab artifact-registry` to `glab artifact-central` for the Artifact Central rename, and keeps `artifact-registry` as a hidden, deprecated alias. dmeshcharakou approved it for Artifact Central. It merges on rename day, 2026-12-09.\n\n@z_painter could you approve the docs and README part?\n\nI rebased on `main` today. The rebase moved the new `go-auth` helper (!4568) and the CI/CD ID token text in `get-token` (!4560) under `artifact-central`. `make gen-docs` gives no diff, and lint and tests pass. @dmeshcharakou the rebase touched `goauth` and `get-token`, so I re-requested your review.\n\n<details><summary>Why rename day</summary>\n\nThe monolith, the Artifact Central service, the docs site and the skills all switch names on 2026-12-09. Tracker: https://gitlab.com/gitlab-org/ops/artifact-registry/-/work_items/2338\n\n</details>",
+            "createdAt": "2026-12-04T05:09:47Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/995fddc5e9c4a150c62dba14dd30db5eead3b522",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4393206896",
+            "body": "requested review from @dmeshcharakou",
+            "createdAt": "2026-12-04T05:09:49Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cbf1325ff7db241db297b3b4c49bdaee6e54c182",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4393210626",
+            "body": "completed session [12684724](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12684724)",
+            "createdAt": "2026-12-04T05:10:36Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4b61e49f897a94213dbf4a834883ccfb5d39beed",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-04T15:27:19Z",
+      "resolvedBy": {
+        "username": "trizzi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4393395064",
+            "body": "Should we rename the file?",
+            "createdAt": "2026-12-04T05:57:02Z",
+            "system": false,
+            "author": {
+              "username": "timofurrer",
+              "bot": false
+            },
+            "position": {
+              "positionType": "file",
+              "newLine": null,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "0c0820543008716d8b35421e5f631411cb2f3977",
+                "headSha": "9ba3b4587a6bfbe721483c40af87dd2071c59803",
+                "startSha": "0c0820543008716d8b35421e5f631411cb2f3977"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4394019105",
+            "body": "Yeah, we should. @trizzi, can you have a look?",
+            "createdAt": "2026-12-04T08:06:48Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": {
+              "positionType": "file",
+              "newLine": null,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "0c0820543008716d8b35421e5f631411cb2f3977",
+                "headSha": "9ba3b4587a6bfbe721483c40af87dd2071c59803",
+                "startSha": "0c0820543008716d8b35421e5f631411cb2f3977"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4397913884",
+            "body": "changed this file in [version 9 of the diff](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2257038751&start_sha=9ba3b4587a6bfbe721483c40af87dd2071c59803#a3180d82f8b9872d4033fb2c52dc3caa79795b2b)",
+            "createdAt": "2026-12-04T15:26:55Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "file",
+              "newLine": null,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "0c0820543008716d8b35421e5f631411cb2f3977",
+                "headSha": "9ba3b4587a6bfbe721483c40af87dd2071c59803",
+                "startSha": "0c0820543008716d8b35421e5f631411cb2f3977"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4397917449",
+            "body": "Renamed in 2f497ff0: `internal/commands/auth/docker/artifact_registry.go` is now `artifact_central.go` (with its test). The token audience and realm values stay as they are, because the server still expects them.",
+            "createdAt": "2026-12-04T15:27:13Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "file",
+              "newLine": null,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_registry.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "0c0820543008716d8b35421e5f631411cb2f3977",
+                "headSha": "9ba3b4587a6bfbe721483c40af87dd2071c59803",
+                "startSha": "0c0820543008716d8b35421e5f631411cb2f3977"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b5261223abf45ec0dd04092bc254b83b05939c97",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-04T15:27:20Z",
+      "resolvedBy": {
+        "username": "trizzi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4393395076",
+            "body": "Why don't we also rename the package and file?",
+            "createdAt": "2026-12-04T05:57:02Z",
+            "system": false,
+            "author": {
+              "username": "timofurrer",
+              "bot": false
+            },
+            "position": {
+              "positionType": "file",
+              "newLine": null,
+              "oldLine": null,
+              "newPath": "internal/api/artifactregistry/artifactregistry.go",
+              "oldPath": "internal/api/artifactregistry/artifactregistry.go",
+              "diffRefs": {
+                "baseSha": "0c0820543008716d8b35421e5f631411cb2f3977",
+                "headSha": "9ba3b4587a6bfbe721483c40af87dd2071c59803",
+                "startSha": "0c0820543008716d8b35421e5f631411cb2f3977"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4397913900",
+            "body": "changed this file in [version 9 of the diff](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2257038751&start_sha=9ba3b4587a6bfbe721483c40af87dd2071c59803#75477df8f118f52688945e1a471c8b480bb3ee21)",
+            "createdAt": "2026-12-04T15:26:55Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "file",
+              "newLine": null,
+              "oldLine": null,
+              "newPath": "internal/api/artifactregistry/artifactregistry.go",
+              "oldPath": "internal/api/artifactregistry/artifactregistry.go",
+              "diffRefs": {
+                "baseSha": "0c0820543008716d8b35421e5f631411cb2f3977",
+                "headSha": "9ba3b4587a6bfbe721483c40af87dd2071c59803",
+                "startSha": "0c0820543008716d8b35421e5f631411cb2f3977"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4397917993",
+            "body": "Renamed in 2f497ff0: the package is now `internal/api/artifactcentral`, with `artifactcentral.go` and `artifactcentral_test.go`. Every import is updated, and CODEOWNERS points at the new path. Server-facing values (token audience, realm, API paths) are unchanged. I also rebased on `main`.",
+            "createdAt": "2026-12-04T15:27:16Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "file",
+              "newLine": null,
+              "oldLine": null,
+              "newPath": "internal/api/artifactregistry/artifactregistry.go",
+              "oldPath": "internal/api/artifactregistry/artifactregistry.go",
+              "diffRefs": {
+                "baseSha": "0c0820543008716d8b35421e5f631411cb2f3977",
+                "headSha": "9ba3b4587a6bfbe721483c40af87dd2071c59803",
+                "startSha": "0c0820543008716d8b35421e5f631411cb2f3977"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c2972538efad90d817c3bf13a77af14759f8cb5d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4393395104",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-04T05:57:02Z",
+            "system": true,
+            "author": {
+              "username": "timofurrer",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e3e9dec5c72f24fe86ca8b24abab97e8c97f68c2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4394019166",
+            "body": "left review comments",
+            "createdAt": "2026-12-04T08:06:48Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6e3d6ce93c6ef68ba328a88e91cf10f6c5cf5d4b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4394481127",
+            "body": "Heads-up on two open Go MRs that touch the paths this MR moves:\n\n- !4636 adds `\"artifact-registry go-auth\": {}` to `telemetrySkippedCommands` in `cmd/glab/telemetry.go`, so the GOAUTH helper the `go` command runs sends no telemetry. After the rename it needs `artifact-central go-auth` as well as the hidden legacy name, because existing `GOAUTH` settings keep calling `glab artifact-registry go-auth`. Dima approved it; it waits on a `/cmd/` owner.\n- !4595 adds `publish --go` under `internal/commands/artifactregistry/publish/` and `docs/source/artifact-registry/publish.md`. It's still in review.\n\nWhichever lands first, the other follows: if ours merge before this one, could you carry them in the move? If this one merges first, I'll move both onto `artifact-central`. Does that work for you?",
+            "createdAt": "2026-12-04T09:09:32Z",
+            "system": false,
+            "author": {
+              "username": "daniel-prause",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ce183b71bdfb8ad9904848f23fc6452f9c269d90",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4394668774",
+            "body": "mentioned in merge request !4636",
+            "createdAt": "2026-12-04T09:29:21Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/37886f5b416255fad55a3f3e83e40393eb887a7a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4397913951",
+            "body": "added 24 commits\n\n<ul><li>9ba3b4587a6bfbe721483c40af87dd2071c59803...7806b380f655f87129168edfd000871b736c7253 - 14 commits from branch <code>main</code></li><li>05a9b462125d2e674eebc4f33c75184a8a3ac34a - feat(artifact-central): rename glab artifact-registry command</li><li>31c51879da751555146835be84d1a1da427adc23 - feat(artifact-central): warn about the renamed domains key</li><li>61c09d30b2e0c630a64bfc084d26cd3df3ef485d - chore(artifact-central): update CODEOWNERS paths and regenerate docs</li><li>e1cdc2ab41fd80d9a42352c837169ce9234f7374 - feat(artifact-central): default Maven and Gradle ID to artifact-central-</li><li>2aeaaabc88711fa6f517bd246fbc7c60de39bea1 - fix(artifact-central): warn only for the renamed config key</li><li>0459490226fc3b2976ec23ac45a5c9d6bb1eb541 - fix(artifact-central): name the host in the re-login hint</li><li>eb262762c308f71907ab8e3806c6678af12302ed - feat(artifact-central): keep artifact-registry as a deprecated command</li><li>c61d1682a960449fbdb0960707d6ab9b24140048 - fix(artifact-central): hide artifact-registry from the MCP server</li><li>06ac7b0cc48fbdb414565c0c550e0fdc77156830 - fix(artifact-central): rename the dnf refresh hint and regenerate docs</li><li>2f497ff0534dc101851ba26f3f7489c5706d04ba - refactor(artifact-central): rename the artifactregistry package</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2257038751&start_sha=9ba3b4587a6bfbe721483c40af87dd2071c59803)",
+            "createdAt": "2026-12-04T15:26:55Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d28b077054866818a0b76a4a7ead1a05537b5d32",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4397914364",
+            "body": "started session [12727019](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12727019) triggered by @gitlab-bot",
+            "createdAt": "2026-12-04T15:26:58Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1bf47dddc083fc5624f6757032a8b55b425c112c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4397915883",
+            "body": "reset approvals from @timofurrer by pushing to the branch",
+            "createdAt": "2026-12-04T15:27:06Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/40c7b5724621992afd4e4dfb35a89d1cbf0da3cc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4397918858",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-04T15:27:20Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c3335fa26cb907e621a38e1c646ac38681c3633c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4397919171",
+            "body": "requested review from @timofurrer",
+            "createdAt": "2026-12-04T15:27:22Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/217f266bc43d7f0dfc970fc65cbdca0a79a145b8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4397920184",
+            "body": "requested review from @dmeshcharakou",
+            "createdAt": "2026-12-04T15:27:24Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3fe16d8ed01002fee5001a6b0b9857d4155d0faa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4397928805",
+            "body": "completed session [12727019](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12727019)",
+            "createdAt": "2026-12-04T15:28:10Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/377dcd739e761cdc98d827db67ce8de16b6c1c1b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4399420887",
+            "body": "set the merge schedule to merge after December 9, 2026 16:00 UTC",
+            "createdAt": "2026-12-04T18:40:10Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c4bbb46cdcd50413273e05689d25a0ee64537261",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4405643632",
+            "body": "added 13 commits\n\n<ul><li>2f497ff0534dc101851ba26f3f7489c5706d04ba...dacf65b2276f4835e3d5d6fb2602fd7d24fbc674 - 2 commits from branch <code>main</code></li><li>ff3ac8b84d18bae7715647973e365051c55d3f8a - 1 earlier commit</li><li>e7fa10223766d460779607b923c3b1dcef34b17b - feat(artifact-central): warn about the renamed domains key</li><li>9fd0e0cea4772d0372d5fc67055c0c0a5f668827 - chore(artifact-central): update CODEOWNERS paths and regenerate docs</li><li>c4cc6a4c158e47dea07c3e47d51a5d59e59596c8 - feat(artifact-central): default Maven and Gradle ID to artifact-central-</li><li>3e9f651f79d22825bf404b1a5609185172f92ce4 - fix(artifact-central): warn only for the renamed config key</li><li>20b65f1b335d58130c5e40d055b8a20ad07486dc - fix(artifact-central): name the host in the re-login hint</li><li>6b9f043a9e69aa44a6a144b96110f02bfc52b103 - feat(artifact-central): keep artifact-registry as a deprecated command</li><li>c5385ce040341c582862cbdfb3539f2f05ebfdfc - fix(artifact-central): hide artifact-registry from the MCP server</li><li>e3a26d2fdeea96222d23408e396f6e014175616e - fix(artifact-central): rename the dnf refresh hint and regenerate docs</li><li>c4ddac7f1f7088658cc6e1f3f005b365efca77a9 - refactor(artifact-central): rename the artifactregistry package</li><li>32c8b1ba21df582cae61ca787caa3162955b5081 - fix(telemetry): skip go-auth under the artifact-central name</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2259112741&start_sha=2f497ff0534dc101851ba26f3f7489c5706d04ba)",
+            "createdAt": "2026-12-05T23:54:41Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/35653499aae57f0395f577d32885b8fd11d89a96",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4405643701",
+            "body": "started session [12779653](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12779653) triggered by @gitlab-bot",
+            "createdAt": "2026-12-05T23:54:44Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d33092874d204fd09b163a28e85c62522be378a5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4405645915",
+            "body": "completed session [12779653](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12779653)",
+            "createdAt": "2026-12-05T23:55:49Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/216314286717c4c41fb8c244fc1799682fd3d55d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4411633054",
+            "body": "<!-- triage-ops plan-mr-review-nudge-z_painter info -->\n`z_painter` currently has 34 active review requests — response may be delayed. Consider reassigning to a different reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-12-07T05:29:16Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9d09266465d420673d6400e114132b5bef2eef23",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4413962488",
+            "body": "mentioned in commit gitlab-org/ops/artifact-registry@8bc57e651dd695e61ea8232ca95e871a4651c610",
+            "createdAt": "2026-12-07T10:42:23Z",
+            "system": true,
+            "author": {
+              "username": "daniel-prause",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f31b66152bb32649c93d5fa6d6d4fc749da99073",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4414329869",
+            "body": "mentioned in merge request gitlab-org/ops/artifact-registry!5285",
+            "createdAt": "2026-12-07T11:12:23Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/088caaa5f456cc4a05cd8af07b3eaa8a2247aa96",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4417071011",
+            "body": "<!-- triage-ops plan-mr-review-nudge-dmeshcharakou info -->\n`dmeshcharakou` currently has 6 active review requests — response may be delayed. Consider reassigning to a different reviewer.\n\n<!-- triage-ops plan-mr-review-nudge-timofurrer info -->\n`timofurrer` currently has 24 active review requests — response may be delayed. Consider reassigning to a different reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-12-07T15:38:16Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8e450c134d5b7a356380fee4bda0a5a0ff1af76a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T21:43:52Z",
+      "resolvedBy": {
+        "username": "trizzi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4419553210",
+            "body": "todo: Add redirects for the five old `artifact-registry` pages\n\nShipped code still links to the old URLs. The GitLab UI setup instructions link to `/cli/artifact-registry/login/` and `/cli/artifact-registry/get-token/` ([snippets.js:45-46](https://gitlab.com/gitlab-org/gitlab/-/blob/40bc4d42bce7af93af66cdb99251853c1ff54f53/ee/app/assets/javascripts/packages_and_registries/artifact_registry/repositories/detail/setup_instructions/snippets.js#L45-46)). The Artifact Central docs link to `/cli/artifact-registry/` ([authenticate.md:159](https://gitlab.com/gitlab-org/ops/artifact-registry/-/blob/2aaeb2020bc44b4d13f8134328826da5f11576b0/docs/user/authenticate.md#L159)). Without a redirect, all of these return 404 once this merges.\n\nThe description says a separate docs-gitlab-com MR adds a wildcard redirect, but I couldn't find it. docs-gitlab-com!2881 left `/cli/artifact-registry/` out on purpose, and [`data/redirects.yaml`](https://gitlab.com/gitlab-org/technical-writing/docs-gitlab-com/-/blob/78748070866cbd8106047503b1949916273e90d7/data/redirects.yaml) on `main` has no `/cli/` entry for it. Could you link that MR here, so both merge on rename day?\n\nEither of these works:\n\n- A wildcard in docs-gitlab-com `data/redirects.yaml`, like the one !2881 added for `/artifact-registry/*`: `/cli/artifact-registry/*` to `/cli/artifact-central/:splat`. Leave out `remove_date`, because released GitLab versions link to the old URLs.\n- Redirect stubs in this MR at `docs/source/artifact-registry/{_index,get-token,go-auth,login,status}.md`, with `redirect_to` and `remove_date`, like [`docs/source/mcp/_index.md`](https://gitlab.com/gitlab-org/cli/-/blob/fabb0f0300f07d9c8611cee4291188ec234d6371/docs/source/mcp/_index.md). `make gen-docs` deletes only files that have the generated marker, so the stubs survive regeneration.\n\nThe docs site's own glab nav needs updating too. [`data/en-us/navigation.yaml:3824-3832`](https://gitlab.com/gitlab-org/technical-writing/docs-gitlab-com/-/blob/78748070866cbd8106047503b1949916273e90d7/data/en-us/navigation.yaml#L3824-3832) in docs-gitlab-com still lists `cli/artifact-registry/`, so it needs a `make sync-glab-nav` after this merges. docs-gitlab-com!2948, which is still open, adds `glab artifact-registry go-auth` to that nav, and this MR makes that entry stale.",
+            "createdAt": "2026-12-07T20:23:46Z",
+            "system": false,
+            "author": {
+              "username": "z_painter",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 2,
+              "oldLine": null,
+              "newPath": "docs/source/artifact-central/_index.md",
+              "oldPath": "docs/source/artifact-central/_index.md",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4420164677",
+            "body": "Added redirect stubs for all five old pages in 4ace27d4, at `docs/source/artifact-registry/`. They use absolute `redirect_to` URLs like `docs/source/mcp/`, and `make gen-docs` keeps them. I removed the docs-gitlab-com claim from the description. After this merges, docs-gitlab-com needs `make sync-glab-nav`, and docs-gitlab-com!2948's `go-auth` nav entry should point at `cli/artifact-central/`.",
+            "createdAt": "2026-12-07T21:43:51Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 2,
+              "oldLine": null,
+              "newPath": "docs/source/artifact-central/_index.md",
+              "oldPath": "docs/source/artifact-central/_index.md",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eb422057846362778c31cf6322c372235d37c0c9",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T21:43:57Z",
+      "resolvedBy": {
+        "username": "trizzi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4419553260",
+            "body": "issue (blocking): `login` help still says \"GitLab Artifact Registry\"\n\nLines 340-341 still read `against the GitLab Artifact` / `Registry, using ...`. That means `glab artifact-central login --help` and the generated `login.md:17-18` open with the old product name. Duo flagged this in https://gitlab.com/gitlab-org/cli/-/merge_requests/4491#note_4359917692, and the reply says 2e2fee16 fixed it. The fix isn't at the MR head, so a rebase probably dropped it.\n\nLines 416-417 miss the rename the same way: `from the Artifact` / `Registry API` (generated `login.md:93-94`). Change them to:\n\n```go\n\t\t\t  selected signing keys. It reads those fingerprints from the\n\t\t\t  Artifact Central API, which needs the %[1]sread_repository%[1]s permission. To\n```\n\nKeep the whole product name on one line, so a later find-and-replace doesn't miss it again. Then run `make gen-docs`.\n\n```suggestion:-0+1\n\t\t\tConfigure a package manager to authenticate against\n\t\t\tGitLab Artifact Central, using a short-lived access token exchanged from your GitLab\n```",
+            "createdAt": "2026-12-07T20:23:46Z",
+            "system": false,
+            "author": {
+              "username": "z_painter",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 340,
+              "oldLine": 340,
+              "newPath": "internal/commands/artifactcentral/login/login.go",
+              "oldPath": "internal/commands/artifactregistry/login/login.go",
+              "diffRefs": {
+                "baseSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674",
+                "headSha": "32c8b1ba21df582cae61ca787caa3162955b5081",
+                "startSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4420164487",
+            "body": "changed this line in [version 11 of the diff](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2262557732&start_sha=32c8b1ba21df582cae61ca787caa3162955b5081#4dcd5a7f1b0840d7997868103a4af1fdc22b6802_340_340)",
+            "createdAt": "2026-12-07T21:43:49Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 340,
+              "oldLine": 340,
+              "newPath": "internal/commands/artifactcentral/login/login.go",
+              "oldPath": "internal/commands/artifactregistry/login/login.go",
+              "diffRefs": {
+                "baseSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674",
+                "headSha": "32c8b1ba21df582cae61ca787caa3162955b5081",
+                "startSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4420165198",
+            "body": "Fixed in 4ace27d4, both places, with the product name kept on one line. Docs regenerated.",
+            "createdAt": "2026-12-07T21:43:56Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 340,
+              "oldLine": 340,
+              "newPath": "internal/commands/artifactcentral/login/login.go",
+              "oldPath": "internal/commands/artifactregistry/login/login.go",
+              "diffRefs": {
+                "baseSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674",
+                "headSha": "32c8b1ba21df582cae61ca787caa3162955b5081",
+                "startSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d3f1c45ee0b3388bc5224e24e21ac8ae1280dfd0",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T21:44:03Z",
+      "resolvedBy": {
+        "username": "trizzi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4419553293",
+            "body": "todo: Drop \"the\" before the product name\n\nThe old strings said \"the GitLab Artifact Registry\", where \"the\" went with the common noun \"registry\". The rename kept the article, but \"Artifact Central\" is a product name, so \"the GitLab Artifact Central\" reads wrong. It shows in every `--help` and on the first line of each generated page. The Artifact Central docs use no article, for example \"Authenticate with Artifact Central\" ([authenticate.md:5](https://gitlab.com/gitlab-org/ops/artifact-registry/-/blob/2aaeb2020bc44b4d13f8134328826da5f11576b0/docs/user/authenticate.md#L5)).\n\nPlease make the same change here:\n\n- `gettoken/gettoken.go:51-52`: `scoped to the` / `GitLab Artifact Central.` becomes `scoped to` / `GitLab Artifact Central.`\n- `goauth/goauth.go:52`: `against GitLab Artifact Central through GOAUTH.`\n- `login/login.go:338`: `against GitLab Artifact Central.`\n- `status/status.go:41`: `Check your access to GitLab Artifact Central.`\n- `login/login.go:491`: `only for a registry that Artifact Central` / `actually backs.`\n- `login/docker.go:166`: `If Artifact Central backs %s, drop ...`\n\nKeep \"the\" where it goes with a noun after the name, like \"the Artifact Central API\" or \"the Artifact Central UI\".\n\n```suggestion:-0+0\n\t\tShort: \"Get a short-lived access token for GitLab Artifact Central. (EXPERIMENTAL)\",\n```",
+            "createdAt": "2026-12-07T20:23:47Z",
+            "system": false,
+            "author": {
+              "username": "z_painter",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 49,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/gettoken/gettoken.go",
+              "oldPath": "internal/commands/artifactregistry/gettoken/gettoken.go",
+              "diffRefs": {
+                "baseSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674",
+                "headSha": "32c8b1ba21df582cae61ca787caa3162955b5081",
+                "startSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4420164508",
+            "body": "changed this line in [version 11 of the diff](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2262557732&start_sha=32c8b1ba21df582cae61ca787caa3162955b5081#7e41c0ee09406b97d23854cfab62de6bed10dbfe_49_49)",
+            "createdAt": "2026-12-07T21:43:49Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 49,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/gettoken/gettoken.go",
+              "oldPath": "internal/commands/artifactregistry/gettoken/gettoken.go",
+              "diffRefs": {
+                "baseSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674",
+                "headSha": "32c8b1ba21df582cae61ca787caa3162955b5081",
+                "startSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4420165798",
+            "body": "Fixed in 4ace27d4, in all six places plus the `status` and `login` package comments. I kept \"the\" in \"the GitLab Artifact Central CI/CD template\", where it goes with \"template\".",
+            "createdAt": "2026-12-07T21:44:01Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 49,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/gettoken/gettoken.go",
+              "oldPath": "internal/commands/artifactregistry/gettoken/gettoken.go",
+              "diffRefs": {
+                "baseSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674",
+                "headSha": "32c8b1ba21df582cae61ca787caa3162955b5081",
+                "startSha": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a6eb2e1e039adf8dbb502a5a08650cfe0518df3c",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T21:44:08Z",
+      "resolvedBy": {
+        "username": "trizzi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4419553325",
+            "body": "suggestion (non-blocking): Mention the old command name in the help\n\nThe old name `glab artifact-registry` no longer appears anywhere in the docs. A reader who comes from an old script, an apt unit, or a redirected URL can't tell that `artifact-central` replaces it, or that the old name still runs with a warning. This rewrite also replaces \"the registry\", which no longer refers back to a product name.\n\n```suggestion:-1+3\n\t\tLong: heredoc.Docf(`\n\t\t\tExchange a GitLab credential for a short-lived Artifact Central access\n\t\t\ttoken, either to check your access, to hand the token to a caller, or to\n\t\t\tconfigure a package manager to authenticate against Artifact Central.\n\n\t\t\tThis command was previously named %[1]sglab artifact-registry%[1]s. The old\n\t\t\tname still works, but it is deprecated and prints a warning.\n\t\t`, \"`\") + text.ExperimentalString,\n```",
+            "createdAt": "2026-12-07T20:23:47Z",
+            "system": false,
+            "author": {
+              "username": "z_painter",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 23,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4420166386",
+            "body": "Applied in 4ace27d4.",
+            "createdAt": "2026-12-07T21:44:06Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 23,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2064a5b925fb22c5560a7dbcd39826bd04f12a5e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T21:44:13Z",
+      "resolvedBy": {
+        "username": "trizzi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4419553343",
+            "body": "I reviewed the docs and user-facing strings for style and context. That covers the 11 docs files, plus the help text, flag descriptions, warnings, and errors in the Go code. I didn't review the Go logic.\n\nFindings: 1 `issue (blocking)`, 2 `todo`, 1 `suggestion`.\n\nAll 11 docs files are generated: the five `artifact-central/` pages, `auth/docker-helper.md`, `config/_index.md`, `commands.md`, the env-var table in `configuration.md`, the commands list in `README.md`, and `navigation-glab.yaml`. So my comments are on the Go strings that `make gen-docs` reads, not on the `.md` files.\n\nWhat I checked and found consistent:\n\n- The deprecation warning on the hidden `glab artifact-registry` ([artifactcentral.go:47](https://gitlab.com/gitlab-org/cli/-/blob/32c8b1ba21df582cae61ca787caa3162955b5081/internal/commands/artifactcentral/artifactcentral.go#L47)) names the new command. It says the old one goes away \"in a future release\". The code gives no version or date, so the warning can't say more yet.\n- The command name, the `ac` alias, `artifact_central_domains`, `GLAB_ARTIFACT_CENTRAL_DOMAINS`, and `ARTIFACT_CENTRAL_DOMAINS` match across the help text, `schema.go`, the generated pages, and the README.\n- The Docker helper warning and the `glab config get`/`set` rename error both name the new key. The helper warning gives a command to run, including `--hostname`.\n- The remaining `artifact-registry` strings, the `gitlab-artifact-registry` token audience and the sbt realm, are values the server expects, as the description says.\n\n<details>\n<summary>Notes</summary>\n\n- `unverified`: The description says a separate docs-gitlab-com MR adds the `/cli/artifact-registry/*` redirect. I searched docs-gitlab-com MRs, open and merged, for \"artifact\", and none adds it. See the redirect thread on [_index.md:2](https://gitlab.com/gitlab-org/cli/-/blob/32c8b1ba21df582cae61ca787caa3162955b5081/docs/source/artifact-central/_index.md#L2).\n- `unverified`: The only redirect stubs in this repo, in [`docs/source/mcp/`](https://gitlab.com/gitlab-org/cli/-/blob/fabb0f0300f07d9c8611cee4291188ec234d6371/docs/source/mcp/_index.md#L2), use an absolute `redirect_to` URL. I didn't confirm that a relative `redirect_to` works for `/cli/` pages on docs.gitlab.com.\n- `existing`: The Artifact Central docs still use the old command name, for example `glab artifact-registry get-token` at [authenticate.md:121-159](https://gitlab.com/gitlab-org/ops/artifact-registry/-/blob/2aaeb2020bc44b4d13f8134328826da5f11576b0/docs/user/authenticate.md#L121-159). The GitLab UI setup snippets do too, at [snippets.js:45-46](https://gitlab.com/gitlab-org/gitlab/-/blob/40bc4d42bce7af93af66cdb99251853c1ff54f53/ee/app/assets/javascripts/packages_and_registries/artifact_registry/repositories/detail/setup_instructions/snippets.js#L45-46). Both are outside this MR, and the hidden alias keeps the commands working, but they need follow-ups for rename day.\n\n</details>\n\nNo docs lint ran: the latest pipeline ran only `docs hugo_build`.",
+            "createdAt": "2026-12-07T20:23:47Z",
+            "system": false,
+            "author": {
+              "username": "z_painter",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4420166889",
+            "body": "Thanks for the thorough review. All four findings are fixed in 4ace27d4. The old command name in the AR docs and the GitLab UI snippets will be updated on rename day.",
+            "createdAt": "2026-12-07T21:44:11Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fe31b9f85d2e864f5988b3f269a6252bb75e8730",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4419553377",
+            "body": "left review comments",
+            "createdAt": "2026-12-07T20:23:48Z",
+            "system": true,
+            "author": {
+              "username": "z_painter",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/72836004667467f3a89ffb35621f37e1e70c06f1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4420131079",
+            "body": "changed the description",
+            "createdAt": "2026-12-07T21:39:02Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1a01978d297b8823d2cb3d7236effa902d0f1d86",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4420164587",
+            "body": "added 1 commit\n\n<ul><li>4ace27d470446b66e447dce00502cad1084405ce - fix(artifact-central): finish the rename in help text</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2262557732&start_sha=32c8b1ba21df582cae61ca787caa3162955b5081)",
+            "createdAt": "2026-12-07T21:43:50Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4a15d52d41207b94666754b60abf5af598f43284",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4420164893",
+            "body": "started session [12878796](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12878796) triggered by @gitlab-bot",
+            "createdAt": "2026-12-07T21:43:52Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a0fcc1c1f919bffa1462165da60e68b15455eaf4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4420167014",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-07T21:44:13Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/956f0bc29bf5d93d497009c9a9406a3a9abfc702",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4420167387",
+            "body": "requested review from @z_painter",
+            "createdAt": "2026-12-07T21:44:15Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cd4c122a92967b1b58fada9faaed3eac79e0e041",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4420172688",
+            "body": "completed session [12878796](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12878796)",
+            "createdAt": "2026-12-07T21:45:03Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fabe406d03158212ddab9d4896feef3936edd25d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4426187234",
+            "body": "mentioned in issue gitlab-org/ops/artifact-registry#2485",
+            "createdAt": "2026-12-08T13:20:35Z",
+            "system": true,
+            "author": {
+              "username": "daniel-prause",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/39c52620ec5a60dfe9b67129bba244279086b8c1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4426759877",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-08T14:14:25Z",
+            "system": true,
+            "author": {
+              "username": "z_painter",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2a99fb153e946d8e2306da47b7949fe14d53a6ff",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4426760236",
+            "body": "<!-- triage-serverless TechnicalWritingLabel -->\nHi `@z_painter` :wave:,\n\nGitLab Bot has added the ~\"Technical Writing\" label because a Technical Writer has\n[approved or merged](https://handbook.gitlab.com/handbook/product/ux/technical-writing/#review-workflow)\nthis MR.\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/docs/technical_writing_label_base.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+            "createdAt": "2026-12-08T14:14:28Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f733d2245c2ee53ab53f4f4ac61d0c27af75ff53",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T00:21:42Z",
+      "resolvedBy": {
+        "username": "trizzi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4443284261",
+            "body": "@dmeshcharakou @timofurrer this is ready for review. It renames the `glab artifact-registry` command to `glab artifact-central`, matching the Artifact Central rename ([AR#2072](https://gitlab.com/gitlab-org/ops/artifact-registry/-/work_items/2072)). z_painter approved the docs.\n\n- **dmeshcharakou:** the Artifact Central paths (`/internal/api/artifactregistry/`, `/internal/commands/artifactregistry/`, `/internal/testing/rpmregistrytest/`).\n- **timofurrer:** the CLI owner rules (`*`, `/cmd/`, `/internal/`).",
+            "createdAt": "2026-12-10T00:43:52Z",
+            "system": false,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4444925225",
+            "body": "@trizzi, can you please resolve the merge conflicts? :bow:",
+            "createdAt": "2026-12-10T06:41:24Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4445219891",
+            "body": "@timofurrer / @dmeshcharakou \n\nLet me know if you want me to lend a hand here. We might want to land this as soon as possible.",
+            "createdAt": "2026-12-10T07:27:09Z",
+            "system": false,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4445503397",
+            "body": "@10io, I'm fixing the merge conflicts - will ping you for review.",
+            "createdAt": "2026-12-10T08:05:37Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4447051496",
+            "body": "Thanks @dmeshcharakou !\n\nAnother thing that is not really a problem today but could potentially lead to an issue. The fix being small, better fix it now.\n\nLet me know what you think!",
+            "createdAt": "2026-12-10T10:54:23Z",
+            "system": false,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4447139904",
+            "body": "Thanks, good catch! Fixed in https://gitlab.com/gitlab-org/cli/-/commit/7acebc2b432cc56b96768b48ea5333fca5270f96.",
+            "createdAt": "2026-12-10T11:01:49Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4449240537",
+            "body": "Thanks!\n\nLooks good to me!",
+            "createdAt": "2026-12-10T14:25:12Z",
+            "system": false,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3ce6f3f260f86bb9ee61ff178277daa5b16aa617",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4444925244",
+            "body": "left review comments",
+            "createdAt": "2026-12-10T06:41:24Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4a93606ac6ebddab29066a98ec6209985808ac80",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4445215193",
+            "body": "mentioned in merge request !4581",
+            "createdAt": "2026-12-10T07:26:28Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ccb83634960ab889b62dc3a91f7223f29e6d9411",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4445623054",
+            "body": "added 91 commits\n\n<ul><li>4ace27d470446b66e447dce00502cad1084405ce...574c7d1a3c1933bac99d830407b7cde921ba1deb - 79 commits from branch <code>main</code></li><li>574c7d1a3c1933bac99d830407b7cde921ba1deb...0304bed6e1a08449603179ac96834052e842a58e - 2 earlier commits</li><li>bfb11ee45547e1e46bced9a77ee0b5d7cc101c1c - chore(artifact-central): update CODEOWNERS paths and regenerate docs</li><li>399941570bdf6b7c14f99b78810917c563e06906 - feat(artifact-central): default Maven and Gradle ID to artifact-central-</li><li>82d5047446b1040044d6e75a159a9858bf62a45d - fix(artifact-central): warn only for the renamed config key</li><li>252fc1d867a1b9f1861461f89055bc3db85aebe9 - fix(artifact-central): name the host in the re-login hint</li><li>7294f08e5f2869cf54a57caca58ff87e8fa0e75e - feat(artifact-central): keep artifact-registry as a deprecated command</li><li>019a51f150e1a47dd89c9d66146d9b5df99d5c2b - fix(artifact-central): hide artifact-registry from the MCP server</li><li>81590eb4e3dc10458910c977e7b1950e3085e6be - fix(artifact-central): rename the dnf refresh hint and regenerate docs</li><li>70c6cb40be2694c09f3143cb34469b98d63b6505 - refactor(artifact-central): rename the artifactregistry package</li><li>cc71137b3b7ff20362dcaa99f0e05335fb5d6a27 - fix(telemetry): skip go-auth under the artifact-central name</li><li>e74341be05211662e4eee3c8dda80a78f0e7bd4d - fix(artifact-central): finish the rename in help text</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2269239608&start_sha=4ace27d470446b66e447dce00502cad1084405ce)",
+            "createdAt": "2026-12-10T08:18:52Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4b26fde8e9b61c2ce12e46473c6f39d996e385b7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4445623615",
+            "body": "started session [13086204](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13086204) triggered by @gitlab-bot",
+            "createdAt": "2026-12-10T08:18:55Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3b6b54a80290f66f13994ece8234a2c9f4d58f3d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4445625527",
+            "body": "reset approvals from @z_painter by pushing to the branch",
+            "createdAt": "2026-12-10T08:19:08Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c03d05e69257df0cf0c66537732992da655b75da",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4445633948",
+            "body": "completed session [13086204](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13086204)",
+            "createdAt": "2026-12-10T08:20:04Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0c6c98c01b6741f40e6a9c0ce7a37871d5864e6d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4445661925",
+            "body": "assigned to @dmeshcharakou",
+            "createdAt": "2026-12-10T08:23:24Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/be6803e565b2487aead6b3050096fde7977f0579",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4445663318",
+            "body": "removed review request for @dmeshcharakou",
+            "createdAt": "2026-12-10T08:23:31Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/86c083bf746d88872e33cfa5652e616422cee10e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4445663389",
+            "body": "requested review from @10io",
+            "createdAt": "2026-12-10T08:23:32Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7bbaee647b22a067a704cd5ab574a5b3c4c9e379",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4446522791",
+            "body": "requested changes",
+            "createdAt": "2026-12-10T10:02:05Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7d64d3a0e421db837bfe36e6cc511b14e19bee15",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-10T10:40:30Z",
+      "resolvedBy": {
+        "username": "10io"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4446522883",
+            "body": "**issue (blocking):** this drops the `ar` alias, which has shipped since v1.113.0\n\n`NewCmd` sets `Aliases: []string{\"ac\"}`, so clearing it here is needed, but nothing gives `ar` back. After this MR, `glab ar get-token` and `GOAUTH='glab ar go-auth …'` fail with \"unknown command\". The Long text says the old name still works.\n\nSuggest `cmd.Aliases = []string{\"ar\"}`, putting the `ar` cases back in `Test_machineInvoked`, and adding a test that `ar login` resolves to the legacy command and prints the deprecation warning.",
+            "createdAt": "2026-12-10T10:02:06Z",
+            "system": false,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 47,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "diffRefs": {
+                "baseSha": "574c7d1a3c1933bac99d830407b7cde921ba1deb",
+                "headSha": "e74341be05211662e4eee3c8dda80a78f0e7bd4d",
+                "startSha": "574c7d1a3c1933bac99d830407b7cde921ba1deb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4446689677",
+            "body": "changed this line in [version 13 of the diff](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2269536214&start_sha=e74341be05211662e4eee3c8dda80a78f0e7bd4d#39f3d6214f89ccd030a7b7fb6e8b8f4efc934050_47_47)",
+            "createdAt": "2026-12-10T10:20:18Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 47,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "diffRefs": {
+                "baseSha": "574c7d1a3c1933bac99d830407b7cde921ba1deb",
+                "headSha": "e74341be05211662e4eee3c8dda80a78f0e7bd4d",
+                "startSha": "574c7d1a3c1933bac99d830407b7cde921ba1deb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4446690321",
+            "body": "@10io good catch, thanks. `NewLegacyCmd` now sets `Aliases: []string{\"ar\"}`, so `glab ar …` resolves to the deprecated command and prints the warning. The `ar` cases are back in `Test_machineInvoked`, and `TestNewLegacyCmd` now checks that `ar login` resolves too. Fixed in https://gitlab.com/gitlab-org/cli/-/commit/eb56bbce5fffdb43578805037fa9c1840b90dab4.",
+            "createdAt": "2026-12-10T10:20:23Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 47,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "diffRefs": {
+                "baseSha": "574c7d1a3c1933bac99d830407b7cde921ba1deb",
+                "headSha": "e74341be05211662e4eee3c8dda80a78f0e7bd4d",
+                "startSha": "574c7d1a3c1933bac99d830407b7cde921ba1deb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0ba9f94129cb4fa4389fba3d606cc61fa9dc2ee4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4446689975",
+            "body": "added 17 commits\n\n<ul><li>e74341be05211662e4eee3c8dda80a78f0e7bd4d...c9ce3974ef8265b255edd764618aeed4a42a64f0 - 4 commits from branch <code>main</code></li><li>c9ce3974ef8265b255edd764618aeed4a42a64f0...d482b89e01fabe5da071a008db183b21eb600c33 - 3 earlier commits</li><li>5c2fb6b01e2311841db8f072c25c09f60757e2cd - feat(artifact-central): default Maven and Gradle ID to artifact-central-</li><li>de84a48deab4ccd6d1e46582427f048e335f1852 - fix(artifact-central): warn only for the renamed config key</li><li>57c45df600b9923d068c69650c3be65d31bf2587 - fix(artifact-central): name the host in the re-login hint</li><li>7cee0ea742d3411b67e4327bdbf314acd826a6c5 - feat(artifact-central): keep artifact-registry as a deprecated command</li><li>270cdff727b8e4c64a35b5042e352b5a39d13d39 - fix(artifact-central): hide artifact-registry from the MCP server</li><li>2bc5f90c37590c6ee97c9bc3d444d6abad9cc512 - fix(artifact-central): rename the dnf refresh hint and regenerate docs</li><li>f611ed7ed24060fcb60b1e622ae0639002120a0e - refactor(artifact-central): rename the artifactregistry package</li><li>9de35ac8d087e40c6545c45cbc55e181520d7d7e - fix(telemetry): skip go-auth under the artifact-central name</li><li>ecbac67c1ae83f0dd2f48712d0cd795ae9e14808 - fix(artifact-central): finish the rename in help text</li><li>eb56bbce5fffdb43578805037fa9c1840b90dab4 - fix(artifact-central): keep the ar alias on the legacy command</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2269536214&start_sha=e74341be05211662e4eee3c8dda80a78f0e7bd4d)",
+            "createdAt": "2026-12-10T10:20:20Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5dc3c5d454deb2a3d756cf28507bd205c6baa4ec",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4446690344",
+            "body": "started session [13094661](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13094661) triggered by @gitlab-bot",
+            "createdAt": "2026-12-10T10:20:23Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/53c55a1bedb918242864c2ad8e6689181d7a45a2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4446701135",
+            "body": "completed session [13094661](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13094661)",
+            "createdAt": "2026-12-10T10:21:30Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/82cef9ccebfc770eaa9d0eadd3a9698670d56a46",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4446732539",
+            "body": "requested review from @10io",
+            "createdAt": "2026-12-10T10:24:38Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8f680f20506fd086caf46e8e4c1ea41b46964591",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-10T14:25:22Z",
+      "resolvedBy": {
+        "username": "10io"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4447051363",
+            "body": "issue (blocking): a dnf login through this legacy parent installs a refresh timer that calls `artifact-registry`\n\n`login` stores `commandWords(cmd)` (`login.go:640`, from `cmd.CommandPath()`) for the dnf unit, and `CommandPath()` uses this parent's `Use` name. So `glab ar login --dnf ...` or `glab artifact-registry login --dnf ...` installs a unit with `ExecStart=... artifact-registry login --dnf --refresh`. The `--apt` path hard-codes `artifact-central` in `aptExecStart`, so the two package managers disagree.\n\nOnce this legacy command is removed, those timers fail on every refresh, the 12h token expires, and dnf loses access to the repository with nothing shown to the user. Units installed before then can't be fixed from the CLI side, which is why I'd rather fix this before merge.\n\nSuggestion: build the dnf `ExecStart` from `artifact-central login`, as `aptExecStart` does. `options.commandPath` is only used by the dnf unit, so `commandWords` could go too. A test that runs login through the legacy parent and asserts on the unit's `ExecStart` would lock this in.",
+            "createdAt": "2026-12-10T10:54:22Z",
+            "system": false,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 46,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4447139565",
+            "body": "Fixed in https://gitlab.com/gitlab-org/cli/-/commit/7acebc2b432cc56b96768b48ea5333fca5270f96: the dnf unit now always runs `artifact-central login`, as `aptExecStart` does, and `commandWords` is gone. `TestLogin_DNF_InstallsTheRefreshTimer` runs `login` with no parent and asserts the full `ExecStart`, so going back to `CommandPath()` fails it.",
+            "createdAt": "2026-12-10T11:01:48Z",
+            "system": false,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 46,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f211da6ed639bbff4e7f6c9cea1b13cdfd65e9aa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447051442",
+            "body": "requested changes",
+            "createdAt": "2026-12-10T10:54:22Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2b831b7ed26fb428a40e853ec68d089e81f870b6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447051545",
+            "body": "left review comments",
+            "createdAt": "2026-12-10T10:54:23Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8ed80ae616a73ee3fc18ad1667ad7bb41e566478",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447138524",
+            "body": "added 1 commit\n\n<ul><li>7acebc2b432cc56b96768b48ea5333fca5270f96 - fix(artifact-central): run artifact-central from the dnf refresh timer</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2269656124&start_sha=eb56bbce5fffdb43578805037fa9c1840b90dab4)",
+            "createdAt": "2026-12-10T11:01:42Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/24ea0eb6be6ad4c8e5d5d9aca6a50b78e5a086a0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447139254",
+            "body": "started session [13098031](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13098031) triggered by @gitlab-bot",
+            "createdAt": "2026-12-10T11:01:46Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4cf83e9092a642e87096eb2a18a5c711fc1e4612",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447149670",
+            "body": "completed session [13098031](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13098031)",
+            "createdAt": "2026-12-10T11:02:53Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/feb091242c7f79095a19f2dfd71bf3c8bcee40d1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447497927",
+            "body": "FYI @dmeshcharakou, not blocking this MR: the pre-push `vale` hook flags `gitlab_base.ListIndentation` on the generated `docs/source/artifact-central/*.md` pages (`get-token`, `go-auth`, `login`, `status`). It fires on unindented text that follows a list, such as the experiment notice after `Prerequisites:`. `main` has the same error on 57 of its 77 experiment pages, so it comes from the doc generator, not from this branch. Mentioning it because the hook blocks any push that touches these pages: I hit it pushing !4595 on top of this branch.",
+            "createdAt": "2026-12-10T11:39:36Z",
+            "system": false,
+            "author": {
+              "username": "daniel-prause",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f434f55626497acf7f3b9d13b7ccb6b1a9488129",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4448715478",
+            "body": "requested review from @10io",
+            "createdAt": "2026-12-10T13:37:26Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7222483b5f33be992fe348ecbbf4b5630c65163a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449240946",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-10T14:25:13Z",
+            "system": true,
+            "author": {
+              "username": "10io",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e1f2f7969419e79d414d5afc3f2224a58ae244aa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449781372",
+            "body": "changed the description",
+            "createdAt": "2026-12-10T15:13:02Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d6b42651f9ac9bb6f11389b81ad27335d25376c0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4450201777",
+            "body": "mentioned in merge request !4595",
+            "createdAt": "2026-12-10T15:51:59Z",
+            "system": true,
+            "author": {
+              "username": "daniel-prause",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ca4dde46568c26c4774d39ce3224fad75ca94873",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4453141483",
+            "body": "started session [13162162](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13162162) triggered by @andrevr",
+            "createdAt": "2026-12-10T21:19:16Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8d21ac91b807bd8641ad1ba6470ad240b65d41a4",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T01:18:09Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4453247563",
+            "body": "⚠️ Needs review: I merged `main` into this branch locally but did **not** push, because resolving the conflicts needed edits to files outside the conflicted set.\n\n**Conflicted files (resolved):**\n- `docs/source/artifact-registry/login.md`: kept the redirect stub from this MR. The content `main` added belongs in the renamed page.\n- `internal/commands/artifactcentral/login/login.go`: took `main`'s new `--docker` flow (`runDocker`, `obtainOptions` with `legacyDuration`, and the new `--duration` help text), using the `artifactcentral` package names.\n- `internal/commands/artifactcentral/login/login_idtoken_test.go`: took `main`'s refactor onto `tokenexchangetest.JobServer`. The Docker tests it dropped now live in `docker_test.go`.\n\n**Files outside the conflicted set that I had to change:**\n- `internal/commands/artifactcentral/login/docker.go` and `docker_test.go`: git merged `main`'s changes into them without a conflict, but they still used the old `artifactregistry` package names and the old `artifact_registry_domains` key. I renamed these to `artifactcentral` and `artifact_central_domains`, and changed the error text to \"failed to get Artifact Central token\".\n- `docs/source/artifact-central/login.md`: regenerated with `make gen-docs` to pick up `main`'s new `--docker`/`--duration` text.\n\n**Checks:**\n- `go build ./...` passed.\n- `go test` passed for `internal/commands/artifactcentral/...` and `internal/api/artifactcentral/...`, with the `GITLAB_*`, `GLAB_*`, `CI_*` and `GL_HOST` environment variables unset.\n- `go test ./internal/commands/...` had one failure: `Test_commitFiles` in `internal/commands/stack/save`. It is unrelated to these files. I did not check whether it also fails on `main`, so treat it as unverified.\n- I did not run the linters or `lefthook`.",
+            "createdAt": "2026-12-10T21:31:57Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8fc9fa652c890ce09dc6f47999c9fc894aca23e4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4453248681",
+            "body": "completed session [13162162](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13162162)",
+            "createdAt": "2026-12-10T21:32:04Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c65dee7bcba4bda2516ba5f743d51255f9055523",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4453943675",
+            "body": "changed the description",
+            "createdAt": "2026-12-10T23:21:46Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/03cc960c5f85af842e9830ee00133e500dae6592",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454076081",
+            "body": "added 12 commits\n\n<ul><li>7acebc2b432cc56b96768b48ea5333fca5270f96...725e12a105223ebc28d42f3886115d8792009248 - 11 commits from branch <code>main</code></li><li>9cc7abc047d1e58fc87f2a77856b341b4573eda1 - Merge remote-tracking branch &#39;origin/main&#39; into trizzi/2072-artifact-central-command</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4491/diffs?diff_id=2271569564&start_sha=7acebc2b432cc56b96768b48ea5333fca5270f96)",
+            "createdAt": "2026-12-10T23:43:43Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1ccb4417aad6ee606b24270b55e7dbb80b99da52",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454076416",
+            "body": "started session [13170984](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13170984) triggered by @gitlab-bot",
+            "createdAt": "2026-12-10T23:43:47Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3cfdfba0df467121a08828ccba744b83bb051e88",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454084685",
+            "body": "completed session [13170984](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13170984)",
+            "createdAt": "2026-12-10T23:45:27Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fb8c8b3dafc74ace62ad48063d901f63184d55f8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454390665",
+            "body": "changed the description",
+            "createdAt": "2026-12-11T00:42:29Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ab1a4e0ee4597024c6753271cac60814f21be2e4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454391149",
+            "body": "requested review from @jay_mccure",
+            "createdAt": "2026-12-11T00:42:36Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2387f580452be8504c5ee7e93d09e89c531ac89d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454483196",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-11T01:04:13Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a08cefab355f425730e9734c50b65552c8a00a0f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T02:09:25Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4454483209",
+            "body": "LGTM @trizzi, it might be worth creating cleanup issue with a due date in the future for the cli to remove the hidden command. Let's get this merged :bow: \n\nNote: I slightly updated the MR description\n\n:bow: :rocket: :tada:",
+            "createdAt": "2026-12-11T01:04:13Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4454778290",
+            "body": "I realised GitlabDuo had requested some changes so I re-ran Duo code review and it came back with a bunch of nits, so I created a follow up so we could get this merged and not hit conflicts. @trizzi",
+            "createdAt": "2026-12-11T02:09:20Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ab4426b8d73a2746ec4edc2908ccc6200204968d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454483221",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-11T01:04:14Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d8c5cc0c69e9cf6d103d987f3c90a46880df7c98",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454484322",
+            "body": "removed review request for @timofurrer",
+            "createdAt": "2026-12-11T01:04:27Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4b88bbf701927f65b87b6e43ba3232bad0e9a666",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454552466",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-11T01:18:09Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/27a20d6c19e21a6967ee776090eb240496032d8e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454568888",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-11T01:21:52Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b9673de1856a78e39bd1be6f5da4fa4c82a67538",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454648904",
+            "body": "My comments cover the Docker migration hint for the renamed config key, wording the rename missed in help text, docs and comments, the copied MCP exclusion helper, and how the new `Long` help text is laid out. Since my last review, the quoted command in the `docker.go` comment, the Artifact Central wording in the login and Docker helper text, and the dropped errors in the Docker credential lookup are all fixed, and none of my earlier threads are still open.",
+            "createdAt": "2026-12-11T01:40:23Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6438ac7f3175f7af25f9cb72e4d1237188b9e5b4",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T02:07:24Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4454648635",
+            "body": "`login --help` still calls it the \"GitLab Artifact Registry CI/CD template\", while `get-token` now says \"GitLab Artifact Central CI/CD template\" for the same `ARTIFACT_CENTRAL_TOKEN`. The text comes from `internal/commands/artifactcentral/login/login.go` line 488 (Long) and line 578 (the `help:environment` annotation). It also shows up in this generated page at line 260. Fix both source lines and run `make gen-docs` again.",
+            "createdAt": "2026-12-11T01:40:24Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 159,
+              "oldLine": null,
+              "newPath": "docs/source/artifact-central/login.md",
+              "oldPath": "docs/source/artifact-central/login.md",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4454767702",
+            "body": "Tracked in the follow-up: https://gitlab.com/gitlab-org/cli/-/work_items/8853",
+            "createdAt": "2026-12-11T02:07:16Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 159,
+              "oldLine": null,
+              "newPath": "docs/source/artifact-central/login.md",
+              "oldPath": "docs/source/artifact-central/login.md",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/47cf7f9ac042f0290283956725e76d9c6134d7ed",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T02:07:35Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4454648788",
+            "body": "The search-and-replace left \"the Artifact Central\" in comments where the product name needs no article. The same wording appears in `login/login.go` line 287, `login/sbt.go` line 15, `login/docker.go` line 266, and `auth/docker/artifact_central.go` line 95.\n```suggestion:-0+0\n// tokenExchangeAudience identifies Artifact Central as the intended\n```",
+            "createdAt": "2026-12-11T01:40:26Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 22,
+              "oldLine": null,
+              "newPath": "internal/api/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/api/artifactregistry/artifactregistry.go",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4454768846",
+            "body": "Tracked in the follow-up: https://gitlab.com/gitlab-org/cli/-/work_items/8853",
+            "createdAt": "2026-12-11T02:07:29Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 22,
+              "oldLine": null,
+              "newPath": "internal/api/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/api/artifactregistry/artifactregistry.go",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4231674a3c4f8954ed6d92dd1a6382969bb24200",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T02:07:45Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4454648820",
+            "body": "According to custom instructions in 'Code reuse and dead code': This is a line-for-line copy of `excludeFromMCP` in `internal/commands/govern/govern.go`, comment included. Command packages can't import each other, so the shared helper belongs in a common package. One option is `mcpannotations.ExcludeTree(cmd)`, which both legacy commands would then call.",
+            "createdAt": "2026-12-11T01:40:26Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 59,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4454769719",
+            "body": "Tracked in the follow-up: https://gitlab.com/gitlab-org/cli/-/work_items/8853",
+            "createdAt": "2026-12-11T02:07:40Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 59,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9d55f71adf810c25c7f9aae0ebeaf23fb103759a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T02:07:56Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4454648858",
+            "body": "According to custom instructions in 'Command documentation': The new `Long` breaks each paragraph across source lines. Cobra prints `Long` as written, so the terminal re-wraps around these breaks and leaves short orphan lines. The rule is one source line per paragraph. The re-wrapped paragraphs in `login/login.go` (346-347), `gettoken/gettoken.go` (51-52) and `status/status.go` (43) have the same problem. Run `make gen-docs` after changing them.\n```suggestion:-0+5\n\t\t\tExchange a GitLab credential for a short-lived Artifact Central access token, either to check your access, to hand the token to a caller, or to configure a package manager to authenticate against Artifact Central.\n\n\t\t\tThis command was previously named %[1]sglab artifact-registry%[1]s. The old name still works, but it is deprecated and prints a warning.\n```",
+            "createdAt": "2026-12-11T01:40:27Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 23,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4454770946",
+            "body": "Tracked in the follow-up: https://gitlab.com/gitlab-org/cli/-/work_items/8853",
+            "createdAt": "2026-12-11T02:07:50Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 23,
+              "oldLine": null,
+              "newPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "oldPath": "internal/commands/artifactcentral/artifactcentral.go",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/91b6df00035fa7860396313ddab7eae30ca43803",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T02:08:07Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4454648864",
+            "body": "The suggested command fails when the host that lists the registry has a port, like `gitlab.example.com:8443`. `login` checks `--hostname` with `glinstance.HostnameValidator`, which rejects any `:` or `/`. `dnf_timer.go` already works around this, saying \"--hostname refuses a host with a port or a path, which a configured default host can have\", and pins `GITLAB_HOST` instead. So the migration hint hands some users a command that exits with `error parsing --hostname`. Could the hint name the host through `GITLAB_HOST`, or drop `--hostname` when the host contains `:`?",
+            "createdAt": "2026-12-11T01:40:27Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 35,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_central.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4454772193",
+            "body": "Tracked in the follow-up: https://gitlab.com/gitlab-org/cli/-/work_items/8853",
+            "createdAt": "2026-12-11T02:08:01Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 35,
+              "oldLine": null,
+              "newPath": "internal/commands/auth/docker/artifact_central.go",
+              "oldPath": "internal/commands/auth/docker/artifact_registry.go",
+              "diffRefs": {
+                "baseSha": "725e12a105223ebc28d42f3886115d8792009248",
+                "headSha": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+                "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1d46b3039630aa24bfb33c6bf65ab96579c654cb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454648931",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T01:40:28Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d876735168cab410f8f6ad77c80d2c51bad27ab6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454765926",
+            "body": "mentioned in issue #8853",
+            "createdAt": "2026-12-11T02:06:59Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ae083cc8ece88be3c158b8801128cc86422b99d0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454767410",
+            "body": "bypassed reviews on this merge request",
+            "createdAt": "2026-12-11T02:07:14Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/659880348b9325fb958f58e7560e625ef59ba8ca",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454772994",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-11T02:08:07Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b0641a0523aba9f130ff54db9495f67339ad2cc7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454773082",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+            "createdAt": "2026-12-11T02:08:09Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4760f00bf44e92df5950236f8c0876834c9b9c38",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454773167",
+            "body": "changed the description",
+            "createdAt": "2026-12-11T02:08:10Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6dff054d8912c3ac3480c6275e801517d6ca60b9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454778779",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-11T02:09:25Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5ab426d31d9e62dc86b06a7f9028572fa2bec966",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454825076",
+            "body": "mentioned in commit d40643f8fcb36236b30ec555b053bd945911ccfe",
+            "createdAt": "2026-12-11T02:20:33Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e7ab9509eec0a32b98688d42a2667589b65bc8a5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4455084194",
+            "body": "mentioned in merge request !4727",
+            "createdAt": "2026-12-11T03:24:00Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/55f76b18d2863cf9e5d928875a2d16e4cdc64c2e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4455099093",
+            "body": "mentioned in merge request !4658",
+            "createdAt": "2026-12-11T03:28:03Z",
+            "system": true,
+            "author": {
+              "username": "trizzi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9a3d5363c9e5ffbdacb0d631f25fece9a2dbf0a5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4456498748",
+            "body": "mentioned in commit e757083bf18e53added0d57d8c163598aacdaefd",
+            "createdAt": "2026-12-11T08:30:52Z",
+            "system": true,
+            "author": {
+              "username": "daniel-prause",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f214012207c29586b2d965cdb4e8428ec63dcc52",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460348255",
+            "body": "mentioned in issue #8860",
+            "createdAt": "2026-12-11T15:33:14Z",
+            "system": true,
+            "author": {
+              "username": "dmeshcharakou",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/94c7915644637f891b0e55f129b4b19336141b6b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461651481",
+            "body": "mentioned in merge request gitlab-org/technical-writing/docs-gitlab-com!2980",
+            "createdAt": "2026-12-11T18:07:44Z",
+            "system": true,
+            "author": {
+              "username": "lyspin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/612e33cbc843e227090a484ac39e598dceff39a3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4473009390",
+            "body": "mentioned in issue gitlab-org/ops/artifact-registry#2267",
+            "createdAt": "2026-12-14T03:31:07Z",
+            "system": true,
+            "author": {
+              "username": "jaime",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/50c831f6bdb58487015110dac1b87c6caf171800",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4473208567",
+            "body": "mentioned in issue gitlab-org/ops/artifact-registry#2076",
+            "createdAt": "2026-12-14T04:17:57Z",
+            "system": true,
+            "author": {
+              "username": "jaime",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3eff09da8a8f121938e79bb8ed4bc5617e269eed",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474243830",
+            "body": "mentioned in merge request gitlab-org/ops/artifact-registry!5579",
+            "createdAt": "2026-12-14T08:03:39Z",
+            "system": true,
+            "author": {
+              "username": "daniel-prause",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/15955d85dcd8088774352c8789b06e9c01562179",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478643231",
+            "body": "mentioned in issue gitlab#647516",
+            "createdAt": "2026-12-14T15:08:38Z",
+            "system": true,
+            "author": {
+              "username": "daniel-prause",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1778b4622b8d0daed578ee1353f981d4d322ad99",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519230493",
+            "body": "mentioned in issue gitlab-org/ops/artifact-registry#2784",
+            "createdAt": "2026-12-18T09:37:21Z",
+            "system": true,
+            "author": {
+              "username": "sylviashen",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

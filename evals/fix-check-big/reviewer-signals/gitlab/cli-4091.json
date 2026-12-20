@@ -1,0 +1,1590 @@
+{
+  "project": "gitlab-org/cli",
+  "iid": "4091",
+  "title": "feat(runner): add runner create command",
+  "description": "## Description\n\nThis MR introduces the create runner command ,\n\nThis MR picks up from where MR https://gitlab.com/gitlab-org/cli/-/merge_requests/3028 left off , huge thanks to @Aayush-Saini for laying the foundation for it!\n\n* feat(runner): add runner create command\n\nCo-authored-by: Aayush Saini\n\n## Related Issues\n\n<!--- This project only accepts merge requests related to open issues-->\n\n<!--- If suggesting a new feature or change, please discuss it in an issue first-->\n\n<!--- If fixing a bug, there should be an issue describing it with steps to reproduce-->\n\nResolves https://gitlab.com/gitlab-org/cli/-/work_items/8180+\n\n## How has this been tested?\n\nAdds tests create_test.go testing the whole functionality\n\n# Screenshots\n\nDefault:\n\n![image.png](/uploads/12e82162d2d0cb24d72c0cd84780550e/image.png){width=847 height=57}\n\nInstance:\n\n![image.png](/uploads/c231550d80fc3d77f45603a5ec4169ed/image.png){width=858 height=60}\n\nGroup:\n\n![image.png](/uploads/5f12817785c38f5a08ec133ef548e423/image.png){width=888 height=60}\n\nJSON output:\n\n![image.png](/uploads/89f74d608c0fdd1bb318b9ef1dab89ac/image.png){width=900 height=28}",
+  "createdAt": "2026-10-12T14:37:13Z",
+  "mergedAt": "2026-12-10T01:40:39Z",
+  "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4091",
+  "author": {
+    "username": "dankparth"
+  },
+  "diffRefs": {
+    "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+    "headSha": "ec62407e502d71738730b2506c6fb0a0fd5ac9b5",
+    "startSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74"
+  },
+  "diffStatsSummary": {
+    "additions": 573,
+    "deletions": 0,
+    "fileCount": 6
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "jay_mccure"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "ec62407e502d71738730b2506c6fb0a0fd5ac9b5",
+        "committedDate": "2026-12-08T23:43:47+05:30",
+        "authoredDate": "2026-12-08T23:43:47+05:30"
+      },
+      {
+        "sha": "031fc886b2df889791ac0a9cd32208813b8c72f5",
+        "committedDate": "2026-12-07T23:05:46+05:30",
+        "authoredDate": "2026-12-07T23:05:46+05:30"
+      },
+      {
+        "sha": "3f909df1cacb69d46652559abb6526151c9acdee",
+        "committedDate": "2026-12-07T21:51:42+05:30",
+        "authoredDate": "2026-12-07T21:51:42+05:30"
+      },
+      {
+        "sha": "3b173d604b93cd5747c5f3bdeea0e2fb362c84a1",
+        "committedDate": "2026-12-07T20:26:38+05:30",
+        "authoredDate": "2026-12-07T20:26:38+05:30"
+      },
+      {
+        "sha": "1f2b6cce36fec35ebb1a5016278e07d7c9cc8557",
+        "committedDate": "2026-12-07T19:57:44+05:30",
+        "authoredDate": "2026-12-07T19:57:44+05:30"
+      },
+      {
+        "sha": "af4909e5b4cf152e59d65d51b7bd82514a8ce540",
+        "committedDate": "2026-12-07T19:32:55+05:30",
+        "authoredDate": "2026-12-07T19:32:55+05:30"
+      },
+      {
+        "sha": "a46a3c3b8ac12f6546b1fd672d2483bcc3579161",
+        "committedDate": "2026-11-10T19:10:41+05:30",
+        "authoredDate": "2026-11-10T19:10:41+05:30"
+      },
+      {
+        "sha": "914862965c6f952ab4d0fa9d58ee46a1c789d34a",
+        "committedDate": "2026-11-10T18:41:46+05:30",
+        "authoredDate": "2026-11-10T18:41:46+05:30"
+      },
+      {
+        "sha": "403279297849868aaa252fbe56eaeb8e74ffb81e",
+        "committedDate": "2026-11-10T18:24:15+05:30",
+        "authoredDate": "2026-10-12T01:05:43+05:30"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/81d602200cf241addbccba94eb776124f965a0cb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3998892769",
+            "body": "assigned to @dankparth",
+            "createdAt": "2026-10-12T14:37:21Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/86ecf1205cea2fa9c0d998a1f21adccd26f402a4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3998892837",
+            "body": "<!-- triage-serverless ThankContribution -->\nThanks for your contribution to GitLab @dankparth! :tada:\n\n* Request a review, help or apply labels by [clicking here](https://contributors.gitlab.com/manage-merge-request?projectId=34675721&mergeRequestIid=4091) or come say hi on [Discord](https://discord.gg/gitlab).\n* We welcome AI-generated contributions and offer [complimentary access to GitLab Duo](https://gitlab.com/gitlab-community/meta#gitlab-duo)!\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/thank_contribution.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*\n\n<!-- triage-serverless ContributionImpact -->\n<details>\n<summary markdown=\"span\">Contribution impact: Medium</summary>\n\n| Issue | Issue impact | Delivered |\n| --- | --- | --- |\n| https://gitlab.com/gitlab-org/cli/-/work_items/8180+ | Medium | Full |\n</details>",
+            "createdAt": "2026-10-12T14:37:22Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/17c3dc1b0cdb40d53e212d3045e6b1128b6e3b1c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3998893061",
+            "body": "<!-- triage-serverless HackathonLabel -->\nThis merge request is eligible for the October 2026 hackathon! :tada:\n\nTo earn points on the [Hackathon Leaderboard](https://contributors.gitlab.com/hackathon),\nsign in to contributors.gitlab.com/hackathon and accept the [hackathon rules](https://contributors.gitlab.com/docs/hackathon-rules)\nwhen prompted. Your contributions will not count towards the hackathon if you do not accept the hackathon rules.\nFailure to abide by the hackathon rules will disqualify you from the hackathon without warning.\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/hackathon_label.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+            "createdAt": "2026-10-12T14:37:24Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/68de6563ae047ae3a8eee96dd3934d2780981fae",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3998898027",
+            "body": "changed the description",
+            "createdAt": "2026-10-12T14:38:00Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3c7107311b909465216be83b2304d48663e66e9a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4001332578",
+            "body": "We've attempted to automatically add labels to this merge request.\nFurther tweak labels using our [community merge request management UI](https://contributors.gitlab.com/manage-merge-request?projectId=34675721&mergeRequestIid=4091&action=label).\n\nTeam members, please indicate any mistakes by adding the `automation:ml wrong` label.\n\n<details><summary>View AI response JSON</summary>\n\n```json\n{\n  \"group\": {\n    \"existing\": null,\n    \"deduced\": \"group::code review\",\n    \"confidence\": 55\n  },\n  \"category\": {\n    \"existing\": null,\n    \"deduced\": \"category:gitlab cli\",\n    \"confidence\": 55\n  },\n  \"type\": {\n    \"existing\": null,\n    \"deduced\": \"type::feature\",\n    \"confidence\": 95\n  },\n  \"subtype\": {\n    \"existing\": null,\n    \"deduced\": \"feature::addition\",\n    \"confidence\": 90\n  },\n  \"areas\": {\n    \"existing\": [],\n    \"deduced\": [\n      \"backend\"\n    ],\n    \"confidence\": 80\n  }\n}\n```\n</details>\n\n---\n\n[This message was generated automatically using AI](https://gitlab.com/gitlab-community/gitlab-org/quality/triage-ops/-/blob/master/policies/stages/report/community-contribution-report.yml).",
+            "createdAt": "2026-10-13T00:14:58Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5078a96f0839f96a5769a778920794e4c8e57463",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4001351961",
+            "body": "mentioned in issue gitlab-org/quality/triage-reports#33446",
+            "createdAt": "2026-10-13T00:21:48Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a04ca8c1bc0fe787d752c4f415493a25441ae141",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4008843551",
+            "body": "mentioned in issue gitlab-org/quality/triage-reports#33449",
+            "createdAt": "2026-10-14T00:16:47Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/582b4c45ab6a16f71c0360debea2baa4c8129738",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T05:27:54Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4025272772",
+            "body": "Thanks for picking this up. The pipeline failure is the MR's own: `create.go:12` imports `client-go/v2` where main is on v3, `create_test.go` is an empty file so nothing compiles, and `EnableJSONOutput` now takes `io` as well. The branch is 156 commits behind main. The API and scope are right (`POST /user/runners`, `create_runner`). On design, @timofurrer asked on !3028 to infer the type from `-R` or `--group` plus an `--instance` flag, like `runner list`, and the issue plan says the same; here `-R` is ignored for scoping (`-R other/repo --runner-type project_type --project-id 5` sent project 5), so that needs settling first. The command also needs tests, a `complete()` step, `cmdutils.NewEnumValue` for `runner-type` and `access-level`, generated docs, and a one-time-visibility note for the token like `runnercontroller token create` has.",
+            "createdAt": "2026-10-16T01:23:08Z",
+            "system": false,
+            "author": {
+              "username": "ranehebden",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4026189198",
+            "body": "Hey @jhebden , thanks for the suggestions!\n\nYes I will take all of them into account, I just copied another closed mr by Aayush, so this mr requires a lot of work too.\n\nI will get all of that done soon.\n\nThanks!",
+            "createdAt": "2026-10-16T05:36:46Z",
+            "system": false,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4ee81781ccec8b953c7b6e40cf79f7cad55927b5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4080631807",
+            "body": "@dankparth, the pipeline's failing, can you take a look? (there's also no review requested yet.) We'd love to help you get this moving again.\n\n\n\n- **Waiting on a review?** The best way to line one up is to [request a review on the contributor platform](https://contributors.gitlab.com/manage-merge-request?action=review&projectId=34675721&mergeRequestIid=4091). You can also comment `@gitlab-bot ready` (add `@username` to ask someone specific).\n- **Still working on it?** No rush. A quick comment or a new commit keeps it active.\n- **Stuck, or not sure what's next?** You can [ask for help](https://contributors.gitlab.com/manage-merge-request?action=help&projectId=34675721&mergeRequestIid=4091) or reach out on [Discord](https://discord.gg/gitlab). We're glad to help.\n- **Run out of time for it?** That's completely okay. Feel free to close it, and you can reopen it later whenever you want to pick it back up.\n\nIf we don't hear back for a while, we'll close it automatically just to keep the review queue tidy. Reopening is always one click away.\n\n*Maintainers: add the `automation:prevent-auto-close` label to keep this open. This is an automated nudge ([details](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations)); suggestions to [improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/tree/master/policies/community/hygiene/ping-inactive-author.yml) are welcome.*",
+            "createdAt": "2026-10-24T00:38:12Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a472b114e65808781c577269560bbf99518324f8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4133349133",
+            "body": "@dankparth, the pipeline's failing, can you take a look? (there's also no review requested yet.) We'd love to help you get this moving again.\n\n\n\n- **Waiting on a review?** The best way to line one up is to [request a review on the contributor platform](https://contributors.gitlab.com/manage-merge-request?action=review&projectId=34675721&mergeRequestIid=4091). You can also comment `@gitlab-bot ready` (add `@username` to ask someone specific).\n- **Still working on it?** No rush. A quick comment or a new commit keeps it active.\n- **Stuck, or not sure what's next?** You can [ask for help](https://contributors.gitlab.com/manage-merge-request?action=help&projectId=34675721&mergeRequestIid=4091) or reach out on [Discord](https://discord.gg/gitlab). We're glad to help.\n- **Run out of time for it?** That's completely okay. Feel free to close it, and you can reopen it later whenever you want to pick it back up.\n\nIf we don't hear back for a while, we'll close it automatically just to keep the review queue tidy. Reopening is always one click away.\n\n*Maintainers: add the `automation:prevent-auto-close` label to keep this open. This is an automated nudge ([details](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations)); suggestions to [improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/tree/master/policies/community/hygiene/ping-inactive-author.yml) are welcome.*",
+            "createdAt": "2026-11-01T00:30:00Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e6ce0d8dac07c9046d27892e6a9874b4253ce659",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4185567212",
+            "body": "@dankparth, the pipeline's failing, can you take a look? (there's also no review requested yet.) We'd love to help you get this moving again.\n\n\n\n- **Waiting on a review?** The best way to line one up is to [request a review on the contributor platform](https://contributors.gitlab.com/manage-merge-request?action=review&projectId=34675721&mergeRequestIid=4091). You can also comment `@gitlab-bot ready` (add `@username` to ask someone specific).\n- **Still working on it?** No rush. A quick comment or a new commit keeps it active.\n- **Stuck, or not sure what's next?** You can [ask for help](https://contributors.gitlab.com/manage-merge-request?action=help&projectId=34675721&mergeRequestIid=4091) or reach out on [Discord](https://discord.gg/gitlab). We're glad to help.\n- **Run out of time for it?** That's completely okay. Feel free to close it, and you can reopen it later whenever you want to pick it back up.\n\nIf we don't hear back for a while, we'll close it automatically just to keep the review queue tidy. Reopening is always one click away.\n\n*Maintainers: add the `automation:prevent-auto-close` label to keep this open. This is an automated nudge ([details](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations)); suggestions to [improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/tree/master/policies/community/hygiene/ping-inactive-author.yml) are welcome.*",
+            "createdAt": "2026-11-08T00:36:16Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/935257069387e03034a6d9919e6d12a8747af373",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T05:27:57Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4197069001",
+            "body": "Hi @dankparth, picking this back up. The branch hasn't had a push since mid-October and the head pipeline is still red. My 16 Oct notes still apply: the `client-go/v2` import where main is on v3, the empty `create_test.go`, `EnableJSONOutput` now taking `io`, and the branch being well behind main. Could you rebase and push when you can? I'm glad to review as soon as CI is green, and say if you'd like help with any of it.",
+            "createdAt": "2026-11-09T22:16:29Z",
+            "system": false,
+            "author": {
+              "username": "ranehebden",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4201376375",
+            "body": "Hey @ranehebden , thank you for the ping!\n\nAbsolutely i will get that done asap, just a little caught up with co-create cohort.\n\nwill get on it as soon as i can.\n\nThanks!",
+            "createdAt": "2026-11-10T12:39:30Z",
+            "system": false,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3e15972a530d5b1cb96eb8ebcafe5ecedec91c2d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4201654735",
+            "body": "added 531 commits\n\n<ul><li>f76fd94b642321fd9b6e1bc860332eab8d76a3d1...e380f5cbdfef336def145a3cf86877a390ecbaa7 - 529 commits from branch <code>gitlab-org:main</code></li><li>403279297849868aaa252fbe56eaeb8e74ffb81e - feat(runner): add runner create command</li><li>914862965c6f952ab4d0fa9d58ee46a1c789d34a - fix(runner): update create command to client-go v3 and regenerate docs</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2189065631&start_sha=f76fd94b642321fd9b6e1bc860332eab8d76a3d1)",
+            "createdAt": "2026-11-10T13:15:38Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0ce497e0595a45b2503bfdf187a012692afc739f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4202068359",
+            "body": "added 1 commit\n\n<ul><li>a46a3c3b8ac12f6546b1fd672d2483bcc3579161 - fix(runner): disable file completion for runner create</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2189282935&start_sha=914862965c6f952ab4d0fa9d58ee46a1c789d34a)",
+            "createdAt": "2026-11-10T14:05:30Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4acdf73d1e59d9369d22bde2bbc4dadb144b7e4a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4260048325",
+            "body": "@dankparth, this hasn't been sent for review yet, can you request one if it's good to go? We'd love to help you get this moving again.\n\n<!-- reviewer-suggestion -->\n@kjamoralin, could you take a quick look and assign yourself if this is ready for review?\n\n- **Waiting on a review?** The best way to line one up is to [request a review on the contributor platform](https://contributors.gitlab.com/manage-merge-request?action=review&projectId=34675721&mergeRequestIid=4091). You can also comment `@gitlab-bot ready` (add `@username` to ask someone specific).\n- **Still working on it?** No rush. A quick comment or a new commit keeps it active.\n- **Stuck, or not sure what's next?** You can [ask for help](https://contributors.gitlab.com/manage-merge-request?action=help&projectId=34675721&mergeRequestIid=4091) or reach out on [Discord](https://discord.gg/gitlab). We're glad to help.\n- **Run out of time for it?** That's completely okay. Feel free to close it, and you can reopen it later whenever you want to pick it back up.\n\nIf we don't hear back for a while, we'll close it automatically just to keep the review queue tidy. Reopening is always one click away.\n\n*Maintainers: add the `automation:prevent-auto-close` label to keep this open. This is an automated nudge ([details](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations)); suggestions to [improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/tree/master/policies/community/hygiene/ping-inactive-author.yml) are welcome.*",
+            "createdAt": "2026-11-18T00:30:00Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a88922003ff076f6e7e18de7c061b5b131d52a58",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316775006",
+            "body": "@dankparth, this hasn't been sent for review yet, can you request one if it's good to go? We'd love to help you get this moving again.\n\n\n\n- **Waiting on a review?** The best way to line one up is to [request a review on the contributor platform](https://contributors.gitlab.com/manage-merge-request?action=review&projectId=34675721&mergeRequestIid=4091). You can also comment `@gitlab-bot ready` (add `@username` to ask someone specific).\n- **Still working on it?** No rush. A quick comment or a new commit keeps it active.\n- **Stuck, or not sure what's next?** You can [ask for help](https://contributors.gitlab.com/manage-merge-request?action=help&projectId=34675721&mergeRequestIid=4091) or reach out on [Discord](https://discord.gg/gitlab). We're glad to help.\n- **Run out of time for it?** That's completely okay. Feel free to close it, and you can reopen it later whenever you want to pick it back up.\n\nIf we don't hear back for a while, we'll close it automatically just to keep the review queue tidy. Reopening is always one click away.\n\n*Maintainers: add the `automation:prevent-auto-close` label to keep this open. This is an automated nudge ([details](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations)); suggestions to [improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/tree/master/policies/community/hygiene/ping-inactive-author.yml) are welcome.*",
+            "createdAt": "2026-11-25T00:32:44Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/299debe8e1e391c5961feb26a5a0dd029239ce0a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4371361449",
+            "body": "@dankparth, this hasn't been sent for review yet, can you request one if it's good to go? We'd love to help you get this moving again.\n\n\n\n- **Waiting on a review?** [Request a review on the contributor platform](https://contributors.gitlab.com/manage-merge-request?action=review&projectId=34675721&mergeRequestIid=4091).\n- **Still working on it?** No rush. A quick comment or a new commit keeps it active.\n- **Stuck, or not sure what's next?** You can [ask for help](https://contributors.gitlab.com/manage-merge-request?action=help&projectId=34675721&mergeRequestIid=4091) or reach out on [Discord](https://discord.gg/gitlab). We're glad to help.\n- **Run out of time for it?** That's completely okay. Feel free to close it, and you can reopen it later whenever you want to pick it back up.\n\nIf we don't hear back for a while, we'll close it automatically just to keep the review queue tidy. Reopening is always one click away.\n\n*Maintainers: add the `automation:prevent-auto-close` label to keep this open. This is an automated nudge ([details](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations)); suggestions to [improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/tree/master/policies/community/hygiene/ping-inactive-author.yml) are welcome.*",
+            "createdAt": "2026-12-02T00:37:41Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/32abac1dd7b9a232d49b4289a006d06e343cf058",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4377737307",
+            "body": "Actively working on this!",
+            "createdAt": "2026-12-02T15:39:44Z",
+            "system": false,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f23d28c16be36178c8d402d2647dfaa1a26dfd66",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4416031053",
+            "body": "added 1 commit\n\n<ul><li>af4909e5b4cf152e59d65d51b7bd82514a8ce540 - feat(runner): completed the initial implementation allowing runners to be...</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2261441686&start_sha=a46a3c3b8ac12f6546b1fd672d2483bcc3579161)",
+            "createdAt": "2026-12-07T14:03:10Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/defddebbbfa687d15c886466333372af12ef4025",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4416042270",
+            "body": "changed the description",
+            "createdAt": "2026-12-07T14:04:15Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/56e753447d3eedb0db893052aa23321f22352630",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4416291485",
+            "body": "added 1 commit\n\n<ul><li>1f2b6cce36fec35ebb1a5016278e07d7c9cc8557 - fix(runner): fixed failing lint tests</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2261514018&start_sha=af4909e5b4cf152e59d65d51b7bd82514a8ce540)",
+            "createdAt": "2026-12-07T14:27:57Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2fabd31a81dad25106ac8bf2c0ff2fac542dff78",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4416613283",
+            "body": "added 1 commit\n\n<ul><li>3b173d604b93cd5747c5f3bdeea0e2fb362c84a1 - fix(runner): matched the hugo version with the main branch</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2261596681&start_sha=1f2b6cce36fec35ebb1a5016278e07d7c9cc8557)",
+            "createdAt": "2026-12-07T14:56:48Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fea685938db3f0beb0843739a43512e01f8c9ff8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4417585454",
+            "body": "added 458 commits\n\n<ul><li>3b173d604b93cd5747c5f3bdeea0e2fb362c84a1...fabb0f0300f07d9c8611cee4291188ec234d6371 - 457 commits from branch <code>gitlab-org:main</code></li><li>3f909df1cacb69d46652559abb6526151c9acdee - chore: merge upstream main into runner create branch</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2261854372&start_sha=3b173d604b93cd5747c5f3bdeea0e2fb362c84a1)",
+            "createdAt": "2026-12-07T16:24:39Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/429ec35fac2d041ddd7baa4a9a103ecfd97b31bc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4417737950",
+            "body": "Hey @phikai , I have implemented the create runner command , can you please take a look?\n\nThanks!",
+            "createdAt": "2026-12-07T16:39:43Z",
+            "system": false,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/be6e8eb33a9d21783e9b568d0f9d761cb2c37074",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4417968498",
+            "body": "requested review from @jay_mccure and @GitLabDuo",
+            "createdAt": "2026-12-07T17:04:45Z",
+            "system": true,
+            "author": {
+              "username": "phikai",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/acfb881265a46efb06eb4e7724b31f1dceea952f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4418170100",
+            "body": "My comment is about the new `runner create` tests and how they run in parallel while reading environment variables.",
+            "createdAt": "2026-12-07T17:27:50Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1290a638361f08e84afe0a554d8479220d1703e2",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T05:27:51Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4418170029",
+            "body": "According to custom instructions in 'Test discipline': These parallel tests depend on `GITLAB_GROUP` and `GITLAB_REPO` being unset in the shell that runs them. `TestRunnerCreateProject` runs with no flags, so `complete` calls `cmdutils.GroupOverride`, which reads `GITLAB_GROUP`. If a developer or CI job has it set, the test calls `GetGroup` instead of the mocked `GetProject` and fails. The parallel `--group` and `--instance` tests (`TestRunnerCreateGroup`, `TestRunnerCreateLookupFailure`, `TestRunnerCreateAPIFailure`, and the invalid access-level case) hit the same problem with `GITLAB_REPO`: they fail with \"unset GITLAB_REPO\" instead. Other tests that use `GroupOverride()` skip `t.Parallel()` for this reason, for example in `token/rotate/rotate_test.go` and `mr/list/mr_list_test.go`. Could these tests drop `t.Parallel()` and clear both variables with `t.Setenv`, like `TestRunnerCreateMissingProject` does?",
+            "createdAt": "2026-12-07T17:27:50Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 23,
+              "oldLine": null,
+              "newPath": "internal/commands/runner/create/create_test.go",
+              "oldPath": "internal/commands/runner/create/create_test.go",
+              "diffRefs": {
+                "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+                "headSha": "3f909df1cacb69d46652559abb6526151c9acdee",
+                "startSha": "fabb0f0300f07d9c8611cee4291188ec234d6371"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4418234073",
+            "body": "changed this line in [version 8 of the diff](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2262034854&start_sha=3f909df1cacb69d46652559abb6526151c9acdee#dac5fe1a986bc87669c3236714de482b2ca8cbc8_23_23)",
+            "createdAt": "2026-12-07T17:35:55Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 23,
+              "oldLine": null,
+              "newPath": "internal/commands/runner/create/create_test.go",
+              "oldPath": "internal/commands/runner/create/create_test.go",
+              "diffRefs": {
+                "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+                "headSha": "3f909df1cacb69d46652559abb6526151c9acdee",
+                "startSha": "fabb0f0300f07d9c8611cee4291188ec234d6371"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/91cde1a4257cd8a95f063f59eca65353d4fbb938",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4418170117",
+            "body": "requested changes",
+            "createdAt": "2026-12-07T17:27:51Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/001c6a034c5f32fc1e2a4c6c7e85dc779367fdbd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4418234122",
+            "body": "added 1 commit\n\n<ul><li>031fc886b2df889791ac0a9cd32208813b8c72f5 - fix(runner): fix flaky tests</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2262034854&start_sha=3f909df1cacb69d46652559abb6526151c9acdee)",
+            "createdAt": "2026-12-07T17:35:56Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/54e3e3a7d0422450c1a9dd4d3db1ece8046eb703",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T05:28:00Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4418276627",
+            "body": "Hey @dankparth, thanks for requesting a review!\n\nPlease review all feedback from `@GitLabDuo`: apply the suggestions you're confident about, and leave a note on any you are unsure or disagree with. Then, come back to the [merge request management page](https://contributors.gitlab.com/manage-merge-request?projectId=34675721&mergeRequestIid=4091) to request a human review.\n\n\n<!--\n@gitlab-bot ready @GitLabDuo\n-->\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+            "createdAt": "2026-12-07T17:41:32Z",
+            "system": false,
+            "author": {
+              "username": "contributors.gitlab.com",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8c0bd797e0e21329599f1ff1ff0e586c7149030d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4418277201",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-07T17:41:37Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/352e1e13fcdf49bc274b00b4c75a2301c178ee12",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4418311414",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nI asked for the tests that read the environment to stop running in parallel and to clear `GITLAB_GROUP` and `GITLAB_REPO`. That's fixed now, and nothing from my last review is still open.\n\n- Every test that calls `t.Setenv` no longer calls `t.Parallel()`, as Go requires.\n- The one parallel test left passes `--repo`, so it never reads `GITLAB_REPO` or `GITLAB_GROUP`.\n- An empty `GITLAB_GROUP` makes `GroupOverride` return no group, since viper treats empty env vars as unset.",
+            "createdAt": "2026-12-07T17:45:46Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4276dc68dcb4f34692e8138cd802b01dfa00fab6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4418311593",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-07T17:45:48Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8a7469f435655c9c6645edc6aef1a0e904305e89",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4421597597",
+            "body": "requested changes",
+            "createdAt": "2026-12-08T01:48:46Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8ffd0d9ea4a02681ce64e72d445890df86c5aeed",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T05:27:34Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4421597872",
+            "body": "With no scope flags and `GITLAB_REPO` unset, `GroupOverride` falls back to `GITLAB_GROUP`, so someone in a project checkout with `GITLAB_GROUP` exported gets a **group** runner and token, not the project runner the `Long` text promises (\"for the current project by default\"). `runner list` does the same, but for a command that mints a token the wrong scope is costlier.\n\nCould we only use `GITLAB_GROUP` when `baseRepo()` fails (no project in context), or drop the env fallback? Either way, please add a test for \"repo in context + `GITLAB_GROUP` set\". All current project tests set `GITLAB_GROUP=\"\"`, so this path is untested.",
+            "createdAt": "2026-12-08T01:48:52Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 129,
+              "oldLine": null,
+              "newPath": "internal/commands/runner/create/create.go",
+              "oldPath": "internal/commands/runner/create/create.go",
+              "diffRefs": {
+                "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+                "headSha": "031fc886b2df889791ac0a9cd32208813b8c72f5",
+                "startSha": "fabb0f0300f07d9c8611cee4291188ec234d6371"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4429382393",
+            "body": "changed this line in [version 9 of the diff](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2264997289&start_sha=031fc886b2df889791ac0a9cd32208813b8c72f5#470b593a18547bffe16d8a2a31b9dc7570b72029_129_130)",
+            "createdAt": "2026-12-08T18:23:58Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 129,
+              "oldLine": null,
+              "newPath": "internal/commands/runner/create/create.go",
+              "oldPath": "internal/commands/runner/create/create.go",
+              "diffRefs": {
+                "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+                "headSha": "031fc886b2df889791ac0a9cd32208813b8c72f5",
+                "startSha": "fabb0f0300f07d9c8611cee4291188ec234d6371"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/189a83adf73aba2436726002858caafbed964169",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T05:27:37Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4421598166",
+            "body": "`runner update` uses `cmdutils.NewBoolFlagPair` for `--pause`/`--unpause`. Here it is `--paused`, so `glab runner create --pause` fails with an unknown flag. Can we rename it to `--pause` to match?",
+            "createdAt": "2026-12-08T01:48:55Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 95,
+              "oldLine": null,
+              "newPath": "internal/commands/runner/create/create.go",
+              "oldPath": "internal/commands/runner/create/create.go",
+              "diffRefs": {
+                "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+                "headSha": "031fc886b2df889791ac0a9cd32208813b8c72f5",
+                "startSha": "fabb0f0300f07d9c8611cee4291188ec234d6371"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4429382410",
+            "body": "changed this line in [version 9 of the diff](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2264997289&start_sha=031fc886b2df889791ac0a9cd32208813b8c72f5#470b593a18547bffe16d8a2a31b9dc7570b72029_95_95)",
+            "createdAt": "2026-12-08T18:23:58Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 95,
+              "oldLine": null,
+              "newPath": "internal/commands/runner/create/create.go",
+              "oldPath": "internal/commands/runner/create/create.go",
+              "diffRefs": {
+                "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+                "headSha": "031fc886b2df889791ac0a9cd32208813b8c72f5",
+                "startSha": "fabb0f0300f07d9c8611cee4291188ec234d6371"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/afb35252d3d2da68177ba43cfe4cbd982e5db9fc",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T05:27:40Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4421598310",
+            "body": "Six new shorthands (`-g`, `-i`, `-d`, `-p`, `-l`, `-u`). Single letters are scarce and hard to take back once released. Suggest keeping `-g`/`-i` (they match `runner list`) and dropping the rest.",
+            "createdAt": "2026-12-08T01:48:57Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 93,
+              "oldLine": null,
+              "newPath": "internal/commands/runner/create/create.go",
+              "oldPath": "internal/commands/runner/create/create.go",
+              "diffRefs": {
+                "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+                "headSha": "ec62407e502d71738730b2506c6fb0a0fd5ac9b5",
+                "startSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5c6fcedf4d41390fec3e99dae290e3e963b2303d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T05:27:43Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4421598490",
+            "body": "Empty `GetGroupOptions{}` returns the group's projects by default, only to read `group.ID`. Pass `WithProjects: gitlab.Ptr(false)` to skip that payload on large groups.",
+            "createdAt": "2026-12-08T01:49:00Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 182,
+              "oldLine": null,
+              "newPath": "internal/commands/runner/create/create.go",
+              "oldPath": "internal/commands/runner/create/create.go",
+              "diffRefs": {
+                "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+                "headSha": "031fc886b2df889791ac0a9cd32208813b8c72f5",
+                "startSha": "fabb0f0300f07d9c8611cee4291188ec234d6371"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4429382426",
+            "body": "changed this line in [version 9 of the diff](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2264997289&start_sha=031fc886b2df889791ac0a9cd32208813b8c72f5#470b593a18547bffe16d8a2a31b9dc7570b72029_182_178)",
+            "createdAt": "2026-12-08T18:23:59Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 182,
+              "oldLine": null,
+              "newPath": "internal/commands/runner/create/create.go",
+              "oldPath": "internal/commands/runner/create/create.go",
+              "diffRefs": {
+                "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+                "headSha": "031fc886b2df889791ac0a9cd32208813b8c72f5",
+                "startSha": "fabb0f0300f07d9c8611cee4291188ec234d6371"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0a4ffe8189b95e8c8be28da26ed92fcfdb7e8fa6",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T05:27:46Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4421598592",
+            "body": "Lookup errors use `fmt.Errorf` here and at L191, but the create call at L199 uses `cmdutils.WrapError`. Could we pick one for consistency?",
+            "createdAt": "2026-12-08T01:49:02Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 184,
+              "oldLine": null,
+              "newPath": "internal/commands/runner/create/create.go",
+              "oldPath": "internal/commands/runner/create/create.go",
+              "diffRefs": {
+                "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+                "headSha": "031fc886b2df889791ac0a9cd32208813b8c72f5",
+                "startSha": "fabb0f0300f07d9c8611cee4291188ec234d6371"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4429382531",
+            "body": "changed this line in [version 9 of the diff](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2264997289&start_sha=031fc886b2df889791ac0a9cd32208813b8c72f5#470b593a18547bffe16d8a2a31b9dc7570b72029_184_182)",
+            "createdAt": "2026-12-08T18:23:59Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 184,
+              "oldLine": null,
+              "newPath": "internal/commands/runner/create/create.go",
+              "oldPath": "internal/commands/runner/create/create.go",
+              "diffRefs": {
+                "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+                "headSha": "031fc886b2df889791ac0a9cd32208813b8c72f5",
+                "startSha": "fabb0f0300f07d9c8611cee4291188ec234d6371"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0a12a5fad1612a03a5236b1c7ddb780ea476a4ac",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T05:27:49Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4421598705",
+            "body": "Small consistency point: `runner update` lists requirements under a `Prerequisites:` heading. Could these bullets use the same heading?",
+            "createdAt": "2026-12-08T01:49:05Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 55,
+              "oldLine": null,
+              "newPath": "internal/commands/runner/create/create.go",
+              "oldPath": "internal/commands/runner/create/create.go",
+              "diffRefs": {
+                "baseSha": "fabb0f0300f07d9c8611cee4291188ec234d6371",
+                "headSha": "ec62407e502d71738730b2506c6fb0a0fd5ac9b5",
+                "startSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/92019217199dd842fc93abc9b73353468a8658dc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4429382970",
+            "body": "added 1 commit\n\n<ul><li>ec62407e502d71738730b2506c6fb0a0fd5ac9b5 - fix(runner): address runner creation review feedback</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4091/diffs?diff_id=2264997289&start_sha=031fc886b2df889791ac0a9cd32208813b8c72f5)",
+            "createdAt": "2026-12-08T18:23:59Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/073843eed3105ceddea037d5ac6f8a7748261855",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4429640971",
+            "body": "Hey @jay_mccure , i have made the changes , can you please take another look?\n\nThanks!",
+            "createdAt": "2026-12-08T18:54:48Z",
+            "system": false,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/64750f8698989f31fb704b9f884f76bd6bf7e24d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4433360783",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-09T05:28:00Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f4941e11844de4c4542d3f9dc1a951f3be13d547",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-10T01:24:07Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4433360907",
+            "body": "Thanks @dankparth, the changes look good and address my comments.\n\nOne thing before merge: per [merge request expectations](https://gitlab.com/gitlab-org/cli/-/blob/main/CONTRIBUTING.md#merge-request-expectations) (\"Show that it works\"), could you add the commands you ran against a real GitLab instance and their output to the description? Please cover the project (default), `--group`, and `--instance` scopes, plus one with `--output json`. Redact the runner tokens before pasting.",
+            "createdAt": "2026-12-09T05:28:02Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4435685374",
+            "body": "Hey @jay_mccure , thank you for the reviews!\n\nI have changed the description and added screenshots.\n\nThank you!",
+            "createdAt": "2026-12-09T10:44:05Z",
+            "system": false,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/87cb5b9a5af566f86da5617be869719e99cc79fa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4435663166",
+            "body": "changed the description",
+            "createdAt": "2026-12-09T10:41:49Z",
+            "system": true,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/68b2e4b70c0418f2f4b6c458682f6f9ad8c5ac0d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443463907",
+            "body": "requested review from @duo-security-review-gitlab-org",
+            "createdAt": "2026-12-10T01:22:25Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/df4f147e4e4b5c7183cd43d2299dd64713aed905",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443463923",
+            "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13069242\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-10T01:22:25Z",
+            "system": false,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/12af9c049cabbf9701e27d9b0f89b6b97e4cb19c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443463945",
+            "body": "started session [13069242](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13069242) triggered by @jay_mccure",
+            "createdAt": "2026-12-10T01:22:26Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/502cdd882b642646685f5dce350c838b75207bff",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443471876",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-10T01:24:07Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1a4c2b7f24ab59a7127ae4375f3eefe983bdd16d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443475379",
+            "body": "left review comments",
+            "createdAt": "2026-12-10T01:24:57Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/203067add59e6d4d4bbfa5e91eeb23a536bd8c9e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443475670",
+            "body": "completed session [13069242](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13069242)",
+            "createdAt": "2026-12-10T01:25:01Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7b40e7ac88f84f0a7dd55cb6b53a33ba03c59a10",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443476867",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-10T01:25:20Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b2572490d0256126dea83aa425aa85e8c08dacd9",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4443476886",
+            "body": "Thanks so much for adding this feature @dankparth, approved and merging! :bow: :rocket: :tada:",
+            "createdAt": "2026-12-10T01:25:21Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4445108083",
+            "body": "Hey @jay_mccure , thank you for the review and the merge!",
+            "createdAt": "2026-12-10T07:11:31Z",
+            "system": false,
+            "author": {
+              "username": "dankparth",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cd163f3f7f2f178e77d98e902736cff6c10ef6dc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443476899",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-10T01:25:21Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/475174034e59a34a37f530f53a969f73e7bb10dc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443500016",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+            "createdAt": "2026-12-10T01:30:17Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ec479f28b4e9d8cb597e03525ea8538b5bba108e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443540724",
+            "body": "mentioned in commit c3c2ccaa3267b78de0c02c88ae44e8c92880c874",
+            "createdAt": "2026-12-10T01:40:39Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/418d8556170adb80617fbfcca5877b950fb45c85",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443540879",
+            "body": "<!-- triage-serverless CodeReviewExperienceFeedback -->\nHi @dankparth :wave:\n\n🎉 See where you rank! Check your spot on the [contributor leaderboard](https://contributors.gitlab.com/leaderboard/dankparth) and unlock rewards.\n\n---\n\nHow was your experience with this merge request? Please tell us how we can continue to [iterate](https://handbook.gitlab.com/handbook/values/#iteration) and improve:\n\n1. React with a :thumbsup: or a :thumbsdown: on this comment to describe your experience.\n1. Create a new comment starting with `@gitlab-bot feedback` below, and leave any additional feedback you have for us in the comment.\n\nAs a community contributor, you have complimentary access to [GitLab Duo Agent Platform](https://docs.gitlab.com/user/duo_agent_platform/): an AI teammate for understanding unfamiliar code, investigating a failed pipeline, and preparing a merge request for review.\n\nThanks for your help! :heart:\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/code_review_experience_feedback.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+            "createdAt": "2026-12-10T01:40:41Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

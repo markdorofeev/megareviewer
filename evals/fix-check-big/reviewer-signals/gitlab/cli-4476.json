@@ -1,0 +1,2571 @@
+{
+  "project": "gitlab-org/cli",
+  "iid": "4476",
+  "title": "feat(minder): upload spooled policy decisions as audit events",
+  "description": "## Description\n\nThis MR makes `glab minder audit sync` upload the spooled policy matches of a Claude Code session as `ai_tool_call_policy_matched` audit events, for https://gitlab.com/gitlab-org/gitlab/-/work_items/634683. GitLab stores the events once https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272022 is merged. Until then GitLab drops the unknown event type without an error, so sending early is safe.\n\nThe sync first posts the transcript events and saves its place in the transcript, and only then posts the decisions in their own requests. A decision that GitLab refuses therefore never stops or repeats the transcript upload. If GitLab refuses an event for good, glab posts the rest of the request again without it, with at most 20 extra requests per sync. After a failure that can pass, glab keeps the session's decisions for the next sync. When the periodic sync is installed, the session is not marked as completed until its decisions are posted. A session with new matches syncs even when its transcript has nothing new. Spools of sessions that no hook recorded are deleted after 30 days. Each event has a stable ID, so an event sent twice is stored once. `gaig.DeterministicUUID` moves to the shared `gaig` package so the hook can derive event IDs the same way.\n\nThe event details have these keys: `policy_id`, `policy_version`, `policy_name`, `policy_mode`, `policy_action`, `policy_decision`, `rule_index`, `tool_name`, `tool_call_id`, `target`, `file_operation`, `mcp_server`, `mcp_tool`, `input`, `input_truncated`, and `agent_name`. Keys without a value are left out.\n\nIt is stacked on https://gitlab.com/gitlab-org/cli/-/merge_requests/4475. Its tests write spool records directly, and the next MR makes the hook write them.\n\n## How has this been tested?\n\nSync tests run against a fake GitLab and check the event names, details and IDs, removal after success, and that only the decision GitLab refuses for good is dropped while the other decisions and the transcript still upload. They also check that decisions are kept after server errors, rate limits and refused tokens, and when a session is completed. Further cases cover a GitLab that refuses every request, decisions posted again after a failure, a match recorded during the upload, uploads without new transcript entries, the age limit, and the removal of spools of forgotten sessions.",
+  "createdAt": "2026-11-18T07:06:35Z",
+  "mergedAt": "2026-12-17T20:46:45Z",
+  "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4476",
+  "author": {
+    "username": "jeanvdw"
+  },
+  "diffRefs": {
+    "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+    "headSha": "6ec54c5bf89271d9ad153c5b8f10456985a22e8f",
+    "startSha": "12ee50501c2dbe71211c769f98baad3323ec977a"
+  },
+  "diffStatsSummary": {
+    "additions": 1688,
+    "deletions": 75,
+    "fileCount": 10
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "andrew.jung"
+      },
+      {
+        "username": "GitLabDuo"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "6ec54c5bf89271d9ad153c5b8f10456985a22e8f",
+        "committedDate": "2026-12-16T13:25:12+13:00",
+        "authoredDate": "2026-12-16T13:25:12+13:00"
+      },
+      {
+        "sha": "221e5b0c25ebdca4802a8d5ea895776503c4a859",
+        "committedDate": "2026-12-15T15:47:06+13:00",
+        "authoredDate": "2026-12-15T15:47:06+13:00"
+      },
+      {
+        "sha": "8225c535d7848a5bf0f7c84d1eccc31b31c6ae54",
+        "committedDate": "2026-12-15T10:40:09+13:00",
+        "authoredDate": "2026-12-15T10:37:32+13:00"
+      },
+      {
+        "sha": "7a4ba54a19fd711d7b60777f6f3145a70a448ef8",
+        "committedDate": "2026-12-14T22:04:28+13:00",
+        "authoredDate": "2026-12-14T21:59:45+13:00"
+      },
+      {
+        "sha": "db7d4c38a9376afdedd6a8536d463282c7a41661",
+        "committedDate": "2026-12-14T21:03:04+13:00",
+        "authoredDate": "2026-12-14T20:58:56+13:00"
+      },
+      {
+        "sha": "12024dc5981d063209f455a7fce92fa0d1a66cbd",
+        "committedDate": "2026-12-14T15:29:44+13:00",
+        "authoredDate": "2026-12-14T15:29:44+13:00"
+      },
+      {
+        "sha": "231aea8c8aeb8fbb38483ddf0e482213bddf2e40",
+        "committedDate": "2026-12-14T15:22:46+13:00",
+        "authoredDate": "2026-12-14T15:22:46+13:00"
+      },
+      {
+        "sha": "5c694268c19d1cd46cc7c971139a0b2b16d777e2",
+        "committedDate": "2026-12-14T15:21:23+13:00",
+        "authoredDate": "2026-11-20T12:05:17+13:00"
+      },
+      {
+        "sha": "454a5def36c473d2bd73d5e6c2ca76a8aae97dcf",
+        "committedDate": "2026-12-14T15:21:10+13:00",
+        "authoredDate": "2026-11-26T12:07:13+13:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/9d099a19467ad787cfe659dbce87236da8fb78e0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4261729959",
+            "body": "assigned to @jeanvdw",
+            "createdAt": "2026-11-18T07:06:36Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/18d4f53a308eb2321bba97d92fea024fd52fc2ef",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4261730411",
+            "body": "started session [11547044](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/11547044) triggered by @jeanvdw",
+            "createdAt": "2026-11-18T07:06:39Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e906d96c90a9a3d373c159cfab33be47d020d2ac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4261730631",
+            "body": "mentioned in merge request !4477",
+            "createdAt": "2026-11-18T07:06:41Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1c0c51a75f5391f311c3d5b2dfe7b6f3b875c246",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4261730988",
+            "body": "completed session [11547044](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/11547044)",
+            "createdAt": "2026-11-18T07:06:45Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5595de8ef7a120d181f72338db4e0e305c5ee43b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4261731982",
+            "body": "mentioned in merge request !4468",
+            "createdAt": "2026-11-18T07:06:55Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b15e17a149bb93f2e8cf41f3627212dadbc3fe66",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4261733311",
+            "body": "mentioned in merge request gitlab!272022",
+            "createdAt": "2026-11-18T07:07:12Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/20cbee3a395d6fd097fff05a70538b44abba0655",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270348510",
+            "body": "added 21 commits\n\n<ul><li>948f2a05da4a7247d25e6a2544663ebd7d14e1d2...8e27a92b1823b67127ef48f13bb2d4fd964bfa0c - 20 commits from branch <code>634683-policy-decision-spool</code></li><li>03fe13ea10e11345165c538f780749338bcf5572 - feat(minder): upload spooled policy decisions as audit events</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2221996102&start_sha=948f2a05da4a7247d25e6a2544663ebd7d14e1d2)",
+            "createdAt": "2026-11-19T00:14:05Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6dc59b2f215fdcad60a835cded248311a316edc6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270486739",
+            "body": "added 7 commits\n\n<ul><li>03fe13ea10e11345165c538f780749338bcf5572...6cdc1ac1e708a2cd2f57351c858ff7cd53bf6303 - 6 commits from branch <code>634683-policy-decision-spool</code></li><li>a2dc7fe3d684bc91951fadfd05c46eec75a3be25 - feat(minder): upload spooled policy decisions as audit events</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2222066365&start_sha=03fe13ea10e11345165c538f780749338bcf5572)",
+            "createdAt": "2026-11-19T00:45:59Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e11442215e1fc3e283ad271251ccb88dc48b75aa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4271985596",
+            "body": "added 21 commits\n\n<ul><li>a2dc7fe3d684bc91951fadfd05c46eec75a3be25...8bf3148c7df4707232cfc1d7911aba1b562c6a81 - 20 commits from branch <code>634683-policy-decision-spool</code></li><li>a0001c113cb5cdbf378064eecea39fd84461c60b - feat(minder): upload spooled policy decisions as audit events</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2222711012&start_sha=a2dc7fe3d684bc91951fadfd05c46eec75a3be25)",
+            "createdAt": "2026-11-19T06:15:05Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dc859e9b2da3bb217d7092072b38d03ff5b86dbb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4278341271",
+            "body": "added 19 commits\n\n<ul><li>a0001c113cb5cdbf378064eecea39fd84461c60b...83c3eaaa23df47b32a0c6026eee675c5d833069a - 18 commits from branch <code>634683-policy-decision-spool</code></li><li>139c842092f425cd984714c4735736d4e1e369cd - feat(minder): upload spooled policy decisions as audit events</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2225655107&start_sha=a0001c113cb5cdbf378064eecea39fd84461c60b)",
+            "createdAt": "2026-11-19T18:07:42Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6cbc74b2e526aa0dfd9629866f0aa05d218b18e7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4280655773",
+            "body": "added 1 commit\n\n<ul><li>be62853fdc1d6c85f4e0e4c0e73c911e2fe8dea6 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2226728211&start_sha=139c842092f425cd984714c4735736d4e1e369cd)",
+            "createdAt": "2026-11-19T23:20:20Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/77f7c792faa9f54eded32e8aa5f6b30c9641d998",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4281437851",
+            "body": "added 15 commits\n\n<ul><li>be62853fdc1d6c85f4e0e4c0e73c911e2fe8dea6...7fbb76023028102255b27508f9e10f873542bc4a - 13 commits from branch <code>634683-policy-decision-spool</code></li><li>496788cbe2feb104e2b37cc8006201e47e8094d3 - feat(minder): upload spooled policy decisions as audit events</li><li>79f65e2d0f76b724e4117b9e6816518c46175441 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2226942658&start_sha=be62853fdc1d6c85f4e0e4c0e73c911e2fe8dea6)",
+            "createdAt": "2026-11-20T02:32:05Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1ac1fe4155fd3631193ba5b3ac591ee29c4913a4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4328367301",
+            "body": "added 111 commits\n\n<ul><li>79f65e2d0f76b724e4117b9e6816518c46175441...a5b85a05846899c101402560cedb0d04ad6e7bbf - 109 commits from branch <code>634683-policy-decision-spool</code></li><li>ba7758b4d775ebefeb382fb41b1aacf1b4313df9 - feat(minder): upload spooled policy decisions as audit events</li><li>e06abd69681610c229a8186b7fcb4671812ad115 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2238477999&start_sha=79f65e2d0f76b724e4117b9e6816518c46175441)",
+            "createdAt": "2026-11-26T04:54:33Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/301ac96d4ee02583f6f7a9835387bf4728f80303",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4328404836",
+            "body": "started session [12137828](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12137828) triggered by @jeanvdw",
+            "createdAt": "2026-11-26T05:04:13Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3909dd20a011877a89cd8369624171945f3e8ea8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4328409721",
+            "body": "completed session [12137828](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12137828)",
+            "createdAt": "2026-11-26T05:05:23Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dd00cce1f75dd37f6a50a6ba7cc21bcf0584e695",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4329499198",
+            "body": "added 17 commits\n\n<ul><li>e06abd69681610c229a8186b7fcb4671812ad115...27dff741e385a68b702053aca4caa5ec2a942c42 - 15 commits from branch <code>634683-policy-decision-spool</code></li><li>6d050ea3e18973e211b5a319f7531359ede6c655 - feat(minder): upload spooled policy decisions as audit events</li><li>7789f2fa65cc7dc14175fd8ac6e903650d51f023 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2238749996&start_sha=e06abd69681610c229a8186b7fcb4671812ad115)",
+            "createdAt": "2026-11-26T08:34:26Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fcbc0130c4a3e6881ece580e1b5fb981920a76d4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4329566026",
+            "body": "started session [12147926](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12147926) triggered by @jeanvdw",
+            "createdAt": "2026-11-26T08:43:26Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9c5acf19da9c1451b5eaeab2c293252dd923a94f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4329575008",
+            "body": "completed session [12147926](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12147926)",
+            "createdAt": "2026-11-26T08:44:40Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5351fa194714ad33089ba895b3dfb26cb7682112",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4334356977",
+            "body": "added 17 commits\n\n<ul><li>7789f2fa65cc7dc14175fd8ac6e903650d51f023...15e4006ab2d2de3cfb1da3b1f5d1d6b5232a8191 - 15 commits from branch <code>634683-policy-decision-spool</code></li><li>6824065e8f59cfc23f5af1940fa8b36a35fd418a - feat(minder): upload spooled policy decisions as audit events</li><li>cef999dde8b7ddfd22ddfff233429c65328afcd6 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2240067776&start_sha=7789f2fa65cc7dc14175fd8ac6e903650d51f023)",
+            "createdAt": "2026-11-26T17:53:47Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bce39d7c92e0f9f578fc4368be1d2995a2bc0a6c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4334528503",
+            "body": "added 17 commits\n\n<ul><li>cef999dde8b7ddfd22ddfff233429c65328afcd6...e0108a59d6c49aaaeba29ed22cbd3a33fd5e1260 - 15 commits from branch <code>634683-policy-decision-spool</code></li><li>9f00a49c3fcb859704c667c73b0bd53d2199da21 - feat(minder): upload spooled policy decisions as audit events</li><li>551f054de8af87351924ef66ea7d56512291e84c - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2240111423&start_sha=cef999dde8b7ddfd22ddfff233429c65328afcd6)",
+            "createdAt": "2026-11-26T18:20:43Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/629f0240531342635c727682b5f59343a7839e76",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4335323292",
+            "body": "added 17 commits\n\n<ul><li>551f054de8af87351924ef66ea7d56512291e84c...3dc35e8332ab653ae1da58339f787083ef4cc544 - 15 commits from branch <code>634683-policy-decision-spool</code></li><li>ca77b1d940d81aec30c583e6056426b3a6928359 - feat(minder): upload spooled policy decisions as audit events</li><li>845a6b22102b0e4ca965ca4828ece707fdbf159c - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2240318595&start_sha=551f054de8af87351924ef66ea7d56512291e84c)",
+            "createdAt": "2026-11-26T20:49:00Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ee59aadda3a8446aac1aa41afc7f5676131ed60f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4335368662",
+            "body": "started session [12199878](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12199878) triggered by @jeanvdw",
+            "createdAt": "2026-11-26T20:59:26Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9a910f6ded4ecd380d1eafdf7ce1e734537e8fe8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4335372938",
+            "body": "completed session [12199878](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12199878)",
+            "createdAt": "2026-11-26T21:00:30Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a3bfbcee4060c209d30ee2a79efbf8ca6f309c81",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4336033991",
+            "body": "added 18 commits\n\n<ul><li>845a6b22102b0e4ca965ca4828ece707fdbf159c...d474ea58f5307ec25a263095acf92a5ac6349f91 - 16 commits from branch <code>634683-policy-decision-spool</code></li><li>aae6e5402b45487d85fe1ad3b4eb1f52bc1c69da - feat(minder): upload spooled policy decisions as audit events</li><li>4285825c943007708d9e448a2d69aef089d075cd - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2240510905&start_sha=845a6b22102b0e4ca965ca4828ece707fdbf159c)",
+            "createdAt": "2026-11-27T00:14:22Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9553d7efab1f2f5bc9b368e6b7420af4ddf13404",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4336389784",
+            "body": "added 17 commits\n\n<ul><li>4285825c943007708d9e448a2d69aef089d075cd...4b2523abce07adf90ed088bd95891148eb5acdcd - 15 commits from branch <code>634683-policy-decision-spool</code></li><li>533a8c498f95d4d9d8b56ea14dd598d848754959 - feat(minder): upload spooled policy decisions as audit events</li><li>7e05a257aa6881960e071dac3daf0a0e7e880c48 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2240558604&start_sha=4285825c943007708d9e448a2d69aef089d075cd)",
+            "createdAt": "2026-11-27T01:18:22Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ce0b4bdd150af3ec738b4e7b3801da85a418705c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4350464802",
+            "body": "added 17 commits\n\n<ul><li>7e05a257aa6881960e071dac3daf0a0e7e880c48...3369ed4912f48ab091f9dd9e6b5dcd240960e7c4 - 15 commits from branch <code>634683-policy-decision-spool</code></li><li>140c68643bd8baf83c507280667dab9d4dcd254d - feat(minder): upload spooled policy decisions as audit events</li><li>8a367248ef74c2500dfadbd50441d50b7bf20c1b - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2244050802&start_sha=7e05a257aa6881960e071dac3daf0a0e7e880c48)",
+            "createdAt": "2026-11-29T20:22:14Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dfd32c1bfd79c2ae3dfd46a13fb1a95e7025fa7f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4350560038",
+            "body": "added 17 commits\n\n<ul><li>8a367248ef74c2500dfadbd50441d50b7bf20c1b...f398368b1d75898ce578a0b34a3f2fad37018ad8 - 15 commits from branch <code>634683-policy-decision-spool</code></li><li>3b68e1820be1d7034f5fbc2b8f36423556713ce9 - feat(minder): upload spooled policy decisions as audit events</li><li>46a19b6bc5a2659e02c54d6bfb48fba7b58ffd74 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2244074853&start_sha=8a367248ef74c2500dfadbd50441d50b7bf20c1b)",
+            "createdAt": "2026-11-29T21:02:36Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bf5c6f0e2a0621afcd5277a112e8a17128baf31d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4350846282",
+            "body": "added 17 commits\n\n<ul><li>46a19b6bc5a2659e02c54d6bfb48fba7b58ffd74...f71400d2ec78d3b1f5fa4a9020d529f7494a662e - 15 commits from branch <code>634683-policy-decision-spool</code></li><li>da931d535e6df1d962af41d43faaa88a64702d0e - feat(minder): upload spooled policy decisions as audit events</li><li>83a288de315e6861d92e89a48e3b2b221d0a17d3 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2244151464&start_sha=46a19b6bc5a2659e02c54d6bfb48fba7b58ffd74)",
+            "createdAt": "2026-11-29T22:45:49Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6478e322f7ed405a9cbe5645c2cb6dc0bbcd3a5b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4350880867",
+            "body": "added 17 commits\n\n<ul><li>83a288de315e6861d92e89a48e3b2b221d0a17d3...4cbdec60f3a67db175ff125aa5d3d0e74ab2a3cc - 15 commits from branch <code>634683-policy-decision-spool</code></li><li>e5bfd4029350e98e07978e5c0b6de2f0f73bbdd5 - feat(minder): upload spooled policy decisions as audit events</li><li>f654cdcc7a4e8de97d8f4b2ce828566f2bd160ef - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2244161482&start_sha=83a288de315e6861d92e89a48e3b2b221d0a17d3)",
+            "createdAt": "2026-11-29T23:00:43Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/27cbb36fafee95e017ceadfc3036f35877d797a0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391496640",
+            "body": "added 150 commits\n\n<ul><li>f654cdcc7a4e8de97d8f4b2ce828566f2bd160ef...298a140c0a8526c062818a4e9fab58774c27b5ca - 148 commits from branch <code>634683-policy-decision-spool</code></li><li>d37e6fb4b61001d0c925bfd4574a36af2beafc2e - feat(minder): upload spooled policy decisions as audit events</li><li>d9aa6b207e1692aea6fc4435d994d2b818b437b7 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2255210843&start_sha=f654cdcc7a4e8de97d8f4b2ce828566f2bd160ef)",
+            "createdAt": "2026-12-03T22:22:35Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/29ce12c22151a0145234728a71efb060714235bf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391534501",
+            "body": "added 2 commits\n\n<ul><li>5ebd225605f6ae569c7e6421fe3056d8c7ce0fd6 - feat(minder): upload spooled policy decisions as audit events</li><li>ddb299ca3ae924eed69ec024d7c722becf95a18d - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2255222088&start_sha=d9aa6b207e1692aea6fc4435d994d2b818b437b7)",
+            "createdAt": "2026-12-03T22:28:31Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/27db6fe631a2cd2e72ac64ea5cbe743bb9b4bb68",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391748986",
+            "body": "added 13 commits\n\n<ul><li>ddb299ca3ae924eed69ec024d7c722becf95a18d...2313914c3bf16376742e64f1f10d369e62bc536c - 11 commits from branch <code>634683-policy-decision-spool</code></li><li>d679529f47623583aeb28ac00c4b679298e6f100 - feat(minder): upload spooled policy decisions as audit events</li><li>432b0f5a211035e827039b759f8d003189c8fac9 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2255290164&start_sha=ddb299ca3ae924eed69ec024d7c722becf95a18d)",
+            "createdAt": "2026-12-03T23:08:50Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4051773ea6cae64aafe4cea065c6f4daf758ceb6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391810882",
+            "body": "started session [12674548](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12674548) triggered by @jeanvdw",
+            "createdAt": "2026-12-03T23:21:38Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e34ae7bc664bd1cc2b6bfd3441d07a5feba7454f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391818123",
+            "body": "completed session [12674548](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12674548)",
+            "createdAt": "2026-12-03T23:22:55Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1ba39d44bc514551f3eda2202ce6af842ba930f7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4392102949",
+            "body": "added 13 commits\n\n<ul><li>432b0f5a211035e827039b759f8d003189c8fac9...e0728b6f62145bbd36e5d7ef8e1f7d2ac0d6af18 - 11 commits from branch <code>634683-policy-decision-spool</code></li><li>8469618b5fb5ffbe030c40637d49b62b100750b3 - feat(minder): upload spooled policy decisions as audit events</li><li>01080c30feb14de687d6813b0788cb3a81e12af7 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2255408194&start_sha=432b0f5a211035e827039b759f8d003189c8fac9)",
+            "createdAt": "2026-12-04T00:25:36Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a80caec23523170e0d838783b264f03eb095eeea",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4392521065",
+            "body": "added 24 commits\n\n<ul><li>01080c30feb14de687d6813b0788cb3a81e12af7...0c5361ae17a78b50d6af7bd03e210aff1f731df0 - 22 commits from branch <code>634683-policy-decision-spool</code></li><li>f1c94789fb17e797f2995fd983aa131601452859 - feat(minder): upload spooled policy decisions as audit events</li><li>d3a6f3df45ca61322436bd738b866fa38a8d38c7 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2255545335&start_sha=01080c30feb14de687d6813b0788cb3a81e12af7)",
+            "createdAt": "2026-12-04T02:10:31Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0f622cb1ddf57c2ef48e35c5ca0422a0ec815f39",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4409557971",
+            "body": "added 13 commits\n\n<ul><li>d3a6f3df45ca61322436bd738b866fa38a8d38c7...62863e3b7ed765c8bd95370de1e5b88a1ee7ff41 - 11 commits from branch <code>634683-policy-decision-spool</code></li><li>890737fd2975f5ccae057fb6010a5d8be1298615 - feat(minder): upload spooled policy decisions as audit events</li><li>d2b51115dc14f30c36846321c7ead9b890596389 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2259826062&start_sha=d3a6f3df45ca61322436bd738b866fa38a8d38c7)",
+            "createdAt": "2026-12-06T19:39:53Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ff59ec192cb1f31b57af4c17355b0dd4905de386",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4409685725",
+            "body": "added 13 commits\n\n<ul><li>d2b51115dc14f30c36846321c7ead9b890596389...8d451f0e0de3bfd1725edf8e32fe5a061f9d83fb - 11 commits from branch <code>634683-policy-decision-spool</code></li><li>9d9699bf4d73ba3b4d2a929b06b7ed107b1fe0fb - feat(minder): upload spooled policy decisions as audit events</li><li>a8048228614cdd0c0a8392f2fbc8be269ba93ada - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2259858991&start_sha=d2b51115dc14f30c36846321c7ead9b890596389)",
+            "createdAt": "2026-12-06T20:28:17Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2fb04edaa6072a76b251144cc614dd93756a33ee",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4409873845",
+            "body": "added 13 commits\n\n<ul><li>a8048228614cdd0c0a8392f2fbc8be269ba93ada...239a1a8e43a18a95aabc3468dcb0ae686a2d29c6 - 11 commits from branch <code>634683-policy-decision-spool</code></li><li>111da49f259a17b93db3d4042b3932d441b2fa5c - feat(minder): upload spooled policy decisions as audit events</li><li>f4b5b981fcbee516c8d5d24268cabd0fab0a5720 - fix(minder): stop describing audit-mode policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2259908510&start_sha=a8048228614cdd0c0a8392f2fbc8be269ba93ada)",
+            "createdAt": "2026-12-06T21:40:11Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3260ba2df9518db670469d533b0beaa6adc95d62",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443560041",
+            "body": "mentioned in merge request !4475",
+            "createdAt": "2026-12-10T01:45:31Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/81bf0bb39a596a4cc8dc41cbdf3594dbcbd10a3c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454585710",
+            "body": "deleted the `634683-policy-decision-spool` branch. This merge request now targets the `main` branch",
+            "createdAt": "2026-12-11T01:25:55Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5381f91701ed1df1ca3d97a223c3c1638baf38b6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4472984259",
+            "body": "added 158 commits\n\n<ul><li>f4b5b981fcbee516c8d5d24268cabd0fab0a5720...085f0f6bea47c6ff68e86e5f4dde10051872f6cc - 154 commits from branch <code>main</code></li><li>454a5def36c473d2bd73d5e6c2ca76a8aae97dcf - feat(minder): upload spooled policy decisions as audit events</li><li>5c694268c19d1cd46cc7c971139a0b2b16d777e2 - fix(minder): stop describing audit-mode policy matches</li><li>231aea8c8aeb8fbb38483ddf0e482213bddf2e40 - fix(minder): give back the policy decisions a sync could not post</li><li>12024dc5981d063209f455a7fce92fa0d1a66cbd - fix(minder): keep policy decisions for a session GitLab no longer has</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2276303883&start_sha=f4b5b981fcbee516c8d5d24268cabd0fab0a5720)",
+            "createdAt": "2026-12-14T03:25:41Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a07d081f3e71af1090b3280909f7f7a8c4d04c65",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474021130",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-14T07:27:41Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/610f8f9260cc139a97b23c0c19580bbd7db5d4e7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474021303",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-14T07:27:41Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/29957925561973999bc0dfe0e03a0ede6f8a1eb0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474021711",
+            "body": "started session [13296390](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13296390) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T07:27:45Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/572842e152de56e9e04e24653949d728d11341c7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474028926",
+            "body": "completed session [13296390](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13296390)",
+            "createdAt": "2026-12-14T07:28:50Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bb0468bf21d712dfee34ece77b8a02e9cd3bcd60",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474178311",
+            "body": "My comments cover how policy decisions are synced in `events.go` and `sync.go`: what the input field sends, how a 404 or a failed post is retried, and a 403 rule that appears twice. One comment is on a set type in the tests.",
+            "createdAt": "2026-12-14T07:52:27Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ddc7fa4d796863926f31345a66c4c49b78f8c5e6",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T08:04:02Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4474178181",
+            "body": "A secret in a policy match input goes to GitLab as it is. For example, a blocked `curl -H \"PRIVATE-TOKEN: glpat-…\"` would be stored in audit events and sent to streaming. Everything else this sync sends is redacted here: tool arguments through `redact.JSON` in `cappedArguments`, and prompts, output and responses in `redactSessionData`. `r.Input` skips both. No code in this repo writes spools yet, so I could not check whether the hook redacts before it spools. Even if it does, redacting here protects records from older or other writers. Does the hook from the next MR redact the input before it cuts it to 1 KiB?\n```suggestion:-0+0\n\t\t\t\"input\":          redact.Secrets(r.Input),\n```",
+            "createdAt": "2026-12-14T07:52:27Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 196,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/events.go",
+              "oldPath": "internal/commands/govern/audit/sync/events.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd",
+                "startSha": "98e158fceb0268f14ba088c85194a0d1db9c856e"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4474245709",
+            "body": "changed this line in [version 54 of the diff](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2276620076&start_sha=12024dc5981d063209f455a7fce92fa0d1a66cbd#7b0247a3d93aa08cce59edb13db34f30a98ea623_196_196)",
+            "createdAt": "2026-12-14T08:03:58Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 196,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/events.go",
+              "oldPath": "internal/commands/govern/audit/sync/events.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd",
+                "startSha": "98e158fceb0268f14ba088c85194a0d1db9c856e"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e2173e97a596f0dff3599f0d497b86dae870c35a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T08:04:04Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4474178205",
+            "body": "A project that only gets decisions can keep its session open for up to 89 days. Here is how: `pushPart` reuses the recorded GitLab session and calls `postEvents` with empty data, which returns before it posts anything. So a 404 for a session GitLab no longer has is never seen there, and the part counts as synced. The decision post then gets that 404. `permanentRejection` treats it as a failure that can pass, because \"completing the session creates [it] again\", so the decisions are kept. But `completeParts` returns early while decisions wait, and only completion would recreate the session. Each run posts the decisions again and gets the 404 again, until the decisions pass `MaxEventAge`. This happens whenever the matched project gets no transcript entries in the run. Should a non-governance 404 here recreate the part, as `pushPart` does?",
+            "createdAt": "2026-12-14T07:52:28Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1000,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "db7d4c38a9376afdedd6a8536d463282c7a41661",
+                "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4474817961",
+            "body": "changed this line in [version 55 of the diff](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2276767073&start_sha=db7d4c38a9376afdedd6a8536d463282c7a41661#62d5899912939ee27e54373d4efb65719ba2db2e_1000_1007)",
+            "createdAt": "2026-12-14T09:05:26Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1000,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "db7d4c38a9376afdedd6a8536d463282c7a41661",
+                "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3759e63e6f568e66efdeca4e57c33dc291c200d7",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T08:04:05Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4474178225",
+            "body": "After a failure that can pass, every decision of the part goes back to the spool, including the batches GitLab already accepted. The next sync posts them again. The `policydecisions.Append` comment says GitLab storage may drop the copy, but streaming and the audit log get both. `postSkippingRefused` already collects the accepted IDs in `poster.posted`. Filtering `records` against that set would avoid the duplicates. Is posting them again intended, given the effect on streaming?",
+            "createdAt": "2026-12-14T07:52:28Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 975,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd",
+                "startSha": "98e158fceb0268f14ba088c85194a0d1db9c856e"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4474245736",
+            "body": "changed this line in [version 54 of the diff](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2276620076&start_sha=12024dc5981d063209f455a7fce92fa0d1a66cbd#62d5899912939ee27e54373d4efb65719ba2db2e_975_1002)",
+            "createdAt": "2026-12-14T08:03:58Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 975,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd",
+                "startSha": "98e158fceb0268f14ba088c85194a0d1db9c856e"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5c85dce0f2747a07b3b697e6d9e37afd7567d34f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T08:04:07Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4474178242",
+            "body": "According to custom instructions in 'Code reuse and dead code': `refusedBy` repeats the rule in `refuseForbidden`: a 403 counts as a refusal once another part on the same host is synced. If one copy changes, for example to compare hosts another way, the transcript and the decisions will classify a 403 differently. A shared helper such as `otherPartSyncedOn(i int) bool` would keep the rule in one place.",
+            "createdAt": "2026-12-14T07:52:28Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1071,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "6ec54c5bf89271d9ad153c5b8f10456985a22e8f",
+                "startSha": "12ee50501c2dbe71211c769f98baad3323ec977a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ffd0a4f3869b8e76179bcbc739278e3db8018a9a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T08:04:08Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4474178259",
+            "body": "According to custom instructions in 'Go idioms (Go 1.26+)': `refusedEvents` is a set of IDs, and the project rule asks for `map[K]struct{}` for sets. The lookup at line 244 and the setup in `policy_decisions_test.go` (lines 276, 632 and 636) would change with it.",
+            "createdAt": "2026-12-14T07:52:28Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 130,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync_all_test.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync_all_test.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd",
+                "startSha": "98e158fceb0268f14ba088c85194a0d1db9c856e"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4474245755",
+            "body": "changed this line in [version 54 of the diff](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2276620076&start_sha=12024dc5981d063209f455a7fce92fa0d1a66cbd#8a4b7ce798c04a3a99d03f3702c971e71b5d52f0_130_130)",
+            "createdAt": "2026-12-14T08:03:58Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 130,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync_all_test.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync_all_test.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd",
+                "startSha": "98e158fceb0268f14ba088c85194a0d1db9c856e"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2f312f3dfda71697dd5c94457a6f96e145cc716f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474178327",
+            "body": "requested changes",
+            "createdAt": "2026-12-14T07:52:29Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f71919d9b693b6f1c18567386533548b92100819",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474245815",
+            "body": "added 1 commit\n\n<ul><li>db7d4c38a9376afdedd6a8536d463282c7a41661 - fix(minder): redact, recreate and post policy decisions once</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2276620076&start_sha=12024dc5981d063209f455a7fce92fa0d1a66cbd)",
+            "createdAt": "2026-12-14T08:03:59Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/213e261701f6216cee62dca16f1ed534b60fea8d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474245987",
+            "body": "started session [13297854](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13297854) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T08:04:01Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/008637ebb3d173ace78f3bb9130cf265a7a99a07",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474246632",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-14T08:04:08Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cb39a60ea4f604cbc023ab92e61bfcc646dd7bc0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474252108",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-14T08:05:06Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/13cf6c87dcfc7cdc8c9422b827e75914c9878a6b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474252263",
+            "body": "completed session [13297854](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13297854)",
+            "createdAt": "2026-12-14T08:05:08Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b1e126df2df2454d92c4dd4a7e868e18d42631f3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474347662",
+            "body": "My comment is about how `otherPartSyncedOnHost` in `sync.go` decides that a 403 came from the project and not from the account. Since my last review, all five earlier threads are fixed: secret redaction in policy matching, the 404 retry for reused parts, keeping only records not yet posted after a failure, the shared helper, and the `refusedEvents` map type. Nothing from that review is still open.",
+            "createdAt": "2026-12-14T08:18:10Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bc720b4b5bc61451bf59969dbca113e1975346c9",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T09:05:26Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4474347616",
+            "body": "A 403 caused by the account can drop data, because a part that sent no request counts as proof that the account works. A reused part with no transcript entries ends as `partSynced` without making a request; the new test comment at line 253 says the same. Two cases follow. (1) The transcript has nothing new, and decisions go to two reused projects on the same host. Both decision posts get a 403 from an account problem, such as terms not accepted or a token scope. `refusedBy` for each part still sees the other as `partSynced`, because a refused decision post does not change the part's outcome. So both sets of decisions are removed. With only one project, they would have been kept. (2) Transcript entries go to project A, and decisions go only to a reused project B. An account 403 on A's post makes `refuseForbidden` mark A refused because B counts as synced. `settled` then moves the cursor, and A's entries are never uploaded. Before this MR, an empty part showed up only with `--complete`. The helper's doc says the other part \"was posted with the same account\", and these parts were not. Could the helper count only parts that actually reached GitLab this run, for example `other.eventsPosted > 0 || !other.reused`?",
+            "createdAt": "2026-12-14T08:18:10Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 521,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "db7d4c38a9376afdedd6a8536d463282c7a41661",
+                "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4474818058",
+            "body": "changed this line in [version 55 of the diff](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2276767073&start_sha=db7d4c38a9376afdedd6a8536d463282c7a41661#62d5899912939ee27e54373d4efb65719ba2db2e_521_523)",
+            "createdAt": "2026-12-14T09:05:26Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 521,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "db7d4c38a9376afdedd6a8536d463282c7a41661",
+                "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b23b9835295af054d1cec38a4353834d2032bf0b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474347688",
+            "body": "requested changes",
+            "createdAt": "2026-12-14T08:18:10Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/78c5db6905e447f584ce496a2a8b1d6b5ad2806c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474818092",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-14T09:05:26Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c7544e2d52887717f518282381d0acbd5512cd3a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474818221",
+            "body": "added 1 commit\n\n<ul><li>7a4ba54a19fd711d7b60777f6f3145a70a448ef8 - fix(minder): count only parts that reached GitLab as proof of a 403</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2276767073&start_sha=db7d4c38a9376afdedd6a8536d463282c7a41661)",
+            "createdAt": "2026-12-14T09:05:26Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/89de6f8aea8cc22741dc42ab7f070b0d3ed0cb7a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474819020",
+            "body": "started session [13302197](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13302197) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T09:05:29Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7f80639483138c08718da8d7b8bdbadebf69cb16",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474832944",
+            "body": "completed session [13302197](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13302197)",
+            "createdAt": "2026-12-14T09:06:48Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6c901e75574bf38424fd4b32367323366320dc93",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474875369",
+            "body": "My comment is about how `sync.go` counts decisions when a decision post fails partway through.\n\nSince my last review, all six earlier threads are fixed. Secrets are redacted from the policy match input. A non-gate 404 on a reused part now creates the part again. Accepted decisions stay out of the spool. The two refusal checks now share `otherPartSyncedOnHost`. `refusedEvents` is now a map. The two data-loss cases with reused parts and 403s are fixed too.",
+            "createdAt": "2026-12-14T09:11:52Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bff70f469c29faef1cf1395ce3b41ec259463577",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T21:42:29Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4474875326",
+            "body": "When a decision post fails partway, the decisions GitLab already accepted are never counted. `postSkippingRefused` returns them in `counts.posted`, and `unposted` drops them from the spool, so the next sync does not post them again. The error branch then skips `part.eventsPosted += counts.posted`, so the status file that `glab minder doctor` reads never includes them. They also do not clear `Reopened`, and they do not count as proof that the account works in `otherPartSyncedOnHost`, even though the part reached GitLab. The unchanged test `TestSyncAll_DoesNotCountPolicyDecisionsItPostsAgain` asserts `EventsPosted == 1` and says \"the next sync posts and counts the first batch again\". That has not been true since the accepted IDs were filtered out. Adding the counts before the error check fixes this, and that test's expectation would then include the first batch.\n```suggestion:-0+9\n\t\tpart.eventsPosted += counts.posted\n\t\tpart.eventsTooLarge += counts.tooLarge\n\t\tif err != nil {\n\t\t\tunposted := slices.DeleteFunc(slices.Clone(records), func(r policydecisions.Record) bool {\n\t\t\t\t_, posted := poster.posted[r.EventID]\n\t\t\t\treturn posted\n\t\t\t})\n\t\t\tfailed = append(failed, failedPost{part: i, err: err, records: unposted})\n\t\t\tcontinue\n\t\t}\n```",
+            "createdAt": "2026-12-14T09:11:53Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1012,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "6ec54c5bf89271d9ad153c5b8f10456985a22e8f",
+                "startSha": "12ee50501c2dbe71211c769f98baad3323ec977a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3152698dd53da44caa0fa5ff9c63dac172a05ef8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474875392",
+            "body": "requested changes",
+            "createdAt": "2026-12-14T09:11:53Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3e8f3ff0fbb4d6af909ff48ad29baafdff239e3d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483121969",
+            "body": "added 1 commit\n\n<ul><li>8225c535d7848a5bf0f7c84d1eccc31b31c6ae54 - fix(minder): count policy decisions GitLab accepted before a failure</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2278883971&start_sha=7a4ba54a19fd711d7b60777f6f3145a70a448ef8)",
+            "createdAt": "2026-12-14T21:42:24Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/56fa656d35e23daacb12456fa25f212738d07c6c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483122740",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-14T21:42:30Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/56d011ba687ad2ca6d282c2aca78fad638c62baf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483122893",
+            "body": "started session [13370469](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13370469) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T21:42:31Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f3274d35f701d95e79218d5444bb0a4190885f76",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483135498",
+            "body": "completed session [13370469](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13370469)",
+            "createdAt": "2026-12-14T21:43:50Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fdd1e276dce958cc14e1bd285fa8c66511629e3a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483253640",
+            "body": "My comments cover how accepted decisions are counted in `sync.go` when a split or retried batch fails, and one assertion in the policy decisions test. Since my last review, all seven earlier threads are fixed: secrets are redacted, reused parts are recreated after a 404, failures only respool unposted decisions, the shared refusal rule is in place, `refusedEvents` is a set, empty reused parts no longer count as proof, and decisions accepted before a failure are counted.",
+            "createdAt": "2026-12-14T21:56:33Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9004decad3a43106d82f49a7afc88968b6fc4dcd",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T02:48:41Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4483253520",
+            "body": "According to custom instructions in 'Code reuse and dead code': This assertion passes even if the second sync posts nothing. The first `env.exec` at line 816 already posted `toolu_1` and `toolu_2` as policy events, so `env.fake.events` is never empty here. The message says GitLab accepted the first batch of this run, but the assertion does not check that. If you compare against the count from before the second exec, it checks what the message claims.\n```suggestion:-0+0\n\tbefore := len(policyEventsIn(env.fake.events))\n\t_, err = env.exec(\"--all\")\n\trequire.NoError(t, err)\n\n\trequire.Greater(t, len(policyEventsIn(env.fake.events)), before, \"GitLab accepted the first batch\")\n```",
+            "createdAt": "2026-12-14T21:56:33Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 837,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/policy_decisions_test.go",
+              "oldPath": "internal/commands/govern/audit/sync/policy_decisions_test.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "8225c535d7848a5bf0f7c84d1eccc31b31c6ae54",
+                "startSha": "a43e15383fc5b9fb9a1bc1b1b192553192c3198f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4484980187",
+            "body": "changed this line in [version 57 of the diff](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2279371108&start_sha=8225c535d7848a5bf0f7c84d1eccc31b31c6ae54#21b7e916e1bd0c5f427860bc0400a18890c4344c_837_889)",
+            "createdAt": "2026-12-15T02:48:38Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 837,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/policy_decisions_test.go",
+              "oldPath": "internal/commands/govern/audit/sync/policy_decisions_test.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "8225c535d7848a5bf0f7c84d1eccc31b31c6ae54",
+                "startSha": "a43e15383fc5b9fb9a1bc1b1b192553192c3198f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cab67f2396a9750ddb88dcd0702d9fcee59cc598",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T02:48:45Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4483253575",
+            "body": "Some decisions GitLab accepts inside a batch that then fails are dropped from the spool but never counted. Two paths cause this. First, `postSplitting` can post the first half of a too-large request and call `markPosted`, then fail on the second half with an error that can pass. Second, a `refusesEach` probe can post `events[0]` on its own, and then a retried half can fail with an error that can pass. In both cases `postRefusedApart` returns `postCounts{}`, so `counts.posted` leaves those events out. But `poster.posted` still holds them, so `unposted` drops them from the spool. As a result, the status file undercounts them. A reused part whose only accepted events came this way also has `eventsPosted == 0`, so `otherPartSyncedOnHost` does not treat it as proof the account works. `poster.posted` is the set of distinct events GitLab accepted, and in the success path its size equals `counts.posted`. Can you count from that set instead?\n```suggestion:-0+0\n\t\tpart.eventsPosted += len(poster.posted)\n```",
+            "createdAt": "2026-12-14T21:56:33Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1011,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "8225c535d7848a5bf0f7c84d1eccc31b31c6ae54",
+                "startSha": "a43e15383fc5b9fb9a1bc1b1b192553192c3198f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4484980196",
+            "body": "changed this line in [version 57 of the diff](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2279371108&start_sha=8225c535d7848a5bf0f7c84d1eccc31b31c6ae54#62d5899912939ee27e54373d4efb65719ba2db2e_1011_1011)",
+            "createdAt": "2026-12-15T02:48:38Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1011,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "8225c535d7848a5bf0f7c84d1eccc31b31c6ae54",
+                "startSha": "a43e15383fc5b9fb9a1bc1b1b192553192c3198f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/251813947b5b2d7868ac13ba804e1486524abdb8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483253657",
+            "body": "requested changes",
+            "createdAt": "2026-12-14T21:56:34Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/113106feaea0327652e5cb5f2d05b02a64c4878b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484980248",
+            "body": "added 1 commit\n\n<ul><li>221e5b0c25ebdca4802a8d5ea895776503c4a859 - fix(minder): count policy decisions GitLab accepted apart from a batch</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2279371108&start_sha=8225c535d7848a5bf0f7c84d1eccc31b31c6ae54)",
+            "createdAt": "2026-12-15T02:48:39Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c9de69d0e7de4a203fbb3d1ebfa923f9f4018543",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484980385",
+            "body": "started session [13383283](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13383283) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T02:48:41Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a73820814ad865293a6a88b11a8a2ef64d632046",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484980628",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-15T02:48:45Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d1d66a402ed8f82e56d67c9e6a3e6f3cdb5f3446",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484985419",
+            "body": "completed session [13383283](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13383283)",
+            "createdAt": "2026-12-15T02:49:56Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9d62cbd682bb8e578a7a6a254b459967237c042c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485027105",
+            "body": "My comment is about how `postRefusedApart` and `refusesEach` search for the events GitLab refuses in `sync.go`.\n\nSince my last review, all nine earlier threads are fixed. That covers secret redaction, recreating parts after a 404, the spool and counting fixes, and the shared 403 rule. None of them are still open.",
+            "createdAt": "2026-12-15T02:59:25Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b43c125614da6f08f704352616f486566351b3f3",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T00:26:36Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4485027076",
+            "body": "The search for refused events can send one decision to GitLab twice, so streaming and the audit log get it twice. Here is how. When GitLab refuses a whole batch, `refusesEach` posts `events[0]` alone. If GitLab accepts it, `postRefusedApart` splits the batch, and `events[:half]` still contains `events[0]`, so the event goes out again. The same happens with `events[len(events)-1]` when the first probe was refused and the last one is accepted. GitLab stores the event once because its ID is stable. But the comment above `TestSyncAll_KeepsOnlyThePolicyDecisionsGitLabDidNotAcceptWhenTheUploadFails` says streaming keeps both copies, and the `unposted` filter exists to prevent exactly that. `refused` handles this case by not counting already-posted events as refused, but they are still sent. `TestSyncAll_DropsOnlyThePolicyDecisionGitLabRefuses` collects IDs into a map, which hides the duplicate. Filtering out events already in `p.posted` at the top of `postRefusedApart`, before `postFitted`, would stop the resend. Is sending the probed event twice acceptable here?",
+            "createdAt": "2026-12-15T02:59:25Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1831,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "221e5b0c25ebdca4802a8d5ea895776503c4a859",
+                "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4495079170",
+            "body": "changed this line in [version 58 of the diff](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2282201608&start_sha=221e5b0c25ebdca4802a8d5ea895776503c4a859#62d5899912939ee27e54373d4efb65719ba2db2e_1831_1836)",
+            "createdAt": "2026-12-16T00:26:20Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1831,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "221e5b0c25ebdca4802a8d5ea895776503c4a859",
+                "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0aaeb5b7121de6852faeb2e78f01a526a094c843",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485027122",
+            "body": "requested changes",
+            "createdAt": "2026-12-15T02:59:26Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1fb9ec913e4669cc74c82d93b9a476e9e978da6b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495079247",
+            "body": "added 1 commit\n\n<ul><li>6ec54c5bf89271d9ad153c5b8f10456985a22e8f - fix(minder): post each policy decision once while finding refused ones</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4476/diffs?diff_id=2282201608&start_sha=221e5b0c25ebdca4802a8d5ea895776503c4a859)",
+            "createdAt": "2026-12-16T00:26:21Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/488beca2a1d83c916d54aa678db37d85f988d904",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495079413",
+            "body": "started session [13475642](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13475642) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T00:26:23Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0a0c3ecfca03b950772c307d29c40b50762736c9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495080355",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-16T00:26:36Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/50ac1e2902ea9bc9e401bda9c93dcf669d60a9e9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495086148",
+            "body": "completed session [13475642](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13475642)",
+            "createdAt": "2026-12-16T00:28:02Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/11d08ab1becfbe3bfd671ec767e3ceeeec39af3f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495145568",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll ten threads from my last review are fixed, and none are still open.\n\n- `retryRefusedApart` and the post-refusal filter skip events in `p.posted`, so accepted probes are never resent.\n- Both new 300-decision test cases find the refused event within 16 of the 20 retries.\n- `TestSyncAll_PostsThePolicyDecisionsOfAnAcceptedHalfOnce` runs through the split-then-refuse path that the new filter covers.",
+            "createdAt": "2026-12-16T00:42:08Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8bd79e060b121570222a0778763b93d90fd89e92",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495145627",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T00:42:08Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/06e8b9dd361ae153e4941228afb539b019cd425e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495169935",
+            "body": "requested review from @andrew.jung",
+            "createdAt": "2026-12-16T00:47:03Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cf7c1f151655acf0e445affe0fc246115ab3791a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495172672",
+            "body": "@andrew.jung Are you able to review this please? Bit of a follow up to the previous MR you reviewed.",
+            "createdAt": "2026-12-16T00:47:36Z",
+            "system": false,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cd86912ebc4b0c2f4f28125bf08a482342c643c9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506249233",
+            "body": "<!-- triage-ops plan-mr-review-nudge-andrew.jung -->\n⏳ @andrew.jung: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-12-17T01:39:51Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bef883f2c25d7a425ed05123dad3bbe7c415ab75",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T20:31:31Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4514491598",
+            "body": "Is the deadline on this claimed section somewhere I missed, or is it still to come (here or in !4477)? This is the question from my earlier note on !4475 (https://gitlab.com/gitlab-org/cli/-/merge_requests/4475#note_4453850472), which has the two options. It does not block this MR, because nothing writes spools until !4477, but it is worth settling before !4477 merges.\n\n<details><summary>Details</summary>\n\n- The claim is taken here, before the transcript parts are pushed, and given back in `keepPolicyDecisions` (lines 658 and 1040).\n- I could not find a deadline around that section. The only `context.WithTimeout` in the sync package is the OpenCode export (`opencode.go:356`), and the HTTP client has no overall timeout.\n- `staleClaimAge` is one hour (`policydecisions.go:44`), after which another sync takes the claim over. The thread on !4475 says this sync holds a claim only under a deadline shorter than the hour (https://gitlab.com/gitlab-org/cli/-/merge_requests/4475#note_4453485526).\n- Between claim and release there can be up to 20 minutes of rate-limit waits on an `--all` run, a response that never arrives, or a laptop that sleeps mid-run (claim age is wall-clock time).\n- If the first sync then writes its records back as well, both syncs hold the same decisions, which is the doubling !4475 fixed.\n\n</details>",
+            "createdAt": "2026-12-17T19:21:27Z",
+            "system": false,
+            "author": {
+              "username": "andrew.jung",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 607,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "6ec54c5bf89271d9ad153c5b8f10456985a22e8f",
+                "startSha": "12ee50501c2dbe71211c769f98baad3323ec977a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/269e5d371a38a0b4b530654e7fa92c842c4a4f5d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T20:31:33Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4514491737",
+            "body": "When the retry budget is already spent before a batch gets any probe, could that batch's decisions go back to the spool for the next sync, so a batch is dropped only when its own search ran out? That keeps the cost bound the budget is there for. It does not block this MR, because nothing writes spools until !4477, but it is worth settling before !4477 merges.\n\n<details><summary>Details</summary>\n\n- The budget is shared on purpose (`refusedRetries` on `options`, 20 retries) and documented, so this is only about the order sessions run in.\n- Once it is spent, `spendRetry` fails, `refusesEach` returns true without probing, and `postRefusedApart` counts the whole batch as refused. The spool is then released, so those decisions are removed.\n- In an `--all` run, a session that comes after one with many refused decisions loses its good decisions without any of them being sent.\n- I tried it locally with a test: a session with 10 decisions, one of them refusable, run after a session that used up the budget, posted 0 of 10 and its spool was empty afterwards. On its own the same session posts 9.\n- Dropping the rest of a batch when its own search runs out is intended and tested (`TestSyncAll_MakesAtMostTheRetriesAllowedToFindRefusedPolicyDecisions`).\n\n</details>",
+            "createdAt": "2026-12-17T19:21:28Z",
+            "system": false,
+            "author": {
+              "username": "andrew.jung",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1858,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/audit/sync/sync.go",
+              "oldPath": "internal/commands/govern/audit/sync/sync.go",
+              "diffRefs": {
+                "baseSha": "085f0f6bea47c6ff68e86e5f4dde10051872f6cc",
+                "headSha": "6ec54c5bf89271d9ad153c5b8f10456985a22e8f",
+                "startSha": "12ee50501c2dbe71211c769f98baad3323ec977a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cd88e974554eeaf30cb1ee65b61473177e1026e1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514514084",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T19:24:47Z",
+            "system": true,
+            "author": {
+              "username": "andrew.jung",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/04e29f59547a665862c433e48f82962188bfbcce",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4515024996",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-17T20:31:33Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/40a71d1aed092a2466dcd5fc3b2334ed27bae4e1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4515025562",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains) at position 2",
+            "createdAt": "2026-12-17T20:31:38Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4569fcd0b3d9b4623efc37b4a46051014c028dfc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4515134004",
+            "body": "mentioned in commit 10a213a7ac2070181e2d459c0d5a6dd8b12e806b",
+            "createdAt": "2026-12-17T20:46:44Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

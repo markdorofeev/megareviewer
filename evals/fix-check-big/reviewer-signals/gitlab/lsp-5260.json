@@ -1,0 +1,2525 @@
+{
+  "project": "gitlab-org/editor-extensions/gitlab-lsp",
+  "iid": "5260",
+  "title": "feat(cli): /review uses the sub-agent when the review tool is blocked",
+  "description": "## Description\n\nThe CLI now reads the `tool_verdict` that Rails puts in the `checkout_code_review` capability's metadata. It grants the `checkout-review` session feature only when Duo Workflow Service (DWS) will keep `mcp__duo__review`. Otherwise the `duo` MCP server is withdrawn and `/review` uses the Phase 1 sub-agent. The log says why.\n\nBefore, the CLI ignored the metadata. In a session that cannot prompt, with an `ask` rule on `mcp__duo__review`, it registered the server and sent the Phase 2 prompt. DWS then dropped the tool and the agent ended by reporting a missing tool.\n\nHow:\n\n- **Core:** `getServerCapabilitiesWithMetadata` is a new method on `WorkflowRunner` and `DesktopWorkflowRunner`. It returns the capabilities with their `metadata` and shares the `aiFlowsMetadata` cache with `getServerCapabilitiesFromMetadata`, so it sends no extra request. `getServerCapabilitiesFromMetadata` and its callers are unchanged.\n- **`tool_verdict.ts` (CLI):** parses the verdict into `allow`, `ask`, `deny`, `unknown` (an unrecognised string) or `undefined` (no verdict). It also holds the rule for whether the tool is offered. `unknown` is treated like `ask`.\n- **`GitLabBackend`:** `#ensureServerDefaultFlow` reads the verdict, and only when the capability names read succeeded, so a failed fetch is not retried. `#resolveSessionFeatures` grants `checkout-review` when the capability is present and the verdict is absent or `allow`, or is `ask`/`unknown` in a session that can prompt. `deny` is never granted. A verdict present logs one info line with the verdict, whether the session can prompt, and the outcome.\n- **\"Can prompt\" is `!autoApprove`.** This is how the CLI sets `allow_agent_to_request_user` on the workflow (`workflow_strategy.ts`), and DWS's `ASK` approval mode follows that flag. Headless runs (including Rails/CI) and `--dangerously-skip-permissions` cannot prompt. Interactive TUI/ACP sessions without the skip flag can.\n- `packages/cli/ARCHITECTURE.md` now describes the verdict rule.\n- `AiFlowCapability` moved from `@gitlab-org/graphql` to `@gitlab-lsp/workflow-api`, because `WorkflowRunner` needs it and `graphql` already depends on `workflow-api`. It is not re-exported from `graphql`. Nothing else imported it.\n\nKnown limits:\n\n- A locally resumed workflow keeps the `allow_agent_to_request_user` value stored when it was created, and the CLI reads that stored value. When it cannot be read, the session is treated as unable to prompt.\n- The verdict is read once at session start. Mid-session rule changes are not handled.\n- `DUO_FIRST_PARTY_MCP=true` still force-registers the server regardless of the verdict. `FirstPartyMcpServerRegistrar` logs an info line when it does so for a session without the `checkout-review` feature.\n- I did not test against a real GitLab instance that returns `tool_verdict`. The behaviour is covered by unit tests with mocked `aiFlowsMetadata` responses.\n\n## Related Issues\n\nCloses https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/4011\n\n## How has this been tested?\n\nNeeds a GitLab instance that returns `tool_verdict` (gitlab-org/gitlab!280365) and an `ask` rule on `mcp__duo__review` for local sessions.\n\n1. Run a headless session:\n\n   ```shell\n   duo run --goal \"/review\"\n   ```\n\n   Expected: `duo log` has an info line `tool_verdict \"ask\"` and `cannot prompt`, and the review runs on the sub-agent.\n2. Start the interactive TUI with the same rule and run `/review`:\n\n   ```shell\n   duo\n   ```\n\n   Expected: the `duo` MCP server is registered and DWS prompts before the review tool runs.\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feature: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes\n\nCloses https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/4011",
+  "createdAt": "2026-12-17T16:24:10Z",
+  "mergedAt": "2026-12-17T23:40:22Z",
+  "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5260",
+  "author": {
+    "username": "ametke-jimenez"
+  },
+  "diffRefs": {
+    "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+    "headSha": "5f4448cfc27c9b2992993c44561a9e8e0c5922c4",
+    "startSha": "f78137b8fa985d543bc6cdc0ce1d99a1f6f8aebb"
+  },
+  "diffStatsSummary": {
+    "additions": 629,
+    "deletions": 34,
+    "fileCount": 15
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "juhee.lee"
+      },
+      {
+        "username": "GitLabDuo"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "5f4448cfc27c9b2992993c44561a9e8e0c5922c4",
+        "committedDate": "2026-12-17T22:44:59+00:00",
+        "authoredDate": "2026-12-17T22:44:59+00:00"
+      },
+      {
+        "sha": "f6007274362bde8b931d4f0d8cf9d195f6955155",
+        "committedDate": "2026-12-17T14:11:09-05:00",
+        "authoredDate": "2026-12-17T14:11:09-05:00"
+      },
+      {
+        "sha": "f637a7fe1e52631f5b7ad49a83dd656e8a0430e7",
+        "committedDate": "2026-12-17T18:44:09+00:00",
+        "authoredDate": "2026-12-17T18:44:09+00:00"
+      },
+      {
+        "sha": "b3529cb66940a8de607b4df57470980347008dc1",
+        "committedDate": "2026-12-17T18:22:50+00:00",
+        "authoredDate": "2026-12-17T18:22:50+00:00"
+      },
+      {
+        "sha": "f3fcafd1c39d2c0ae92bb28610985bc1e7d1984d",
+        "committedDate": "2026-12-17T18:05:38+00:00",
+        "authoredDate": "2026-12-17T18:05:38+00:00"
+      },
+      {
+        "sha": "f6ff94fb0ad5e1ee19bf766d5db1439ba0242b1f",
+        "committedDate": "2026-12-17T12:37:52-05:00",
+        "authoredDate": "2026-12-17T12:37:52-05:00"
+      },
+      {
+        "sha": "e4da257801b252deffcd6b3bd593215f389ce163",
+        "committedDate": "2026-12-17T16:23:26+00:00",
+        "authoredDate": "2026-12-17T16:23:26+00:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/e6fd96d7d7189dedfd3e6ec47fd836c00b4b362a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512851869",
+            "body": "assigned to @ametke-jimenez",
+            "createdAt": "2026-12-17T16:24:10Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d23ea9e4663d75edcc10ba47f2318dc6144ae0d8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512852784",
+            "body": "mentioned in issue #4011",
+            "createdAt": "2026-12-17T16:24:16Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ac9032086b1c23516a3614d1a30fe066ecdd6c93",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512853948",
+            "body": "started session [13627704](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13627704) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-17T16:24:22Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/25c791f727f50a18926073f8e12b366a88b1f34b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512855514",
+            "body": "completed session [13627704](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13627704)",
+            "createdAt": "2026-12-17T16:24:32Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/59c99742ac1ffa54ed845d2b459f8a387e9af67a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512855898",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13627745\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-17T16:24:34Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5205e89ac2cc5e4dde771cfcda44508a0e9a5e2a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512857464",
+            "body": "started session [13627745](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13627745) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-17T16:24:43Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/81c28c1c1894e6d09b08acf9f7867163e41fc7ed",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512865489",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@mltheuser.gitlab` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mltheuser.gitlab) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mltheuser.gitlab.png){width=12} (UTC+1, 6 hours ahead of author) | `@juhee.lee` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/juhee.lee) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/juhee.lee.png){width=12} (UTC-7, 2 hours behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-17T16:25:27Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d64eea0f37a0f33c8d5a272dfea29e17a60043ea",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512869534",
+            "body": "## Duo CLI /whatsnew commit message\n\n`/whatsnew` is a Duo CLI command. It shows CLI users the `feat` and `fix` entries of each release, as written ([rules](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/blob/main/docs/developer/commits.md#scopes-for-user-facing-duo-cli-changes)). This is a suggestion only; nothing is blocked.\n\n**Change the MR title to:**\n\n```plaintext\nfeat(cli): /review uses the sub-agent when the review tool is blocked\n```\n\nWhy: the subject uses code-only terms (`tool_verdict`, \"DWS\") and describes how the CLI reads data, not what a user sees, which is `/review` switching to the sub-agent in sessions where the review tool would be dropped.\n\n- Checked: `feat(cli): read tool_verdict so /review falls back when DWS would drop the review tool`\n\nChanged the message? Mention `@ai-duo-cli-whatsnew-commit-message-gitlab-org` in a comment to check it again.",
+            "createdAt": "2026-12-17T16:25:49Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ae4e2d41ffabdac01f5e1c60b04a28a467e0c9ba",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512870332",
+            "body": "completed session [13627745](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13627745)",
+            "createdAt": "2026-12-17T16:25:54Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/70fa1e502ea7eec0c52729520d77fa2196f8b0eb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513647029",
+            "body": "added 1 commit\n\n<ul><li>f6ff94fb0ad5e1ee19bf766d5db1439ba0242b1f - fix(cli): decide /review&#39;s tool offer from the resumed workflow&#39;s stored...</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5260/diffs?diff_id=2287248219&start_sha=e4da257801b252deffcd6b3bd593215f389ce163)",
+            "createdAt": "2026-12-17T17:38:17Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c8025fc4ef70e67520229656a3dd766017fbbe86",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513650645",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-17T17:38:39Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ab7ffd45e3e4078ee57bd8612cff37de3b2d5459",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513650651",
+            "body": "<p>changed title from <code class=\"idiff\"><span class=\"idiff left deletion\">Draft: </span>feat(cli): <span class=\"idiff right deletion\">read tool_verdict so /review falls back when DWS would drop</span> the review tool</code> to <code class=\"idiff\">feat(cli): <span class=\"idiff left addition\">/review uses the sub-agent when</span> the review tool<span class=\"idiff right addition\"> is blocked</span></code></p>",
+            "createdAt": "2026-12-17T17:38:39Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5f171956086a9c67129b13c6268e362e6f0516cd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513650658",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T17:38:39Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/526aaa1adea2276c1cb16af1e3f9b108e6e9005d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513650687",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-17T17:38:39Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c7395dc76d55b80e1dc3774e7fa71204a7d09382",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513650741",
+            "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13634803\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-17T17:38:39Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/04e499a6672d0edb9a889acf4355077bdc185873",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513651239",
+            "body": "started session [13634796](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13634796) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T17:38:42Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/371d0e6836a61cf6d5fd25a3c0781d76ea8cefb4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513651855",
+            "body": "started session [13634803](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13634803) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-17T17:38:46Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3a0fe30f1390654a56218816afa876a6c083e64c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513655024",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13634834\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-17T17:39:05Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/42d3c79f17972a96b4a1cb0f6dd9f7bdd913dfdb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513655581",
+            "body": "started session [13634834](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13634834) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-17T17:39:09Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/71dcf821fc761c379c136c0d84e34bc2e24affa1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513661681",
+            "body": "completed session [13634834](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13634834)",
+            "createdAt": "2026-12-17T17:39:57Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2380c47efb8f2c2a38e509164c1e649f57fa9b94",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513692404",
+            "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`, `packages/core/ARCHITECTURE.md`, `packages/cli/app/ARCHITECTURE.md`, `packages/core/workflow_executor/ARCHITECTURE.md`\n\nReviewed: f6ff94fb0\n\n<details><summary>Details</summary>\n\n- **`packages/cli/ARCHITECTURE.md`**: The MR edits the `mcp-serve` paragraph to describe the `tool_verdict` behaviour. The code matches the new text.\n  - `deny` withholds the first-party server.\n  - `ask` withholds it when the session cannot prompt. That means an auto-approving session (headless run or `--dangerously-skip-permissions`) or a resumed workflow whose stored `allow_agent_to_request_user` is off or unreadable.\n  - The backend logs which verdict applied.\n  - `/review` still follows the registration, because the feature gate in `GitLabBackend` feeds the existing `checkout-review` registrar. The change adds no new `/review` path.\n- **`cli/app` (`gitlab_backend.ts`, `tool_verdict.ts`)**: The verdict logic stays in the backend's `checkout-review` feature decision. TUIs and controllers are untouched, and `CliBackend` remains the one seam.\n- **`core/graphql`, `core/workflow_api`, `core/workflow_executor`**:\n  - `AiFlowCapability` moves from `core/graphql` to `workflow-api`. That is the lowest package that needs it, which fits \"One definition per concept\". `graphql` already imports types from `@gitlab-lsp/workflow-api` and declares the dependency, so this adds no new edge.\n  - `getServerCapabilitiesWithMetadata` is added to the `WorkflowRunner` interface and implemented in `DesktopWorkflowRunner`. It shares the existing `aiFlowsMetadata` cache and imports nothing editor- or CLI-specific, so it is neutral core code. The change adds no `/node` or `/browser` import to neutral code.\n  - The GraphQL query and type change is additive.\n- No new package, backend or cross-package dependency.\n\n</details>",
+            "createdAt": "2026-12-17T17:43:01Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bece43206accd8837b7c746275594a86d3c1feb8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513692932",
+            "body": "completed session [13634803](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13634803)",
+            "createdAt": "2026-12-17T17:43:05Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/032745fee8f693610988ee550909568deba4d669",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513694343",
+            "body": "completed session [13634796](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13634796)",
+            "createdAt": "2026-12-17T17:43:15Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2b0d8c066e8cb6441501375a0a63b76286c64f67",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513806945",
+            "body": "My comment is about the log output in `gitlab_backend.ts` when `DUO_FIRST_PARTY_MCP=true` overrides an `ask` verdict in a headless run. It also covers the matching notes in the MR description.",
+            "createdAt": "2026-12-17T17:57:34Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a7da3f717b5ab0e0c8ecdfdc5350b7e797e88e23",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T19:14:03Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4513806896",
+            "body": "With `DUO_FIRST_PARTY_MCP=true`, an `ask` verdict in a headless run still logs \"the checkout-review feature is not granted\". The server is registered anyway and `/review` sends the Phase 2 prompt, so the log points the reader the wrong way. The MR description says \"The log line says so\" about this override, but no log line mentions it. This line never names the flag, and the test at line 2983 asserts it never mentions the MCP server. The registrar only logs `Registered first-party MCP server: ...` and skips its \"lacks the checkout-review feature\" branch when the flag is set. The result is the same missing-tool failure this MR fixes, with nothing in `duo log` to explain it. Should the registrar log that the flag overrode a withheld feature, or should the description drop that claim? Separately, the \"Known limits\" note about using `autoApprove` as a proxy on resume looks stale: the code now reads the stored `allowAgentToRequestUser`.",
+            "createdAt": "2026-12-17T17:57:34Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 484,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "5f4448cfc27c9b2992993c44561a9e8e0c5922c4",
+                "startSha": "f78137b8fa985d543bc6cdc0ce1d99a1f6f8aebb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4513877565",
+            "body": "Both points are valid, and I changed the code and the description.\n\n- **Log for `DUO_FIRST_PARTY_MCP=true`:** `FirstPartyMcpServerRegistrar` now logs an info line when the flag registers the server for a session that lacks the `checkout-review` feature. The line names the flag and says Duo Workflow Service may drop `mcp__duo__review`, so a headless `ask` run no longer shows only \"not granted\". I kept the backend log and its test as they are. The backend does not know about the MCP server, and the registrar owns that decision. New tests cover the line, and the one for the flagged, featureless case fails without the change.\n- **Stale \"Known limits\" note:** the code reads the stored `allow_agent_to_request_user` on resume, so I rewrote that bullet. I also made the `DUO_FIRST_PARTY_MCP` bullet name the registrar's log line.",
+            "createdAt": "2026-12-17T18:06:18Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 484,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "5f4448cfc27c9b2992993c44561a9e8e0c5922c4",
+                "startSha": "f78137b8fa985d543bc6cdc0ce1d99a1f6f8aebb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4514016286",
+            "body": "Follow-up on the first point: the registrar's override line now sits in the `Registered first-party MCP server` line (see the reply on `first_party_mcp_server_registrar.ts`), so it only appears once the server is registered. The backend log and the description's claim are otherwise unchanged.",
+            "createdAt": "2026-12-17T18:23:28Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 484,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "5f4448cfc27c9b2992993c44561a9e8e0c5922c4",
+                "startSha": "f78137b8fa985d543bc6cdc0ce1d99a1f6f8aebb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4514184094",
+            "body": "No further change for this thread. Both points were handled in earlier commits: the registrar now names `DUO_FIRST_PARTY_MCP` in its `Registered first-party MCP server` line, and since the latest commit also in a `Kept ...` line when a later session without the feature keeps the server. The backend's \"not granted\" log stays as it is, because the backend does not know about the MCP server. The description's `Known limits` bullet for resume now reads the stored `allowAgentToRequestUser`.",
+            "createdAt": "2026-12-17T18:44:47Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 484,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "5f4448cfc27c9b2992993c44561a9e8e0c5922c4",
+                "startSha": "f78137b8fa985d543bc6cdc0ce1d99a1f6f8aebb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1dd864cca7a95caeec311838acdd56b7ab7cef5f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513806962",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T17:57:34Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bceba5ecbce483fa48014a2d6232b31757becaf7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513807709",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13636284\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-17T17:57:42Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5bc0fbd2ff0fcc8f2f92d5cd32c4ab8a75fbb8d5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513813600",
+            "body": "started session [13636284](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13636284) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-17T17:58:22Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/05e35c605bfa8d320e782146d44c053672e4d764",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513876212",
+            "body": "added 1 commit\n\n<ul><li>f3fcafd1c39d2c0ae92bb28610985bc1e7d1984d - fix(cli): log when DUO_FIRST_PARTY_MCP registers the duo server for a session...</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5260/diffs?diff_id=2287320070&start_sha=f6ff94fb0ad5e1ee19bf766d5db1439ba0242b1f)",
+            "createdAt": "2026-12-17T18:06:07Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2ddbf071ca296c711d660bb52f370a687764148a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513876352",
+            "body": "started session [13636842](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13636842) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T18:06:08Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/54b3706698cba16a97b9dd454146df813388fb17",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513877145",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T18:06:15Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f16a51cfe01c0b3f7e75825554463e75f45a889b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513910167",
+            "body": "completed session [13636842](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13636842)",
+            "createdAt": "2026-12-17T18:10:35Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1b42021bc256335eec2170d00d1f723d5c361551",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513929567",
+            "body": "My comments are about where the registrar writes its new flag override log line, and about the logger helper in the registrar tests. Since my last review, the registrar now logs when `DUO_FIRST_PARTY_MCP=true` registers the server for a session without `checkout-review`, and the Known limits section of the description explains the stored `allow_agent_to_request_user` read. That earlier thread is resolved.",
+            "createdAt": "2026-12-17T18:12:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c1a23b23f131674a2a0a04cfe3edbfee069fce0c",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T19:13:59Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4513929503",
+            "body": "According to custom instructions in 'Reuse existing helpers': `syncWithLogger` repeats the constructor call from `createRegistrar` at the top of this file. The only difference is that it keeps a handle on the `TestLogger`. If `createRegistrar` accepted an optional logger (`(logger = new TestLogger()) => ...`), this block could reuse it. Then a new constructor dependency only has to be added in one place.",
+            "createdAt": "2026-12-17T18:12:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 218,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.test.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.test.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "5f4448cfc27c9b2992993c44561a9e8e0c5922c4",
+                "startSha": "f78137b8fa985d543bc6cdc0ce1d99a1f6f8aebb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4514016470",
+            "body": "Agreed. `createRegistrar` now takes an optional logger (`(logger = new TestLogger()) => ...`), and `syncWithLogger` calls it instead of repeating the constructor. A new constructor dependency now needs adding in one place.",
+            "createdAt": "2026-12-17T18:23:30Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 218,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.test.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.test.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "5f4448cfc27c9b2992993c44561a9e8e0c5922c4",
+                "startSha": "f78137b8fa985d543bc6cdc0ce1d99a1f6f8aebb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4514184217",
+            "body": "No further change. `createRegistrar` takes an optional logger and `syncWithLogger` reuses it, so the constructor call exists in one place.",
+            "createdAt": "2026-12-17T18:44:48Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 218,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.test.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.test.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "5f4448cfc27c9b2992993c44561a9e8e0c5922c4",
+                "startSha": "f78137b8fa985d543bc6cdc0ce1d99a1f6f8aebb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/95a7dc48e5810a5d3ac6822c29a279f2cde681f0",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T19:13:56Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4513929521",
+            "body": "This line says the server \"is registered\" before registration happens. Two later steps can still stop it. If `getCredentials()` returns no token, the next log is \"No credentials resolved; not registering\", which contradicts this one. If a newer session syncs while credentials resolve, the method returns with no log at all, so `duo log` claims a server that never started. The log only stays accurate if it is written after `setRuntimeServers` succeeds, next to the existing `Registered first-party MCP server` line. For example, add the reason to that line when `!session.supports('checkout-review')`. Can you move it there?",
+            "createdAt": "2026-12-17T18:12:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 138,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "f3fcafd1c39d2c0ae92bb28610985bc1e7d1984d",
+                "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4514014966",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5260/diffs?diff_id=2287360973&start_sha=f3fcafd1c39d2c0ae92bb28610985bc1e7d1984d#0bfd0bfa73aa7cdfb446e4841af6a9e924a6e9c7_138_138)",
+            "createdAt": "2026-12-17T18:23:16Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 138,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "f3fcafd1c39d2c0ae92bb28610985bc1e7d1984d",
+                "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4514016605",
+            "body": "You're right: the line was written before the credential check and the newer-session check, so `duo log` could claim a registration that never happened. I moved it to after `setRuntimeServers` succeeds. It is now part of the existing `Registered first-party MCP server` line, which adds the flag and the missing `checkout-review` feature when the session lacks it. Two new tests cover the cases you named (no token, and a newer session syncing meanwhile). Both fail without the change.",
+            "createdAt": "2026-12-17T18:23:31Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 138,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "f3fcafd1c39d2c0ae92bb28610985bc1e7d1984d",
+                "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4514184362",
+            "body": "No further change. The log is written after `setRuntimeServers` succeeds, so a missing token or a newer session never produces a \"registered\" claim. Tests cover both cases.",
+            "createdAt": "2026-12-17T18:44:49Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 138,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "f3fcafd1c39d2c0ae92bb28610985bc1e7d1984d",
+                "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9ed19f94ceef1e3f4293ca31ca48501382a530af",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513929597",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T18:12:57Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fc20bb66b2e94d2cea6356173d0b026390db64ab",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513931196",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13637478\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-17T18:13:10Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/58e7d0ed02328b19f36b483e6ce69444f1a9c7e9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513936490",
+            "body": "started session [13637478](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13637478) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-17T18:13:52Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b825392719d926953089a7e6d1f2c9046b213782",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514014994",
+            "body": "added 1 commit\n\n<ul><li>b3529cb66940a8de607b4df57470980347008dc1 - fix(cli): log the DUO_FIRST_PARTY_MCP override only once the duo server is registered</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5260/diffs?diff_id=2287360973&start_sha=f3fcafd1c39d2c0ae92bb28610985bc1e7d1984d)",
+            "createdAt": "2026-12-17T18:23:17Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d8f65d36c37c90de4eed187d0c1954609a3912d6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514015103",
+            "body": "started session [13638225](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13638225) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T18:23:18Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d5a0e3e69b89b1a15ba216b5fe319a1cfedcbe73",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514053927",
+            "body": "completed session [13638225](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13638225)",
+            "createdAt": "2026-12-17T18:27:35Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/28c85d3884d05f1e3cece27ad56a9db2c8ff974d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514118349",
+            "body": "My comment is about the override note in the first-party MCP server registrar, and when it gets logged.\n\nSince my last review, all three earlier threads are fixed: the override log and the Known limits note, the shared `createRegistrar` logger, and the order of the note after `setRuntimeServers`. The comment I'm adding now is about a different way to reach the same misleading log.",
+            "createdAt": "2026-12-17T18:36:24Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5a46f424d0ef084e152f4d962a45787d790b9438",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T19:13:52Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4514118272",
+            "body": "The override note only appears when a sync registers the server for the first time. A later session that lacks `checkout-review` gets no note when the flag keeps an existing server registered. In the TUI, startup session A has the feature, so the server registers with the plain line. The user then switches to resumed session B, created headless with an `ask` verdict, so the feature is not granted. `syncWith(B)` passes the flag check and returns at `if (this.#registered) return;` (line 137) without logging anything. The server stays, `/review` sends the review-tool prompt, Duo Workflow Service drops the tool, and the backend log for B says \"not granted\". That is the misleading log the earlier thread raised, reached through a session switch. Logging the same note inside that early return when `!session.supports('checkout-review')` would cover it. Should the kept-server case log too?",
+            "createdAt": "2026-12-17T18:36:24Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 160,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "f637a7fe1e52631f5b7ad49a83dd656e8a0430e7",
+                "startSha": "f6b771e8b2a38673cac689ba6365780437a67470"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4514183981",
+            "body": "Agreed, the kept-server case was uncovered. When a sync returns early because the server is already registered, it now logs an info line `Kept the first-party MCP server: DUO_FIRST_PARTY_MCP is \"true\", so it stays on although the session lacks the checkout-review feature; ...` if the new session lacks `checkout-review`. A session that has the feature stays silent. I moved the wording into one helper shared with the `Registered ...` line, so the two cannot drift apart. A new test covers the switch from session A (feature) to session B (no feature) and fails without the change. A second test checks that a kept server for a session with the feature logs nothing.",
+            "createdAt": "2026-12-17T18:44:46Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 160,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "f637a7fe1e52631f5b7ad49a83dd656e8a0430e7",
+                "startSha": "f6b771e8b2a38673cac689ba6365780437a67470"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4514437725",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5260/diffs?diff_id=2287473250&start_sha=f637a7fe1e52631f5b7ad49a83dd656e8a0430e7#0bfd0bfa73aa7cdfb446e4841af6a9e924a6e9c7_160_168)",
+            "createdAt": "2026-12-17T19:14:30Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 160,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "f637a7fe1e52631f5b7ad49a83dd656e8a0430e7",
+                "startSha": "f6b771e8b2a38673cac689ba6365780437a67470"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a36b6e8167fd5d27e6d398d9b3d6cd1533641dfd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514118366",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T18:36:25Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/96f5b23064245624fefd957e855fa1b414183555",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514119012",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13639382\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-17T18:36:31Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fe65b1fa76e41c98d459b969fb251793122286ac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514122093",
+            "body": "started session [13639382](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13639382) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-17T18:36:57Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c8a14cb1351268798bf88a81b73001507ce083ab",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514181743",
+            "body": "added 1 commit\n\n<ul><li>f637a7fe1e52631f5b7ad49a83dd656e8a0430e7 - fix(cli): log the DUO_FIRST_PARTY_MCP override when it keeps the duo server...</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5260/diffs?diff_id=2287408666&start_sha=b3529cb66940a8de607b4df57470980347008dc1)",
+            "createdAt": "2026-12-17T18:44:34Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0b225af3dcf28ddadd2ee096c6a37751041e35c5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514181941",
+            "body": "started session [13639917](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13639917) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T18:44:35Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3046ea744f46d86c6dcd89611d3de1aa759edec7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514217753",
+            "body": "completed session [13639917](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13639917)",
+            "createdAt": "2026-12-17T18:48:39Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/99399e95e4ad7858303dd6426e0bba801ba5e45b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514268923",
+            "body": "My comment is about how the first-party MCP server registrar logs when the TUI starts up.\n\nSince my last review, all four earlier threads are fixed. The registrar names `DUO_FIRST_PARTY_MCP` now, the test helper is cleaned up, the override note is part of the `Registered` line, and the kept-server path logs on a session switch. None of the earlier threads are still open.",
+            "createdAt": "2026-12-17T18:54:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8199785f69518c7776b5f70223190406937cee8a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T19:13:26Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4514268812",
+            "body": "At TUI startup, a session that lacks `checkout-review` with the flag on probably logs both `Registered ...` and `Kept the first-party MCP server: ...`, though no session switch happened. The TUI syncs the startup session twice. The `onActiveSessionChanged` listener (`tui_controller.ts:370`, not awaited) fires inside `createSession`. Then `#lazyInitialize` awaits `syncWith(session)` again at line 608 with the same session. By then the first sync has usually registered the server, often because the credentials are already cached, so the second sync reaches this branch. The comment above says this branch covers a session switch, but this repeated sync for one session also lands here. Remembering which session the server was registered or kept for, and logging only when that session changes, would remove the duplicate. Is the duplicate `Kept` line at startup acceptable, or should the registrar skip a re-sync of the same session?",
+            "createdAt": "2026-12-17T18:54:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 139,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "f637a7fe1e52631f5b7ad49a83dd656e8a0430e7",
+                "startSha": "f6b771e8b2a38673cac689ba6365780437a67470"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4514428711",
+            "body": "Agreed, the TUI syncs its startup session twice (the `onActiveSessionChanged` listener and `#lazyInitialize`), so the second sync could add a `Kept` line with no session switch. The registrar now remembers the sessions it has told about the override and stays quiet when one of them syncs again. A switch to another session without `checkout-review` still logs once. Two tests cover the repeat sync, for the session that registered the server and for one that kept it; both fail without the change.",
+            "createdAt": "2026-12-17T19:13:24Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 139,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "f637a7fe1e52631f5b7ad49a83dd656e8a0430e7",
+                "startSha": "f6b771e8b2a38673cac689ba6365780437a67470"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4514437746",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5260/diffs?diff_id=2287473250&start_sha=f637a7fe1e52631f5b7ad49a83dd656e8a0430e7#0bfd0bfa73aa7cdfb446e4841af6a9e924a6e9c7_139_140)",
+            "createdAt": "2026-12-17T19:14:31Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 139,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "f637a7fe1e52631f5b7ad49a83dd656e8a0430e7",
+                "startSha": "f6b771e8b2a38673cac689ba6365780437a67470"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e759768d245283f12161d88f220df299ff309965",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514268946",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T18:54:57Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b97551f7402a3925b9083becdefe5930022b8915",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514269166",
+            "body": "marked this merge request as **draft**",
+            "createdAt": "2026-12-17T18:54:59Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/73f3c663254346c70167a50b9b47975058e0599d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514269434",
+            "body": "@ametke-jimenez `GitLabDuo` requested changes after 3 fix runs, the limit of `max_fix_runs` in `.gitlab-dap-factory.yml`. No fix run starts. This merge request is now a draft.\n\nRead the review threads and decide the next step. When you mark the merge request as ready, the next request for changes starts a new fix loop.",
+            "createdAt": "2026-12-17T18:55:01Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/67eabcf57f5c834c7cbf7ae3365f4d674e8117d4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514433599",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-17T19:14:03Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4f57aecd55aa6b1a0957279a779d9503c8f7e752",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514437787",
+            "body": "added 1 commit\n\n<ul><li>f6007274362bde8b931d4f0d8cf9d195f6955155 - fix(cli): log the DUO_FIRST_PARTY_MCP override once per session</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5260/diffs?diff_id=2287473250&start_sha=f637a7fe1e52631f5b7ad49a83dd656e8a0430e7)",
+            "createdAt": "2026-12-17T19:14:31Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f1f1fa911ecb58cb96c2fe5b523c524f5a3641a6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514441391",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-17T19:14:59Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7ebaebf1d03f7ef19f2365e9a87a06989024d449",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514505918",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll five threads from my last review are fixed, and none are still open.\n\n- TUI startup's two syncs pass the same session object, so the `WeakSet` logs the override note once.\n- Both new registrar tests log a second override note when the `WeakSet` check is removed.\n- The `Kept` branch runs before any await, so a superseded sync can't log it.",
+            "createdAt": "2026-12-17T19:23:35Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/badb0571f077d7d6412a8cd204bc8921a886ed1b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514508800",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T19:23:49Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fbf48eb071a41168c21a7cf492dc9023b9c59670",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514627436",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-17T19:38:49Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d75cd7ff4a4544692c83cf800944ed2c66a83cc2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514627493",
+            "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13644377\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-17T19:38:49Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3f32ed95dbad64c369feaf2ba58a65eb3861aaca",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514627686",
+            "body": "started session [13644378](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13644378) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T19:38:51Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/92ceb19545553ad3789d56c479cf20cd177d9b7c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514627692",
+            "body": "started session [13644377](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13644377) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-17T19:38:51Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bd4cd8dd763c744c1c415c2cc86a82ba31dffad7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514627896",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13644380\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-17T19:38:53Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a206ada43311d43c89851b936ed129d8f2c0aa62",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514627945",
+            "body": "started session [13644380](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13644380) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-17T19:38:53Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/50d902e46adbceee8ee0c27585b742e34db591ec",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514634081",
+            "body": "completed session [13644380](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13644380)",
+            "createdAt": "2026-12-17T19:39:48Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e0b8c746f85ffebecb9f4044d62abe847b0f3a79",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4514647355",
+            "body": "@juhee.lee :waves: would you mind taking a look at this one? :pray:",
+            "createdAt": "2026-12-17T19:41:34Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4515861930",
+            "body": "@ametke-jimenez Left a non-blocking comment, otherwise LGTM! \n\nI was trying to test this out locally following your instructions from https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280365 but unfortunately, hitting a blocker with caproni :disappointed: I don't want to block you on this, so approving.",
+            "createdAt": "2026-12-17T22:31:25Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4516075328",
+            "body": "Thanks @juhee.lee! I addressed your finding but your previous approval was reset. Would you mind approving again? :thankyou:",
+            "createdAt": "2026-12-17T23:01:26Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4a368fe20807b65d9976b445af97db5315d280d2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514648534",
+            "body": "requested review from @juhee.lee",
+            "createdAt": "2026-12-17T19:41:40Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/957de2f303d3161c031d38b287b7fd00c224f1a0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514665926",
+            "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`, `packages/core/ARCHITECTURE.md`, `packages/cli/app/ARCHITECTURE.md`, `packages/core/workflow_executor/ARCHITECTURE.md`\n\nReviewed: f60072743\n\n<details><summary>Details</summary>\n\n- This is a re-review. The last one covered `f6ff94fb0`. Since then the MR added two commits, and both touch only `packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts` and its test.\n- **`packages/cli/ARCHITECTURE.md`**: The edit to the `mcp-serve` paragraph still matches the code.\n  - `deny` withholds the first-party server.\n  - `ask` withholds it for a session that can't prompt.\n  - `DUO_FIRST_PARTY_MCP=true` forces registration for local development.\n  - The registrar's new `Registered ... / Kept ...` override notes only log that forced registration. They add no new rule, dependency or layer, and the doc doesn't need to describe them.\n- **`cli/app` (`first_party_mcp_server_registrar.ts`, `gitlab_backend.ts`, `tool_verdict.ts`)**: The registrar still owns the registration decision. The verdict logic stays in the backend's `checkout-review` feature decision. `CliBackend` is still the only seam, and the TUIs and controllers are untouched.\n- **`core/graphql`, `core/workflow_api`, `core/workflow_executor`**: These changes were checked at the last review and haven't changed since. They are additive. They add no new package, backend or cross-package dependency, and they add no `/node` or `/browser` import to neutral code.\n\n</details>",
+            "createdAt": "2026-12-17T19:44:04Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/15a9e0cdd58fc21cb3712c4bedaa794933414638",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514666684",
+            "body": "completed session [13644377](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13644377)",
+            "createdAt": "2026-12-17T19:44:11Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/99d62ed46519a21fb4dda520a2b5517ca729376d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514672033",
+            "body": "completed session [13644378](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13644378)",
+            "createdAt": "2026-12-17T19:44:52Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/93d58e3429e52fa17897477615c3997b6458ef21",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4515847672",
+            "body": "**nice-to-have:** `getServerCapabilitiesFromMetadata` and this method now repeat the same try/catch and the same `#getAiFlowsMetadata` call.\n\nThe `getServerCapabilitiesFromMetadata` method could call this one and map the result:\n\n`return (await this.getServerCapabilitiesWithMetadata(rootNamespaceId, projectId, clientType, { refresh }))?.map((capability) => capability.name) ?? null;`\n\nThat leaves one place that reads the cache and one warning to keep in sync. Nothing blocking.",
+            "createdAt": "2026-12-17T22:28:55Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 322,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/desktop_workflow_runner.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/desktop_workflow_runner.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "5f4448cfc27c9b2992993c44561a9e8e0c5922c4",
+                "startSha": "f78137b8fa985d543bc6cdc0ce1d99a1f6f8aebb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4515920139",
+            "body": "@duo-developer-gitlab-org please implement this suggestion",
+            "createdAt": "2026-12-17T22:40:12Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 322,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/desktop_workflow_runner.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/desktop_workflow_runner.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "5f4448cfc27c9b2992993c44561a9e8e0c5922c4",
+                "startSha": "f78137b8fa985d543bc6cdc0ce1d99a1f6f8aebb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4515955342",
+            "body": "@ametke-jimenez, I made the change `@juhee.lee` suggested and pushed it to the MR branch as `5f4448cfc2`.\n\nIn `desktop_workflow_runner.ts`, `getServerCapabilitiesFromMetadata` now calls `getServerCapabilitiesWithMetadata` and maps the result to the capability names. It returns `null` when the result is `null`. The cache read and the try/catch now live only in the `WithMetadata` method.\n\nI also shortened that method's warning to `Failed to read server capabilities from aiFlowsMetadata`, so a failure logs the same message as before from either entry point. No test asserts on either warning string.\n\nThe whole `desktop_workflow_runner.test.ts` file passes (96 tests), and lint and format on the changed file are clean. I did not run the other packages that call these methods or a type-check.\n\n[View session](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13657490)",
+            "createdAt": "2026-12-17T22:45:23Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 322,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/desktop_workflow_runner.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/desktop_workflow_runner.ts",
+              "diffRefs": {
+                "baseSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204",
+                "headSha": "5f4448cfc27c9b2992993c44561a9e8e0c5922c4",
+                "startSha": "f78137b8fa985d543bc6cdc0ce1d99a1f6f8aebb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6facfe432ba6a8a9af4cf50e18b0a7683e7772b8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4515847779",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T22:28:56Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/06e68324d24e3ac0a2ee8f378c11f7efd9ffffeb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4515920276",
+            "body": "started session [13657490](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13657490) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-17T22:40:14Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b36950804140f3988d8f3bbbd727686a858036af",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4515954752",
+            "body": "added 1 commit\n\n<ul><li>5f4448cfc27c9b2992993c44561a9e8e0c5922c4 - refactor(cli): read server capabilities names via the with-metadata method</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5260/diffs?diff_id=2287900659&start_sha=f6007274362bde8b931d4f0d8cf9d195f6955155)",
+            "createdAt": "2026-12-17T22:45:17Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/791bddc396cad477109fc285f9054cc1e6eee5fb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4515954909",
+            "body": "started session [13657686](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13657686) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T22:45:19Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ba1133e708f6d90331350f4b8bf0d281681190fc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4515957595",
+            "body": "reset approvals from @juhee.lee by pushing to the branch",
+            "createdAt": "2026-12-17T22:45:45Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d68e9e296ce9f5081f6405ddf8d2bc9f2960ecf3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4515987619",
+            "body": "completed session [13657686](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13657686)",
+            "createdAt": "2026-12-17T22:49:22Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/01cd88219f0ebaca13ec7c020695107e35baefbe",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516005502",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll five threads from my last review are fixed, and none are still open.\n\n- Both TUI syncs pass the same `Session` object, so the `WeakSet` dedupe matches them by identity.\n- Reaching the `Kept` branch without `checkout-review` means the flag is on, since the earlier guard unregisters otherwise.\n- `getServerCapabilitiesFromMetadata` still returns null on failure or missing metadata after handing off to the new method.",
+            "createdAt": "2026-12-17T22:51:46Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3a3085a4f6985e2b89febe3e8683491541993266",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516005618",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T22:51:46Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/378350d6ff3d55cb1ce01fe9258bfe3ea07a99ac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516005676",
+            "body": "@ametke-jimenez `GitLabDuo` approved this merge request without a fix run. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3215515472) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-17T22:51:47Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1594dba5d31e04058c40fde42347b0ad96259657",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516075722",
+            "body": "requested review from @juhee.lee",
+            "createdAt": "2026-12-17T23:01:32Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/475243f81239c7dfcbe14a14befc3aa4f62cf059",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516168842",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T23:13:58Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/87bbd6d8601984086b78b372aabdd3db6404aaf2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516169148",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-17T23:14:01Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7a37b9c3bc2413ed665a7c49c122f900f31fd283",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516202664",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains) at position 2",
+            "createdAt": "2026-12-17T23:19:03Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b8a4125bac75aefca822e43d5b1ee7c392070b88",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516344109",
+            "body": "mentioned in commit 1ea74323dcf91cda0ac6e5ca1e15eeda82d2c454",
+            "createdAt": "2026-12-17T23:40:21Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/195f9cd4f6adec066dae9d170e065bde7c129782",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516344782",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13660206\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-17T23:40:30Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ebf5e5740e1498a2a6c5386c51cc18baec3ce923",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516345261",
+            "body": "started session [13660206](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13660206) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-17T23:40:36Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d02f094a0c9d50c72473a4a5acd98325c87439b7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516345445",
+            "body": "✅ Software Factory Relay has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13660211\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-17T23:40:38Z",
+            "system": false,
+            "author": {
+              "username": "ai-software-factory-relay-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4d87c883dd8fcca077b0cd5d498cb36f4a03ad16",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516345600",
+            "body": "started session [13660211](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13660211) triggered by @juhee.lee",
+            "createdAt": "2026-12-17T23:40:40Z",
+            "system": true,
+            "author": {
+              "username": "ai-software-factory-relay-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c1cbe106811cb220bf82b53233cab89ee27bb966",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516368818",
+            "body": "completed session [13660211](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13660211)",
+            "createdAt": "2026-12-17T23:44:31Z",
+            "system": true,
+            "author": {
+              "username": "ai-software-factory-relay-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a0e47ab10808f2f6589b397b462de74676838fa3",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4516370675",
+            "body": "**Memory Distillation — Session Summary**\n\nMemory distillation ran automatically after this merge request was\nmerged, started by the trigger configured in this project. It\nanalyzed sessions [13626228](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13626228), [13657490](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13657490), [13639382](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13639382), [13637478](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13637478) and [13636284](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13636284) and found no actionable improvements.\n\nKey findings:\n- [13626228](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13626228) (implementation): no missing tools and no misconfigured hooks or scripts. It found the `test:file`, `fix-changed.ts`, `arch-context.ts`, `build` and `push -u origin HEAD` commands from `AGENTS.md` without retries. The only friction was an ESLint error (`consistent-return`, `default-case`) that `fix-changed.ts` reported and it fixed on the next step, and one test it had broken itself. Both are one-off.\n- [13657490](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13657490), [13639382](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13639382), [13637478](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13637478) and [13636284](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13636284) (review follow-ups): all ran cleanly. `glab`, `jq` and the lefthook pre-commit hooks worked, and each session verified its test by stashing the fix and watching it fail. The one `edit_file` \"modified concurrently\" error in 13657490 came from the editing tool, not from the repo, and it did not recur.\n\nFeedback or issues with memory distillation? Comment on\nhttps://gitlab.com/gitlab-org/gitlab/-/work_items/613978",
+            "createdAt": "2026-12-17T23:44:50Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0b8c8410abc8afe18febb46338175aa43d0e1dad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4521430280",
+            "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-12-18T13:58:13Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

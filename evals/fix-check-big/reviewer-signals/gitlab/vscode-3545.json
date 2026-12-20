@@ -1,0 +1,1013 @@
+{
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3545",
+  "title": "chore(deps): update vscode-languageclient to 10.1.2",
+  "description": "## Description\n\nMoves `vscode-languageclient` from `^9.0.1` to `^10.1.2`.\n\n`@gitlab-org/gitlab-lsp` lists the LSP libraries as runtime dependencies and exports notification types built on `vscode-jsonrpc`. A jsonrpc 9 type is not assignable to the jsonrpc 8 API that client 9 uses (`Types have separate declarations of a private property '_parameterStructures'`).\n\n<details>\n<summary>\n\n**Changes for vscode-languageclient 10**\n\n</summary>\n\n- **Converters:** `vscode-languageclient/lib/common/*` deep imports are blocked by the new `exports` map. `DiffMiddleware`, `FormatEditsMiddleware` and `DocumentQualityHandler` now receive `client.protocol2CodeConverter` / `client.code2ProtocolConverter`. Unit tests use a small helper over the package's `$test/common/*` export.\n- **Apply edit:** `ApplyEditClientWrapper` now runs our apply-edit middlewares through the client's `middleware.workspace.handleApplyEdit` hook, so the client applies the edit itself. This removes our copy of the client 9 apply-edit code and the `Semaphore` it used. Edits now also pass `isRefactoring` and check documents at version 0, as the client does.\n- **Browser client:** constructor arguments are reordered to `(id, name, serverOptions, clientOptions)`.\n- **Output channel:** `LogCollectorOutputChannel` now implements `LogOutputChannel` (created with `{ log: true }`) and collects the output of the level methods, adding a timestamp and level for the diagnostics export. Client 10 writes its logs through those methods, not `append`.\n- **Notification handlers** (`$/gitlab/openUrl`, `$/gitlab/openFile`) return `Promise<void>`.\n- **Snippet edits:** `TextDocumentEdit.edits` can now contain `SnippetTextEdit`; `FormatEditsMiddleware` skips those.\n- **Type resolution:** client 10 describes its types only through `exports` maps, which need `node16`/`bundler` resolution. That would change how dynamic imports are emitted, so `tsconfig.json` keeps CommonJS and maps the family's types with `paths`. Runtime resolution is unchanged.\n\n</details>\n\n### Language Server logs\n\n- **Levels:** client 10 logs every line the desktop LS writes to stderr as an error, so each LS entry showed as `[error]` with a second timestamp. The desktop client now reads the LS prefix and logs each entry, together with its indented lines, at its own level.\n- **Log level:** VS Code hides lines below the output channel's level, so the LS `logLevel` now follows the level of the **GitLab Language Server** channel (Trace and Debug → `debug`, Info → `info`, Warning → `warning`, Error and Off → `error`). It updates as soon as the level changes, also when no account is signed in. `gitlab.debug` now only affects the extension's own **GitLab** channel; its setting description says so.\n- **Tracing:** client 10 traces LSP messages only when the channel is at Trace, so `gitlab-lsp.trace.server` alone no longer turns tracing on. The diagnostics export hint and `docs/developer/language-server.md` are updated.\n\n| Before | After |\n|--------|-------|\n| ![image.png](/uploads/2db7c3fc495bf62d8c026c1a47a07180/image.png){width=\"900\" height=\"398\"} | ![image.png](/uploads/b4c02badc624ccceef24f2fcb97ce937/image.png){width=\"732\" height=\"406\"} |\n\n### Follow-ups\n\n- User docs in `gitlab-org/gitlab`: the VS Code troubleshooting and settings pages need the new way to turn on LS debug logs. That update should merge after this ships.\n\n## Related Issues\n\nPart of https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3623\n\n## How has this been tested?\n\nLink changes from https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4886\n\n1. Go to Output panel, select GitLab Language Server\n2. Verify logs are now color-coded with corresponding label - error, debug, trace, etc\n3. Update the log level by adjusting via gear icon\n\n- [x] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE.\n- [ ] Consider an end-to-end test for significant new features that aren't covered by integration tests.\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: `Bug fix\n- [ ] `feat: `New feature\n- [ ] `BREAKING CHANGE:`\n- [x] None - other non-user-facing changes",
+  "createdAt": "2026-11-19T22:01:55Z",
+  "mergedAt": "2026-11-24T23:42:43Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3545",
+  "author": {
+    "username": "juhee.lee"
+  },
+  "diffRefs": {
+    "baseSha": "e5418bfc3f997de2b4a7f2febb864fda9e4851ee",
+    "headSha": "b4f657c03ad37b7c005ff900ae3ca95dcc7e61ef",
+    "startSha": "e5418bfc3f997de2b4a7f2febb864fda9e4851ee"
+  },
+  "diffStatsSummary": {
+    "additions": 624,
+    "deletions": 277,
+    "fileCount": 28
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "mosumah"
+      },
+      {
+        "username": "GitLabDuo"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "b4f657c03ad37b7c005ff900ae3ca95dcc7e61ef",
+        "committedDate": "2026-11-24T15:28:58-07:00",
+        "authoredDate": "2026-11-24T15:15:39-07:00"
+      },
+      {
+        "sha": "85d7a7b48bd7496445190848f7326aa40107e02d",
+        "committedDate": "2026-11-24T15:16:29-07:00",
+        "authoredDate": "2026-11-19T22:00:32+00:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/3d6c6cb7cd6d972479f13bd6d05e601c4de81481",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4280205399",
+            "body": "assigned to @juhee.lee",
+            "createdAt": "2026-11-19T22:01:55Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ec4230dcc750a81f9e308d7dec6cb355a19ddc58",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4280205702",
+            "body": "started session [11717240](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/11717240) triggered by @juhee.lee",
+            "createdAt": "2026-11-19T22:01:58Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/460dac8a62d44e2201634c770af587aa9e60cd4e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4280206469",
+            "body": "completed session [11717240](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/11717240)",
+            "createdAt": "2026-11-19T22:02:04Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e1b079953ba954e0595b09a743b8ad8f82496fe7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4280209210",
+            "body": "mentioned in issue gitlab-org/editor-extensions/gitlab-lsp#3623",
+            "createdAt": "2026-11-19T22:02:30Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b0fdc882da0c74df2199902f1ef803d127cfc5f2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4280211567",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@kjamoralin` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/kjamoralin) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/kjamoralin.png){width=12} (UTC-7, same timezone as author) | `@viktomas` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/viktomas) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/viktomas.png){width=12} (UTC+1, 8 hours ahead of author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/18340255281) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-11-19T22:02:49Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d8795a397ce941d085f2e208cdbe54bc936f5be7",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-20T00:07:01Z",
+      "resolvedBy": {
+        "username": "gitlab-bot"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4280236349",
+            "body": "<details>\n<summary markdown=\"span\">Proper labels assigned to this merge request. Please ignore me.</summary>\n\n<!-- triage-serverless TypeLabelNudger -->\n:wave: `@juhee.lee` - please see the [following guidance](https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification)\nor try [using AI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=5261717&mergeRequestIid=3545)\nto update this merge request.\n| | 1 Error |\n| -------- | -------- |\n| :x: | Please add ~\"type::bug\" ~\"type::feature\", or ~\"type::maintenance\" label to this merge request. |\n</details>",
+            "createdAt": "2026-11-19T22:07:00Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/44d44b7adf128a0f07bcdd9293f6d321a9406507",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4280865799",
+            "body": "resolved all threads",
+            "createdAt": "2026-11-20T00:07:01Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cbe2724426f4db8b072fdaa94812df717a6a4328",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4280911584",
+            "body": "mentioned in merge request gitlab-org/editor-extensions/gitlab-lsp!4886",
+            "createdAt": "2026-11-20T00:16:57Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/95f0a25b1ce68b20fa59808a165c2175f30cd242",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-24T20:36:38Z",
+      "resolvedBy": {
+        "username": "mosumah"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4280915019",
+            "body": "@mosumah Can you please initial review on this MR when you have a capacity? :bow: This is low priority.\n\nPipelines' failing because it needs changes from gitlab-lsp (https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4886). Once lsp updates are merged and released, we will update the gitlab-lsp version in the `package.json`.",
+            "createdAt": "2026-11-20T00:17:40Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4302443377",
+            "body": "Sorry for getting to this so late @juhee.lee going to review this today",
+            "createdAt": "2026-11-23T14:56:29Z",
+            "system": false,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dc6baf7ec4bb8b568b499f01c6586f88704a81fd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4280915296",
+            "body": "requested review from @mosumah",
+            "createdAt": "2026-11-20T00:17:44Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b9a783caa760a96c5ec23344f814f4ce2c0b8870",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-24T22:57:17Z",
+      "resolvedBy": {
+        "username": "mosumah"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4303737993",
+            "body": "Thanks @juhee.lee, this looks good. I tested it locally against a packed build of gitlab-lsp [!4886](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4886) (installed with `npm install --no-save --ignore-scripts`). `npm ls` shows a single copy of each LSP package, type check, unit tests and lint pass, and the manual smoke test looked fine. The diagnostics export also looks right.\n\nI left one inline comment. Please take a look. What do you think? Should it be addressed in the MR or a followup?\n\nThis MR still needs the lsp MR to be merged so whenever thats ready I can take look again :slight_smile:",
+            "createdAt": "2026-11-23T16:50:37Z",
+            "system": false,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4315228843",
+            "body": "@mosumah Thank you for the review! I updated the MR with changes for https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3545#note_4303737897. Please take a look again :ping_pong:",
+            "createdAt": "2026-11-24T20:09:16Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4315425838",
+            "body": "@juhee.lee thanks change is looking good to me, nice work! :white_check_mark:\n\n![Screenshot 2026-11-24 at 3.36.16 PM.png](/uploads/80741762d873b14d297fe2d2bc5190be/Screenshot_2026-11-24_at_3.36.16_PM.png){width=900 height=189}",
+            "createdAt": "2026-11-24T20:36:31Z",
+            "system": false,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4316328724",
+            "body": "@mosumah Thank you for another review. The LSP MR has been merged and released.\n\nI updated the gitlab-lsp version and there's no new change other than the updated `package.json` and `package.lock.json`. \n\nWith your approval and Duo's approval, I will go ahead and merge this, un-squahed so that we have separate commit for `gitlab-lsp` update. If there's any issue, please let me know and I will address it :smile:",
+            "createdAt": "2026-11-24T22:57:17Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d5c4cceac75fcce45fedd677b911f9a6b92035c1",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-24T20:36:36Z",
+      "resolvedBy": {
+        "username": "mosumah"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4303737897",
+            "body": "**non-blocking:** Making this a `LogOutputChannel` means the panel is now colour coded, which is expected. But every language server line now shows up as `[error]`, including lines the LS tags as `[debug]`, `[info]` or `[warning]`. Each line of a stack trace gets its own `[error]` prefix, and timestamps are doubled (VS Code's, then the LS's).\n\n![Screenshot 2026-11-23 at 10.50.35 AM.png](/uploads/da4eaf20127ee50caaa5b263ccf40be8/Screenshot_2026-11-23_at_10.50.35_AM.png){width=\"900\" height=\"170\"}\n\nI also checked this with the diagnostics export and that was fine, so its only the output channel that's affected.\n\n![Screenshot 2026-11-23 at 10.59.10 AM.png](/uploads/4ef402d71c24e8fc2d0389fd64854ab9/Screenshot_2026-11-23_at_10.59.10_AM.png){width=\"701\" height=\"453\"}",
+            "createdAt": "2026-11-23T16:50:37Z",
+            "system": false,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 18,
+              "oldLine": null,
+              "newPath": "src/common/diagnostics/log_collector_output_channel.ts",
+              "oldPath": "src/common/diagnostics/log_collector_output_channel.ts",
+              "diffRefs": {
+                "baseSha": "e5418bfc3f997de2b4a7f2febb864fda9e4851ee",
+                "headSha": "b4f657c03ad37b7c005ff900ae3ca95dcc7e61ef",
+                "startSha": "e5418bfc3f997de2b4a7f2febb864fda9e4851ee"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4304944807",
+            "body": "@mosumah Thank you for pointing this out! It makes the log unnecessarily alarming in the output panel :disappointed:\n\nI made some changes to output the log levels correctly like below:\n\n| Before (v7.7.0) | After |\n|-----------------|-------|\n| ![image.png](/uploads/476470dd7789248215919627974d8bc8/image.png){width=\"960\" height=\"593\"} | ![image.png](/uploads/be0496f704096fd98133a23f4fdc1138/image.png){width=900 height=594} |\n\nOne caveat is that we need to set the log level to `debug` manually to see the debug logs come through. I think it's worth changing for better readability/classification and more of common practices. What do you think?",
+            "createdAt": "2026-11-23T19:03:56Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 18,
+              "oldLine": null,
+              "newPath": "src/common/diagnostics/log_collector_output_channel.ts",
+              "oldPath": "src/common/diagnostics/log_collector_output_channel.ts",
+              "diffRefs": {
+                "baseSha": "e5418bfc3f997de2b4a7f2febb864fda9e4851ee",
+                "headSha": "b4f657c03ad37b7c005ff900ae3ca95dcc7e61ef",
+                "startSha": "e5418bfc3f997de2b4a7f2febb864fda9e4851ee"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4311294061",
+            "body": "Thanks @juhee.lee, that works for me. Please push your changes when you're ready and I'll take another look :pray:",
+            "createdAt": "2026-11-24T12:50:40Z",
+            "system": false,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 18,
+              "oldLine": null,
+              "newPath": "src/common/diagnostics/log_collector_output_channel.ts",
+              "oldPath": "src/common/diagnostics/log_collector_output_channel.ts",
+              "diffRefs": {
+                "baseSha": "e5418bfc3f997de2b4a7f2febb864fda9e4851ee",
+                "headSha": "b4f657c03ad37b7c005ff900ae3ca95dcc7e61ef",
+                "startSha": "e5418bfc3f997de2b4a7f2febb864fda9e4851ee"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/542dc9285e7c15eff94ca7434deadf2e136db96d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4303737949",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-23T16:50:37Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9a91d7265fa04ed1776d637c4d68a492f107cba5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4303759332",
+            "body": "requested review from @mosumah and removed approval",
+            "createdAt": "2026-11-23T16:52:54Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6b59665663dbdd4f6198a8662b7f4443fef7fa81",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4303760333",
+            "body": "requested changes",
+            "createdAt": "2026-11-23T16:53:04Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/256a4450b35ff91aeb6b2ec3b9f32cc5044869bf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4311296090",
+            "body": "requested review from @mosumah",
+            "createdAt": "2026-11-24T12:50:56Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b7a80479e5b152e26a53c98836a49d1ad3c8b35c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4314844661",
+            "body": "added 2 commits\n\n<ul><li>669e37b22e897c7a8a60eb3e875c4e520a7f1989 - fix: show language server logs at their own level</li><li>0929716be398bffdf023ec4c12f5e703a0316c9c - refactor: use the client&#39;s applyEdit hook</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3545/diffs?diff_id=2235094571&start_sha=3391e8a17219d941cd92aa829f7471a45a7da111)",
+            "createdAt": "2026-11-24T19:15:27Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ce4db761b2878dee98f26d540a9878ff9cf2e24f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4314909044",
+            "body": "changed the description",
+            "createdAt": "2026-11-24T19:23:48Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b72ee2898e3b03b62034393a2d01c6d0a8a23fb0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4314910620",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-11-24T19:24:01Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a029526bc1f782b587828dda1ee2d9cff4c1c17b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4315059795",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked that removing `Semaphore` leaves no other importers, since no other file in `src` references it.\n- I checked that every `DocumentQualityHandler`, `DiffMiddleware` and `FormatEditsMiddleware` call site now passes a converter from the client.\n- I checked that `LogLevel` values in the vscode mock and `LANGUAGE_SERVER_LOG_LEVELS` cover every level, including Off.",
+            "createdAt": "2026-11-24T19:45:01Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/087292a36cf94276b04a328bb55c0949d02ad636",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4315059847",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-24T19:45:02Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1744f2dd4c6d8f0ba946284a177c88be3a661a3c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4315424941",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-24T20:36:24Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/89ec534e7bf64618a4e0ba980755936adf423263",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4315426587",
+            "body": "resolved all threads",
+            "createdAt": "2026-11-24T20:36:38Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6f8506683788e7c9b50c9217dcd70e954a0e4aa6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316116052",
+            "body": "added 32 commits\n\n<ul><li>0929716be398bffdf023ec4c12f5e703a0316c9c...e5418bfc3f997de2b4a7f2febb864fda9e4851ee - 30 commits from branch <code>main</code></li><li>85d7a7b48bd7496445190848f7326aa40107e02d - chore(deps): update vscode-languageclient to 10.1.2</li><li>4fd81d4bdcc464ff8ceb5f8a810f78fc7ac10b38 - chore(deps): update gitlab-lsp to 10.5.0</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3545/diffs?diff_id=2235423138&start_sha=0929716be398bffdf023ec4c12f5e703a0316c9c)",
+            "createdAt": "2026-11-24T22:19:04Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/61df363629b6191b6aa10de617e3c511b0259d68",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316132299",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-11-24T22:21:41Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3ac650e34afd5083bd52a60ecdaa7ed24e562c3a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316132309",
+            "body": "changed the description",
+            "createdAt": "2026-11-24T22:21:41Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/aab716d3e3883d02b1ed7e79fbd76a750df4b5ce",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316140061",
+            "body": "changed the description",
+            "createdAt": "2026-11-24T22:22:58Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/468f74d37a3ab548eb250ae40a048650ad71e36c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316178414",
+            "body": "added 1 commit\n\n<ul><li>b4f657c03ad37b7c005ff900ae3ca95dcc7e61ef - chore(deps): update gitlab-lsp to 10.5.0</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3545/diffs?diff_id=2235439754&start_sha=4fd81d4bdcc464ff8ceb5f8a810f78fc7ac10b38)",
+            "createdAt": "2026-11-24T22:29:09Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6b63eda9be9f4fa1805894fb501bbb72d7416d55",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316298799",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I found no remaining references to `Semaphore` or the `lib/common/*` deep imports in `src`.\n- `LANGUAGE_SERVER_LOG_LEVELS` covers every `vscode.LogLevel` member, and the mock enum values match VS Code's.\n- `FormatEditsMiddleware` filters snippet edits with `TextEdit.is`, and the other middlewares only read the edit count.",
+            "createdAt": "2026-11-24T22:50:50Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b954c7bae263025df2fe7e34bedf550cf1e24a1b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316298865",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-24T22:50:51Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f6fa78ff71cda703959e0e681e9a0ae859e45259",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316330407",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-11-24T22:57:40Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9194a3c6272746574276edfa0ed721221fade5ca",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316565012",
+            "body": "mentioned in commit 0c53e86a76ea853c2dbe4b631a885ed943a5585a",
+            "createdAt": "2026-11-24T23:42:43Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/16049fa88f8e49d9d4b7c1724accd8ed2de3e3f4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316565071",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/12032992\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-11-24T23:42:44Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d18210c5a598f6851192d53a1f5eed8094162fcc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316565093",
+            "body": "started session [12032992](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/12032992) triggered by @juhee.lee",
+            "createdAt": "2026-11-24T23:42:45Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/67bcf3388d56b1bc17becfca73c5cdd4298d9007",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4316576593",
+            "body": "**Memory Distillation — Session Summary**\n\nMemory distillation ran automatically after this merge request was\nmerged, started by the trigger configured in this project. It\nanalyzed session(s) [11715563](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/11715563) and found no actionable improvements, so no merge request was opened.\n\nKey findings (all dropped, nothing routed to a repo change):\n- [11715563](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/11715563): the agent worked from a fresh clone in `/tmp` of a session started for another project. Its first `npm install` failed in `scripts/postinstall.mjs`, so `webviews/*` and `scripts/commit-lint` dependencies were missing. That caused `concurrently: not found` in `npm run build:*` and unresolved `@commitlint/*` ESLint errors. This is specific to that self-made clone. Sessions in this project run `npm ci` through `setup_script` in `.gitlab/duo/agent-config.yml`, so it is not systemic here. The failure cause was also hidden by `| tail -15`, so I can't confirm it.\n- [11715563](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/11715563): `time` and `${PIPESTATUS[0]}` don't work in the `sh` shell. This is a one-off shell quirk, not a repo convention.\n- [11715563](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/11715563): the `vscode-languageclient` 10 migration problems (`exports`-map types under node10 resolution, missing RAL in tests, and so on) were solved in code in this MR. They are one-time upgrade details, not reusable conventions.\n\nFeedback or issues with memory distillation? Comment on\nhttps://gitlab.com/gitlab-org/gitlab/-/work_items/613978",
+            "createdAt": "2026-11-24T23:45:25Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0fe95fe5c037a365c96d0e10bc87d1abdd226b71",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4316576930",
+            "body": "completed session [12032992](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/12032992)",
+            "createdAt": "2026-11-24T23:45:31Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5a04449358ecd78dbf5250c2ded28af330ff7509",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4320511505",
+            "body": ":tada: This MR is included in version 7.9.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.9.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-11-25T11:05:39Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0bd7694a245a6ebbf5d109f0a8d0d5ac1457fdd1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4334821899",
+            "body": "mentioned in merge request !3567",
+            "createdAt": "2026-11-26T19:10:41Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a05b94d510d61f9f29059acb9728b1eea5b0b826",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4359664302",
+            "body": "mentioned in merge request gitlab!276113",
+            "createdAt": "2026-11-30T20:48:56Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

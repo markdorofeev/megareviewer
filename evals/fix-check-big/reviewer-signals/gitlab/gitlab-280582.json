@@ -1,0 +1,2128 @@
+{
+  "project": "gitlab-org/gitlab",
+  "iid": "280582",
+  "title": "Add integration tests for the Sessions merge request filter",
+  "description": "## What does this MR do and why?\n\nAdds MSW frontend integration tests for the merge request filter.\n\n- Project Sessions page: searching, selecting and pasting merge requests, the hints for bad values, and the `merge_request_iid` URL param.\n- Duo panel Sessions list: the filter with and without a project.\n- Records the GraphQL fixtures these tests use.\n\n### Stack\n\nThis MR is part of a stack. Review and merge them in order:\n\n1. https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280292: project Sessions page merge request filter (merged)\n1. https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280586: filter hints (merged)\n1. https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280579: Duo panel Sessions merge request filter (merged)\n1. https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280580: `merge_request_iid` URL param (merged)\n1. https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280581: filter tracking\n1. https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280582: MSW integration tests\n\n## References\n\n- Resolves https://gitlab.com/gitlab-org/gitlab/-/work_items/646673\n- Depends on https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280581\n\n## Screenshots or screen recordings\n\nTests only. No UI change.\n\n## How to set up and validate locally\n\nTests only. No user-facing change.\n\n## MR acceptance checklist\n\nEvaluate this MR against the [MR acceptance checklist](https://docs.gitlab.com/development/code_review/#acceptance-checklist).\nIt helps you analyze changes to reduce risks in quality, performance, reliability, security, and maintainability.",
+  "createdAt": "2026-12-11T02:29:03Z",
+  "mergedAt": "2026-12-18T18:04:17Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280582",
+  "author": {
+    "username": "lindsey-shelton"
+  },
+  "diffRefs": {
+    "baseSha": "3c52d2e2639ca661136cc8f37d9c0fb7c5379ec0",
+    "headSha": "a9a586aea612a8a9d35bc160528a80be57954366",
+    "startSha": "5753829a17430e48352d08307330e817f0358601"
+  },
+  "diffStatsSummary": {
+    "additions": 727,
+    "deletions": 17,
+    "fileCount": 11
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "gitlab-bot"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "a9a586aea612a8a9d35bc160528a80be57954366",
+        "committedDate": "2026-12-17T09:12:28-06:00",
+        "authoredDate": "2026-12-17T00:18:15-06:00"
+      },
+      {
+        "sha": "50293a0459a18e00548043ec0cf2216f16fb126f",
+        "committedDate": "2026-12-16T22:13:27-06:00",
+        "authoredDate": "2026-12-10T20:25:38-06:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/96052d26a0ec1ad57b3551c10b80370f99af9dc2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454864605",
+            "body": "assigned to @lindsey-shelton",
+            "createdAt": "2026-12-11T02:29:03Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/799c6766ba2a3b4129f5ad1c473478541ccff913",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454864822",
+            "body": "started session [13176574](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13176574) triggered by @lindsey-shelton",
+            "createdAt": "2026-12-11T02:29:06Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3e476f8a2323df4b937609ca3d5f858317c3504e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454865062",
+            "body": "completed session [13176574](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13176574)",
+            "createdAt": "2026-12-11T02:29:10Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4b58688389d23d52359797fa838dd645541325da",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454865138",
+            "body": "mentioned in merge request !280292",
+            "createdAt": "2026-12-11T02:29:12Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fdab54984a36456181ef5fb1cdeee291efd46043",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454865238",
+            "body": "mentioned in merge request !280579",
+            "createdAt": "2026-12-11T02:29:14Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/602fd8cfbfe6c28643ec55381b1f150d6c109cbc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454865344",
+            "body": "mentioned in merge request !280580",
+            "createdAt": "2026-12-11T02:29:16Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8b06d78f2fd38c75e69373319defc7e4e5a9e69f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454865440",
+            "body": "mentioned in merge request !280581",
+            "createdAt": "2026-12-11T02:29:18Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ff66edea0eac474d8aebae391dfabf840e233951",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454865936",
+            "body": "changed the description",
+            "createdAt": "2026-12-11T02:29:20Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a50741d2759f9f5e6da23cc9a8f787cc2e3f716a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4454874663",
+            "body": "added 2 commits\n\n<ul><li>a7007a58159cc47818863ea7d312e02d46e138a4 - 1 commit from branch <code>646672-sessions-filter-tracking</code></li><li>f543d604628d772969d63a99c7e97e084dff0234 - Add integration tests for the Sessions merge request filter</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2271785763&start_sha=eb8fdb6afaf2c434a39e1588ca1fe3d5958e7a8a)",
+            "createdAt": "2026-12-11T02:31:07Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/355a52023e25d73509f20a784bf6daac29409dfa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4455107267",
+            "body": "added 6 commits\n\n<ul><li>f543d604628d772969d63a99c7e97e084dff0234...f077f9f43732137c91fa1c4d9bc40edccc49f3e7 - 5 commits from branch <code>646672-sessions-filter-tracking</code></li><li>d233221ffd12a561795183086d6d0bd9a25a207a - Add integration tests for the Sessions merge request filter</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2271847838&start_sha=f543d604628d772969d63a99c7e97e084dff0234)",
+            "createdAt": "2026-12-11T03:30:33Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c051189aca56f6a877e70faf4767c40fb9b544e6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4455109204",
+            "body": "mentioned in merge request !280586",
+            "createdAt": "2026-12-11T03:31:08Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c1ec409b77b71f339b9fb55909e7e38587c9a447",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4455109645",
+            "body": "changed the description",
+            "createdAt": "2026-12-11T03:31:17Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7447cb31ac888ae93c0d508d14c9bd654b3e51ac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4455189962",
+            "body": "added 6 commits\n\n<ul><li>d233221ffd12a561795183086d6d0bd9a25a207a...79014142f119e8fdae63195b0fb2799b5758ba50 - 5 commits from branch <code>646672-sessions-filter-tracking</code></li><li>f27c188e0c6a342571074047574856d7b0f365c7 - Add integration tests for the Sessions merge request filter</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2271872869&start_sha=d233221ffd12a561795183086d6d0bd9a25a207a)",
+            "createdAt": "2026-12-11T03:55:28Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dfefa1a3dcd443a0a60ac8b1abd13164e7100ded",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4455214200",
+            "body": "added 5 commits\n\n<ul><li>f27c188e0c6a342571074047574856d7b0f365c7...be1d0372e7d71c97fdabb6a345dbd35fd40cfd36 - 4 commits from branch <code>646672-sessions-filter-tracking</code></li><li>a2610f550c19191f0b6f1e61c80d3b0883cc8728 - Add integration tests for the Sessions merge request filter</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2271879289&start_sha=f27c188e0c6a342571074047574856d7b0f365c7)",
+            "createdAt": "2026-12-11T04:02:31Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f9c84ee4b3327607ad6b4383bb48e1f727421f81",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4455264739",
+            "body": "added 1 commit\n\n<ul><li>99554277fa4b3ee6f87b6c1c9e23229144a00ecd - Add integration tests for the Sessions merge request filter</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2271891061&start_sha=a2610f550c19191f0b6f1e61c80d3b0883cc8728)",
+            "createdAt": "2026-12-11T04:13:34Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/68fa7c71721e0a5376aa25f81dc9c6307055677f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460988088",
+            "body": "mentioned in issue #647044",
+            "createdAt": "2026-12-11T16:47:50Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/646517668305883789fdd9921ffe8c56ca4cc7c8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484544700",
+            "body": "added 15 commits\n\n<ul><li>99554277fa4b3ee6f87b6c1c9e23229144a00ecd...7619c10a67aea199fb9f0a5c98c7aa6c8bf7e4a3 - 14 commits from branch <code>646672-sessions-filter-tracking</code></li><li>79ed3bba50169eb6570c461bc4cda23588ab9ce2 - Add integration tests for the Sessions merge request filter</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2279266737&start_sha=99554277fa4b3ee6f87b6c1c9e23229144a00ecd)",
+            "createdAt": "2026-12-15T01:22:24Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2229c202e875e84767248ae8ac0d2cdde459d265",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485514064",
+            "body": "added 2378 commits\n\n<ul><li>79ed3bba50169eb6570c461bc4cda23588ab9ce2...a0205623165f057485e922a9c64309bc137fd227 - 2377 commits from branch <code>646672-sessions-filter-tracking</code></li><li>2b38cc42bd1ea77c17c21bf2b5b1c9e057d05633 - Add integration tests for the Sessions merge request filter</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2279519993&start_sha=79ed3bba50169eb6570c461bc4cda23588ab9ce2)",
+            "createdAt": "2026-12-15T05:02:53Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2297bddbde7ced17f7e57c3794247e2cde687192",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506272993",
+            "body": "added 2316 commits\n\n<ul><li>2b38cc42bd1ea77c17c21bf2b5b1c9e057d05633...3c52d2e2639ca661136cc8f37d9c0fb7c5379ec0 - 2315 commits from branch <code>646672-sessions-filter-tracking</code></li><li>6b17e549cb8107221b808cf444fe7dbdceeba130 - Add integration tests for the Sessions merge request filter</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2285286210&start_sha=2b38cc42bd1ea77c17c21bf2b5b1c9e057d05633)",
+            "createdAt": "2026-12-17T01:45:23Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6fe35e3c2bc7efc2c80c97bc621cbc250697ac38",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506305086",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T01:54:04Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4a797059d1bd47e2020c179a54b78056ab39900e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506677315",
+            "body": "deleted the `646672-sessions-filter-tracking` branch. This merge request now targets the `master` branch",
+            "createdAt": "2026-12-17T03:28:18Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1969ca825d48135a4d4f852b383f849591fa887b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506729880",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-17T03:38:51Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c31ada8ac1462c5659d043068709d74a020ad503",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506729882",
+            "body": "<p>changed title from <code class=\"idiff\"><span class=\"idiff left right deletion\">Draft: [skip ci] </span>Add integration tests for the Sessions merge request filter</code> to <code class=\"idiff\">Add integration tests for the Sessions merge request filter</code></p>",
+            "createdAt": "2026-12-17T03:38:51Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ff337c087861b0445c27240346a09fc20945b976",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506729896",
+            "body": "requested review from @GitLabDuo and @duo-security-review-gitlab-org",
+            "createdAt": "2026-12-17T03:38:52Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f7ab8bdd61abab81e45d5bdff75110bd4e801c5f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506730123",
+            "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13576099\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-17T03:38:55Z",
+            "system": false,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2f187a3f75dfa4136d0aed63f7a41afeb686e73b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506730219",
+            "body": "started session [13576099](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13576099) triggered by @lindsey-shelton",
+            "createdAt": "2026-12-17T03:38:56Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0d3dc87687357e728b9572faca9a5baa58546fd9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506730316",
+            "body": "started session [13576102](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13576102) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T03:38:58Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7d7babc42385f826852d10e5fdfa22b10750c1dd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506731835",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T03:39:13Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/efb085ad4ee57bce5678de09352e6d73563bbc36",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506763681",
+            "body": "completed session [13576102](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13576102)",
+            "createdAt": "2026-12-17T03:45:37Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/91840be31d924ab441fd977a8b792576a90eb4ca",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506763991",
+            "body": "requested review from @gitlab-bot",
+            "createdAt": "2026-12-17T03:45:41Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/88d2116f8a84a63901f90c235a6a9440ac270e3b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506764092",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T03:45:42Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b5ce0f9440bc80ceb7a46cd85651e445742d06f3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506764100",
+            "body": "assigned to @gitlab-bot",
+            "createdAt": "2026-12-17T03:45:42Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/23b5beda9a82df3d550047cba2bef2879808ff46",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506764199",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-17T03:45:43Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9a6a66ddb78553b2d3291210e3fb87d685649f48",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506768371",
+            "body": "left review comments",
+            "createdAt": "2026-12-17T03:46:38Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c97458b040998c5948034828d1c79a5af2fe4741",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506768471",
+            "body": "removed review request for @duo-security-review-gitlab-org",
+            "createdAt": "2026-12-17T03:46:40Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5deff61f5a278954d9b8679bd3651947553eb640",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506768817",
+            "body": "completed session [13576099](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13576099)",
+            "createdAt": "2026-12-17T03:46:45Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dd1a3abf1815f8c087d47aaf81139d004a5d7994",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506810328",
+            "body": "My comments cover three things: how the Duo panel spec relies on the Sessions list fixtures, how the merge request filter tests check request variables, and the variables used to record the `abc` search fixture.",
+            "createdAt": "2026-12-17T03:56:10Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3aa6abe16335d6268e54bb94085a432ce2785af2",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T06:21:07Z",
+      "resolvedBy": {
+        "username": "lindsey-shelton"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4506810271",
+            "body": "The Duo panel spec \"and a merge request is chosen from the list\" depends on the Sessions list fixtures. The filter runs `getSessionsMergeRequest` once a project and merge request IID are applied. The panel fixtures don't record that query, so `installDuoAIPanelHandlers` passes it to the global chain. There, `handleSessionsListOperation` answers it from `sessions_list/integration/` and its `matchFixture` table, which only works because both generators happen to use iid 7. If the Sessions list fixtures or table change, the panel spec breaks for no clear reason, or `matchFixture` throws and logs a missing operation. The global `handlers.js` comment warns about exactly this. Should the panel generator also record `get_sessions_merge_request` for its own project, so the panel handler serves it?",
+            "createdAt": "2026-12-17T03:56:10Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 399,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/fixtures/ai_duo_panel_integration.rb",
+              "oldPath": "ee/spec/frontend/fixtures/ai_duo_panel_integration.rb",
+              "diffRefs": {
+                "baseSha": "3c52d2e2639ca661136cc8f37d9c0fb7c5379ec0",
+                "headSha": "a9a586aea612a8a9d35bc160528a80be57954366",
+                "startSha": "5753829a17430e48352d08307330e817f0358601"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/36a541412276171992ccfe66a948b3134c00ac97",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T06:21:04Z",
+      "resolvedBy": {
+        "username": "lindsey-shelton"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4506810283",
+            "body": "This fixture is recorded with different variables than the app sends. For a text search, `merge_request_token.vue` sends `search` with `in: ['TITLE']`. This example records `search: 'abc'` alone, so the API searches title and description. The result is empty either way today, but the fixture no longer records the real request. That is the whole point of generated fixtures.\n```suggestion:-0+0\n      post_graphql(query, current_user: user,\n        variables: { projectPath: project.full_path, search: 'abc', in: ['TITLE'] })\n```",
+            "createdAt": "2026-12-17T03:56:10Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 141,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/fixtures/sessions_list_integration.rb",
+              "oldPath": "ee/spec/frontend/fixtures/sessions_list_integration.rb",
+              "diffRefs": {
+                "baseSha": "3c52d2e2639ca661136cc8f37d9c0fb7c5379ec0",
+                "headSha": "3d5d888c3ef7ff085b1529b4ed004b0cc0899695",
+                "startSha": "b6e6c39973bacc12572e3f1d27360f8527e4dfd4"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4506902466",
+            "body": "changed this line in [version 24 of the diff](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2285437461&start_sha=3d5d888c3ef7ff085b1529b4ed004b0cc0899695#d6920c820f76d19d07fa9c11aa3db0c6c98fbc70_141_141)",
+            "createdAt": "2026-12-17T04:14:07Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 141,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/fixtures/sessions_list_integration.rb",
+              "oldPath": "ee/spec/frontend/fixtures/sessions_list_integration.rb",
+              "diffRefs": {
+                "baseSha": "3c52d2e2639ca661136cc8f37d9c0fb7c5379ec0",
+                "headSha": "3d5d888c3ef7ff085b1529b4ed004b0cc0899695",
+                "startSha": "b6e6c39973bacc12572e3f1d27360f8527e4dfd4"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d8ce47091f0ca4cb31e5457950d9253904f15b27",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T06:21:02Z",
+      "resolvedBy": {
+        "username": "lindsey-shelton"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4506810304",
+            "body": "This check can pass even if the app sends `mergeRequestIid`. The hint renders in the same tick as the filter change, so `waitFor` returns at once. `lastRequestVariables` then reads the request captured before the search, because any refetch hasn't gone out yet. The same gap affects the 'xyz' case at line 400, the 'abc' case in `merge_request_filter_spec.js` (line 104), and `queryByText(/can't be found/)` at line 76 of that file, which can run before the lookup resolves. Taking a `snapshotRequests()` baseline before clicking search and asserting with `expectGraphQLCalls` would prove whether a request was sent, and with what variables.",
+            "createdAt": "2026-12-17T03:56:10Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 332,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/integration/ai_duo_panel/agent_session_inbox_spec.js",
+              "oldPath": "ee/spec/frontend/integration/ai_duo_panel/agent_session_inbox_spec.js",
+              "diffRefs": {
+                "baseSha": "3c52d2e2639ca661136cc8f37d9c0fb7c5379ec0",
+                "headSha": "6b17e549cb8107221b808cf444fe7dbdceeba130",
+                "startSha": "90d796ea4b5694874725587379c505339521d353"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4506830969",
+            "body": "changed this line in [version 23 of the diff](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2285422941&start_sha=6b17e549cb8107221b808cf444fe7dbdceeba130#5e63ce3eb41d2780cd5c40197d8d300f1ddd5631_332_325)",
+            "createdAt": "2026-12-17T04:00:47Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 332,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/integration/ai_duo_panel/agent_session_inbox_spec.js",
+              "oldPath": "ee/spec/frontend/integration/ai_duo_panel/agent_session_inbox_spec.js",
+              "diffRefs": {
+                "baseSha": "3c52d2e2639ca661136cc8f37d9c0fb7c5379ec0",
+                "headSha": "6b17e549cb8107221b808cf444fe7dbdceeba130",
+                "startSha": "90d796ea4b5694874725587379c505339521d353"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/853e282cd6763d3eafcd49786656928eec57f2a6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506810341",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T03:56:11Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/18cab41c841de3e551aaeeed15cb5b45900df1c3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506831001",
+            "body": "aborted automatic add to merge train because the source branch was updated. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+            "createdAt": "2026-12-17T04:00:47Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/811aa1dde5362861c46e9818195feb0e9bdf6044",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506831016",
+            "body": "added 1 commit\n\n<ul><li>3d5d888c3ef7ff085b1529b4ed004b0cc0899695 - Add integration tests for the Sessions merge request filter</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2285422941&start_sha=6b17e549cb8107221b808cf444fe7dbdceeba130)",
+            "createdAt": "2026-12-17T04:00:47Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a78e18bbb2b8fdf111bb724c3857df7ef871b59b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506831650",
+            "body": "started session [13576626](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13576626) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T04:00:52Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a7c539962ac3bce2ecde6cc50e184d8ecac792b0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506831716",
+            "body": "unapproved this merge request",
+            "createdAt": "2026-12-17T04:00:54Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5e881014ad524b42896a73a32978d270c89ddeb2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506862933",
+            "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          2 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (744 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">a9a586aea612a8a9d35bc160528a80be57954366: Use full URLs instead of short references (<code>gitlab-org/gitlab#123</code>, <code>!123</code>, or <code>%12.3</code>), as short references are displayed as plain text outside of GitLab. For more information, take a look at our <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#commit-messages-guidelines\">Commit message guidelines</a>.</td>\n    </tr>\n  </tbody>\n</table>\n<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          1 Message\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\"><strong><a href=\"https://docs.gitlab.com/development/changelog/\">CHANGELOG missing</a></strong>:</p>\n\n<p>If this merge request needs a changelog entry, add the <code>Changelog</code> trailer to the commit message you want to add to the changelog.</p>\n\n<p>If this merge request <a href=\"https://docs.gitlab.com/development/changelog/#what-warrants-a-changelog-entry\">doesn't need a CHANGELOG entry</a>, feel free to ignore this message.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"frontend\" | `@samdbeckham` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/samdbeckham) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/samdbeckham.png){width=12} (UTC+0, 6 hours ahead of author) |\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19126850238) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-17T04:07:28Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/07ece40ffb684b45c89c15ca16cde84aba363c50",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506865108",
+            "body": "completed session [13576626](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13576626)",
+            "createdAt": "2026-12-17T04:07:54Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/68afc54b363a69a4f68fca6a589755b28fca6a20",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506866379",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T04:08:00Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/513d55d18bde5754616e8def7e2d46f50878b3e8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506866459",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-17T04:08:02Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1f7a96316957476387ea37050c28d7d55a85befb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506902480",
+            "body": "aborted automatic add to merge train because the source branch was updated. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+            "createdAt": "2026-12-17T04:14:07Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6ece94cc85744407f1d2311fd8db8717f8fcf6d5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506902501",
+            "body": "added 1 commit\n\n<ul><li>50293a0459a18e00548043ec0cf2216f16fb126f - Add integration tests for the Sessions merge request filter</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2285437461&start_sha=3d5d888c3ef7ff085b1529b4ed004b0cc0899695)",
+            "createdAt": "2026-12-17T04:14:08Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/085c315401634b89c8f6d325c1306de2ae2ee04d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506902809",
+            "body": "started session [13577010](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13577010) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T04:14:12Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a432c12f83fbbb7d844bcb4b1f0b8e91cf608c52",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506902902",
+            "body": "unapproved this merge request",
+            "createdAt": "2026-12-17T04:14:14Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b1db47b44a3438025f390f1c161770e9c2d702ae",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506931254",
+            "body": "completed session [13577010](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13577010)",
+            "createdAt": "2026-12-17T04:20:43Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7819321c7f6d2755807a63c7ba1063341d7944a6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506931601",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T04:20:48Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d48c031899b8578020bfca98338119c833a93a40",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506931716",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-17T04:20:49Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2c900cf78874a878b15df1234abf2aec2b155c5e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506991784",
+            "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n**jest-integration**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19126850294) — ✅ **OK**\n\n**+32 new tests** across 3 files · **+22s vs master** · **1s/test** (budget 15s/test)\n\n<details><summary>Per-file breakdown</summary>\n\n| File | Tests (master → now) | Runtime (master → now) | Δ Runtime | Per new test |\n| --- | --- | --- | --- | --- |\n| `ee/spec/frontend/integration/ai_duo_panel/agent_session_inbox_spec.js` | 15 → 28 (+13) | 13s → 27s | +14s | 1s ✅ |\n| `ee/spec/frontend/integration/sessions_list/merge_request_filter_spec.js` (new) | — → 17 (+17) | — → 7s | +7s | 0s ✅ |\n| `ee/spec/frontend/integration/sessions_list/merge_request_url_param_spec.js` (new) | — → 2 (+2) | — → 1s | +1s | 1s ✅ |\n\n</details>\n\n<details><summary>2 slow waits in unchanged specs</summary>\n\n| File | Test | Wait |\n| --- | --- | --- |\n| `ee/spec/frontend/integration/work_items/details/workplan_spec.js` | Work item workplan integration test when the work item has an agent plan widget when the run is paused on a Duo question when the question is answered from its card resolves the decision GitLab Duo opened for the question with the picked option | ⚠️ 2.4s (ceiling 6s) |\n| `ee/spec/frontend/integration/repository/code_owners_spec.js` | Code owners in the single repository app when the user can view branch rules when going to the directory of the file and opening another file shows the code owners of the new file | ⚠️ 2.1s (ceiling 6s) |\n\n</details>\n\n<details><summary>Full suite stats</summary>\n\n|  | Tests | Passed | Failed | Skipped | Suites | Test duration | CI job duration |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ✅ | 2081 | 2074 | 0 | 7 | 249 | 32m 39s | 23m 6s |\n\n</details>\n\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ⚠️ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19126850307) -- no JSON report found\n\n<!-- /section:rspec -->",
+            "createdAt": "2026-12-17T04:35:26Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eb009af8dcbe6064017034d70d2893fa859eb17f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507080405",
+            "body": "My comments are about when the merge request filter specs make their assertions, in the Duo panel inbox spec and the Sessions list spec.\n\nSince my last review, both fixture generators were fixed: the panel lookup and the no-match search now return their own recorded responses. In the inbox spec, the baseline and the wait on the can't-be-found hint are fixed. The checks that no request went out still run too early to catch a late refetch.\n\n**Previous findings**\n- **Fixed:** `ee/spec/frontend/fixtures/ai_duo_panel_integration.rb`: The panel generator now records `get_sessions_merge_request` and its missing variant, so `installDuoAIPanelHandlers` answers the lookup instead of the Sessions list chain.\n- **Fixed:** `ee/spec/frontend/fixtures/sessions_list_integration.rb`: The no-match fixture now records `search: 'abc'` with `in: ['TITLE']`, matching the app's request.\n- **Partially fixed:** `ee/spec/frontend/integration/ai_duo_panel/agent_session_inbox_spec.js`: The baseline and the wait on the can't-be-found hint are fixed, but the negative request checks still run before a refetch would be captured.",
+            "createdAt": "2026-12-17T04:57:07Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/33811bf1958044cd0a80ef05a7e70859c1ad81a0",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T06:20:49Z",
+      "resolvedBy": {
+        "username": "lindsey-shelton"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4507080360",
+            "body": "The baseline fixes the stale-read half of my earlier point, and waiting on `scope-hint` fixes the can't-be-found check. This negative check can still pass when the app does send `mergeRequestIid`. The hint renders in the same Vue flush that would issue the refetch, and MSW records the request a few ticks later. That means `requestVariablesSince` can return an empty list right after `waitForElement(findScopeHint)`. The same gap affects line 447, and lines 130 and 136 of `merge_request_filter_spec.js`, where an error alert from a wrongly sent request would also land late. `children_spec.js` drains the queue before its forbid check for this reason. Waiting for `window.pendingApolloRequests` to reach 0 before asserting, as `workplan_spec.js` does, would make these checks prove that no request went out.",
+            "createdAt": "2026-12-17T04:57:07Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 333,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/integration/ai_duo_panel/agent_session_inbox_spec.js",
+              "oldPath": "ee/spec/frontend/integration/ai_duo_panel/agent_session_inbox_spec.js",
+              "diffRefs": {
+                "baseSha": "3c52d2e2639ca661136cc8f37d9c0fb7c5379ec0",
+                "headSha": "a9a586aea612a8a9d35bc160528a80be57954366",
+                "startSha": "5753829a17430e48352d08307330e817f0358601"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/276abb64bbbc69e2796f808fa98a0f894f31da09",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T06:20:48Z",
+      "resolvedBy": {
+        "username": "lindsey-shelton"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4507080373",
+            "body": "`lists no sessions` can pass while `getAgentFlows` for `!8` is still loading. The lookup and the list query go out on the same tick. If the lookup answers first, the hint shows while `duo_agents_platform_index.vue` still renders the `loading-container` skeleton instead of `agent-flow-list`. In that state `findSessionTitles()` returns `[]` whatever the server sends back. Waiting for `loading-container` to disappear (for example with `waitForElementToBeNull`) before asserting would make the test check the rendered missing-merge-request response.",
+            "createdAt": "2026-12-17T04:57:07Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 100,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/integration/sessions_list/merge_request_filter_spec.js",
+              "oldPath": "ee/spec/frontend/integration/sessions_list/merge_request_filter_spec.js",
+              "diffRefs": {
+                "baseSha": "3c52d2e2639ca661136cc8f37d9c0fb7c5379ec0",
+                "headSha": "a9a586aea612a8a9d35bc160528a80be57954366",
+                "startSha": "5753829a17430e48352d08307330e817f0358601"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c40e609837ad5bd6b248db3c1823b593365fae18",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507080424",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T04:57:08Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5672f6ffa6038074e70d4542b4afe4b519078ea0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507439294",
+            "body": "aborted automatic add to merge train because the source branch was updated. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+            "createdAt": "2026-12-17T06:18:52Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/123aec8c866b3950087f01ed05205071922f4ff3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507439312",
+            "body": "added 1 commit\n\n<ul><li>4a814830e9231dd25001a6354428370120ab1fbb - Fix race conditions in Sessions MR filter integration tests</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2285572119&start_sha=50293a0459a18e00548043ec0cf2216f16fb126f)",
+            "createdAt": "2026-12-17T06:18:53Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/55bdaa9f713893c91c487bd8878ebcdd44bb0bfc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507439608",
+            "body": "started session [13581275](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13581275) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T06:18:57Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6d087fe8e16d43bec8c9321df8d475f883901160",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507439776",
+            "body": "unapproved this merge request",
+            "createdAt": "2026-12-17T06:18:59Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/08f19a3c8f49ccaac7920f19a9c6156f965ac6fa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507449808",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-17T06:21:07Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d4eff992d6039655c424feb71a4db7179bbe3afd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507474630",
+            "body": "completed session [13581275](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13581275)",
+            "createdAt": "2026-12-17T06:25:39Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b3f4ef27d88768466b05f0096e3075c1e9625b3c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507475182",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T06:25:45Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8cd4ee1262636aff4f5fd25f4b09221ab290db0c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507475275",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-17T06:25:47Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/42d81173c9d924ac1523f663bee5ba4af58a16f4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507555498",
+            "body": "My comments are about the new pending Apollo request wait in the merge request filter spec and the panel inbox spec.\n\nSince my last review, the panel fixtures now record `get_sessions_merge_request`. The `abc` search fixture now uses the title-only variables. The negative checks take a request baseline, and the setup waits for `loading-container` to go away. The pending Apollo request wait still runs in only some of the examples, so the error alert check in `merge_request_filter_spec.js` still runs without it.\n\n**Previous findings**\n- **Partially fixed:** `ee/spec/frontend/integration/ai_duo_panel/agent_session_inbox_spec.js`: The three merge request IID negative checks now wait for `pendingApolloRequests` to reach 0, but the error alert check in `merge_request_filter_spec.js` still runs without that wait.\n\n4 resolved threads are not listed.",
+            "createdAt": "2026-12-17T06:41:32Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b6559c631eeab0170882cedf65a6474030658560",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T15:45:21Z",
+      "resolvedBy": {
+        "username": "lindsey-shelton"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4507555437",
+            "body": "This fixes the request-count check, but the wait runs only inside this one example. `setupBeforeEach` and `beforeEach` run again for each `it`, so `does not show an error alert` (line 147) and `lists no sessions` (line 128) still check right after the hint renders. An alert or rows from a wrongly sent `getAgentFlows` request would land after those checks, so they pass anyway. The panel spec has the same gap: `lists no sessions` at line 448 of `agent_session_inbox_spec.js` runs without the wait added at line 455. Moving the `pendingApolloRequests` wait into the `beforeEach` (here after `waitForElement(findScopeHint)`, and likewise in the panel's `xyz` block) covers every example and keeps one copy of the comment.",
+            "createdAt": "2026-12-17T06:41:32Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 139,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/integration/sessions_list/merge_request_filter_spec.js",
+              "oldPath": "ee/spec/frontend/integration/sessions_list/merge_request_filter_spec.js",
+              "diffRefs": {
+                "baseSha": "3c52d2e2639ca661136cc8f37d9c0fb7c5379ec0",
+                "headSha": "4a814830e9231dd25001a6354428370120ab1fbb",
+                "startSha": "4d829d5481a17911a567be88d2beacf3a3d6297b"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4512098703",
+            "body": "changed this line in [version 26 of the diff](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2286843083&start_sha=4a814830e9231dd25001a6354428370120ab1fbb#869a3f650420697a5da8c827f3c32752bb6bbd55_139_135)",
+            "createdAt": "2026-12-17T15:13:39Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 139,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/integration/sessions_list/merge_request_filter_spec.js",
+              "oldPath": "ee/spec/frontend/integration/sessions_list/merge_request_filter_spec.js",
+              "diffRefs": {
+                "baseSha": "3c52d2e2639ca661136cc8f37d9c0fb7c5379ec0",
+                "headSha": "4a814830e9231dd25001a6354428370120ab1fbb",
+                "startSha": "4d829d5481a17911a567be88d2beacf3a3d6297b"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5ca7aa7834e6e85893904f708b06164deaf0b26c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507555509",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T06:41:33Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cabbeb0e3b1b135d356749a0614995bba6e6bf8c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512098756",
+            "body": "aborted automatic add to merge train because the source branch was updated. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+            "createdAt": "2026-12-17T15:13:40Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0b1078bc3e690d4ae4fcbe2ff93e4519c0323b91",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512098799",
+            "body": "added 1 commit\n\n<ul><li>a9a586aea612a8a9d35bc160528a80be57954366 - Fix race conditions in Sessions MR filter integration tests</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280582/diffs?diff_id=2286843083&start_sha=4a814830e9231dd25001a6354428370120ab1fbb)",
+            "createdAt": "2026-12-17T15:13:40Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f6b7e9bb957a1cbfbe6a35cac9130ce48b027531",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512099579",
+            "body": "started session [13620927](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13620927) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T15:13:44Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e478f89febfe473b0f136633beeebe36f2c1dc62",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512099979",
+            "body": "unapproved this merge request",
+            "createdAt": "2026-12-17T15:13:47Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4eda451a6fd30f55e053fa7c6d0700dbd9665363",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512171921",
+            "body": "completed session [13620927](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13620927)",
+            "createdAt": "2026-12-17T15:20:40Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/aaa278a9f3ddb03d9b8c16d4fbe4b4197a148f0e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512172750",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T15:20:44Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/890fc037c9843df3b5b0233ed59137ec4aee14a5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512172851",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-17T15:20:45Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3fdc85b1199acc9e55aab55f1fa245ad0fc982ea",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512297466",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, all six earlier threads are fixed, and none are still open.\n\n- `waitForApolloRequestsToSettle` reads the same `window.pendingApolloRequests` counter that every registered Apollo client feeds.\n- Each 'does not send a merge request IID' test checks only after the hint renders and requests settle.\n- The flag-off block boots in `setupBeforeEach` and opens suggestions in `beforeEach`, matching the documented convention.",
+            "createdAt": "2026-12-17T15:32:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fe810b77a1b8d047798347240abf476def14fe4e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512298922",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T15:32:17Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b82f200e197b5c11bebc192c25f693f546214596",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522425749",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-18T15:45:21Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d161c0a95e64635b79c76b6d31be16ed5ac2d7cd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522426196",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 23",
+            "createdAt": "2026-12-18T15:45:25Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/54853c242ec0f6af6801af19e1ccca91f761cc4e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522558226",
+            "body": "removed this merge request from the merge train because the pipeline did not succeed. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+            "createdAt": "2026-12-18T15:59:27Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8556ba5dc7e281e5a1963ba88784297542fa6d25",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523272181",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-18T17:23:13Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/95bb7684e570391ccd623c84b2ee31ab68705497",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523573009",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains)",
+            "createdAt": "2026-12-18T18:03:16Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/198aeee384bedfa26409304efdf7837f79c69ac9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523582787",
+            "body": "mentioned in commit 367311db0b03bc2d4b97b8462d2ff0816454d1ce",
+            "createdAt": "2026-12-18T18:04:26Z",
+            "system": true,
+            "author": {
+              "username": "lindsey-shelton",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c84125a6610ee255338ac65e08e54169f6a52d4e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4524613211",
+            "body": "mentioned in incident gitlab-org/quality/engineering-productivity/master-broken-incidents#33592",
+            "createdAt": "2026-12-18T20:11:28Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

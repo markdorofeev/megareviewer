@@ -1,0 +1,3110 @@
+{
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3355",
+  "title": "feat(oauth): support custom redirect URI for browser-based workspaces",
+  "description": "## Description\n\n### Problem\nThe OAuth flow fails in browser-based workspaces because the extension hardcodes a desktop protocol redirect URI (`vscode://gitlab.gitlab-workflow/authentication`) which is unavailable in browser environments.\n\n### Solution\nBased on the suggestions [in this comment](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/700#note_1338196071), the extension now uses the `vscode.env.asExternalUri` API and supports configurable OAuth parameters via environment variables:\n\n- `GITLAB_WORKFLOW_INSTANCE_URL` — required. The single GitLab instance the OAuth variables below apply to; other instances keep their configured or bundled OAuth clients.\n- `GITLAB_WORKFLOW_OAUTH_CLIENT_ID` — overrides the OAuth client ID for that instance, including the bundled `https://gitlab.com` client. When it replaces a configured client, a warning is logged at sign-in.\n- `GITLAB_WORKFLOW_OAUTH_REDIRECT_URI` — optional. The redirect URI of a proxy that forwards the OAuth redirect back to the editor; setting it enables proxy mode.\n\nIn proxy mode the extension encodes the workspace callback URI in the OAuth `state` parameter (base64url JSON with the anti-CSRF state and the callback URI), so the proxy can deliver the authorization code back to the correct workspace by forwarding `code` and `state=s`. The contract a proxy must follow — validate the callback URI before redirecting, forward only `code` and `state=s` — is documented in gitlab-org/gitlab!265525.\n\nEach account stores the OAuth client ID it was created with; token refresh uses that stored ID,\nfalling back to the currently configured client ID if the account has none. The proxy redirect\nURI is sent only with the authorization-code exchange, since GitLab does not check the redirect\nURI on refresh.\n\nWhen these environment variables are not set, the existing desktop OAuth flow (`vscode://` redirect) works unchanged.\n\n<!---\nThis MR needs to produce conventional commit(s) in the main branch.\nEnsure one of the following:\n- the MR title is a conventional commit message and the MR is set to squash\n- the MR is not set to squash and all MR commits have valid conventional commit messages\n\nDocs: https://gitlab.com/gitlab-org/gitlab-vscode-extension/blob/main/docs/developer/commits.md?plain=0#commit-conventions\n-->\n\n<!--- Describe your changes in detail -->\n\n\n\n## Related Issues\n\n<!--- This project only accepts merge requests related to open issues\nIf suggesting a new feature or change, please discuss it in an issue first\nIf fixing a bug, there should be an issue describing it with steps to reproduce -->\n\nResolves #700 \n\n## How has this been tested?\n\n<!--- Please describe in detail how you tested your changes. -->\n<!--- Include details of your testing environment, and the tests you ran to -->\n<!--- see how your change affects other areas of the code, etc. -->\n\n- [x] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide)\n  - No changes under `src/browser` or `src/common`; all changes are in `src/desktop`.\n- [x] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n  - Covered by integration tests: `oauth_flow.test.ts` (login URL, composite state, token exchange with the custom client, `supportsGitLabInstance`), `gitlab_service.test.ts` (token request body encoding), `token_exchange_service.test.ts` (refresh with the environment client).\n\n1. `GitLab` account => `Applications` => `Add new application`\n2. Set a name, the proxy `Redirect URI`, select `api` scope, unselect `Confidential`\n3. Set the environment variables before starting VS Code:\n   - `GITLAB_WORKFLOW_INSTANCE_URL=https://gitlab.com`\n   - `GITLAB_WORKFLOW_OAUTH_CLIENT_ID` — the application ID from step 1\n   - `GITLAB_WORKFLOW_OAUTH_REDIRECT_URI` — the proxy redirect URI from step 1\n4. Install the `GitLab` extension with the current MR changes: `F1` => `Install From VSIX` => select the `VSIX`\n5. Go to the `GitLab` panel => `Authenticate to GitLab instance` => `https://gitlab.com/` => `OAuth` => `Open` => `Authorize <App name>` => the proxy forwards the authorization code back to the workspace\n6. Check the GitLab panel (projects, MRs, issues load for the signed-in account)\n7. Without the environment variables, sign in with OAuth in a regular desktop VS Code and confirm the `vscode://` redirect flow still works\n\n\n## Screenshots (if appropriate)\n\n### What CHANGELOG entry will this MR create?\n\n<!--- What types of changes does your code introduce? Put an `x` in all the boxes that apply: -->\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feature: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] None - other non-user-facing changes",
+  "createdAt": "2026-09-18T20:21:35Z",
+  "mergedAt": "2026-12-07T22:27:32Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355",
+  "author": {
+    "username": "rnikiten"
+  },
+  "diffRefs": {
+    "baseSha": "2333ccb1861ff8c5a69e9c4408f5478d8f70cf98",
+    "headSha": "c7a4b1773d13ade5f14413d081de14231d816a1b",
+    "startSha": "2333ccb1861ff8c5a69e9c4408f5478d8f70cf98"
+  },
+  "diffStatsSummary": {
+    "additions": 540,
+    "deletions": 78,
+    "fileCount": 12
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "rcoleman-gitlab"
+      },
+      {
+        "username": "juhee.lee"
+      },
+      {
+        "username": "GitLabDuo"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "c7a4b1773d13ade5f14413d081de14231d816a1b",
+        "committedDate": "2026-11-10T11:59:46+02:00",
+        "authoredDate": "2026-11-10T11:59:46+02:00"
+      },
+      {
+        "sha": "b916285c1ed9b1a4d30e33ef725e6c5908dd5310",
+        "committedDate": "2026-11-10T11:23:12+02:00",
+        "authoredDate": "2026-11-04T11:11:39+02:00"
+      },
+      {
+        "sha": "6b0ddc5ac0aa7312f6538982d35eb93fd28bcd08",
+        "committedDate": "2026-11-10T11:23:12+02:00",
+        "authoredDate": "2026-11-04T11:10:15+02:00"
+      },
+      {
+        "sha": "b6fdf99539c0a1c95cc1c3c1cc4c7a31c0b17ece",
+        "committedDate": "2026-11-10T11:23:11+02:00",
+        "authoredDate": "2026-10-26T20:35:46+02:00"
+      },
+      {
+        "sha": "8f63ef07eced2b1233c4479aaf673862d6bd2bff",
+        "committedDate": "2026-11-10T11:23:11+02:00",
+        "authoredDate": "2026-10-26T20:23:42+02:00"
+      },
+      {
+        "sha": "686aec88541d41b83d1a403abf6f7ba5ad7316aa",
+        "committedDate": "2026-11-10T11:23:11+02:00",
+        "authoredDate": "2026-10-26T19:50:42+02:00"
+      },
+      {
+        "sha": "0c082cd6c5e31401555df32c8ebb05d17ae38728",
+        "committedDate": "2026-11-10T11:23:11+02:00",
+        "authoredDate": "2026-10-26T18:58:18+02:00"
+      },
+      {
+        "sha": "66fd189be4b6cbb4be262e21d97d129c95664ffe",
+        "committedDate": "2026-11-10T11:23:11+02:00",
+        "authoredDate": "2026-09-18T22:22:42+03:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/f9298b6acbcf9e1683382bb741e9df7e0501cde4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3862713002",
+            "body": "assigned to @rnikiten",
+            "createdAt": "2026-09-18T20:21:43Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6e47bc2d5fd55b6af8e9b3e9ec2bbefc5befe15e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3862713054",
+            "body": "<!-- triage-serverless ThankContribution -->\nThanks for your contribution to GitLab @rnikiten! :tada:\n\nDid you know about our [community forks](https://gitlab.com/gitlab-community/meta)?\nWorking from there will make your contribution process easier. Please check it out!\n\n* Request a review, help or apply labels by [clicking here](https://contributors.gitlab.com/manage-merge-request?projectId=5261717&mergeRequestIid=3355) or come say hi on [Discord](https://discord.gg/gitlab).\n* We welcome AI-generated contributions and offer [complimentary access to GitLab Duo](https://gitlab.com/gitlab-community/meta#gitlab-duo)!\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/thank_contribution.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*\n\n<!-- triage-serverless ContributionImpact -->\n<details>\n<summary markdown=\"span\">Contribution impact: Medium</summary>\n\n| Issue | Issue impact | Delivered |\n| --- | --- | --- |\n| https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/700+ | Medium | Full |\n</details>",
+            "createdAt": "2026-09-18T20:21:44Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a2d10f179c818d889801418017deba14907272ec",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3862779089",
+            "body": "changed the description",
+            "createdAt": "2026-09-18T20:28:57Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/131009ea9fbe42f434723c73aa835899913aa7a8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3862850935",
+            "body": "changed the description",
+            "createdAt": "2026-09-18T20:36:37Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a9265bf44783df774ba33dfe042a2c1ce5f4e870",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3862886523",
+            "body": "changed the description",
+            "createdAt": "2026-09-18T20:40:43Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5dc473c3a2a3a50cb0c5a445b279aa3733f2ef93",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3862892794",
+            "body": "marked the checklist item **feature:  New feature \\- a user\\-facing change which adds functionality \\- included in changelog** as completed",
+            "createdAt": "2026-09-18T20:41:25Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/141bdf35963bbe54375657f2edaf3590c19261e1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3862961741",
+            "body": "changed the description",
+            "createdAt": "2026-09-18T20:48:28Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/257e32d424477a26642915ad0bad4c7a804fa112",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3863056392",
+            "body": "changed the description",
+            "createdAt": "2026-09-18T20:58:57Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/adc82e885e5db652943d24b4ae5f5a33f9ff732b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3865850603",
+            "body": "added 1 commit\n\n<ul><li>428d027d - feat(oauth): support redirect proxy for browser-based workspaces</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2038755818&start_sha=932bc70256071b502bf34724e246f986341f443f)",
+            "createdAt": "2026-09-19T03:18:36Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6cd5249343e4f4b0d8f3a9d2d26f664b405aee75",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3865873897",
+            "body": "<p>changed title from <code class=\"idiff\">Draft: feat(oauth): support redirect <span class=\"idiff left right deletion\">proxy</span> for browser-based workspaces</code> to <code class=\"idiff\">Draft: feat(oauth): support <span class=\"idiff left addition\">custom </span>redirect <span class=\"idiff right addition\">URI</span> for browser-based workspaces</code></p>",
+            "createdAt": "2026-09-19T03:21:04Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d6bf102c6c1c80531834619d996c67e3d93b2ff2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3866004178",
+            "body": "added 1 commit\n\n<ul><li>4adb7b42 - feat(oauth): support custom redirect URI for browser-based workspaces</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2038768477&start_sha=428d027d4b37b46311b7feb9430f31b77c65249c)",
+            "createdAt": "2026-09-19T03:33:43Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f8f16b42bc993fcb8b9c05cbf358b09e36b45322",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3866042338",
+            "body": "added 1 commit\n\n<ul><li>86e4df7f - feat(oauth): support custom redirect URI for browser-based workspaces</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2038770672&start_sha=4adb7b42b43c60a4f56bfc84de0c73f054d20c6a)",
+            "createdAt": "2026-09-19T03:39:04Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/06c0fb1cd776b730688a071f866c42fab385cb11",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3866220354",
+            "body": "added 120 commits\n\n<ul><li>86e4df7f...aea4af85 - 119 commits from branch <code>gitlab-org:main</code></li><li>3a82cb93 - feat(oauth): support custom redirect URI for browser-based workspaces</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2038783129&start_sha=86e4df7f19d3f54307b7f60249d64313ff59272a)",
+            "createdAt": "2026-09-19T03:57:33Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/814703e371eef7bc96893d9d938932b4913f1ee5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3873615267",
+            "body": "We've attempted to automatically add labels to this merge request.\nFurther tweak labels using our [community merge request management UI](https://contributors.gitlab.com/manage-merge-request?projectId=5261717&mergeRequestIid=3355&action=label).\n\nTeam members, please indicate any mistakes by adding `/label ~\"automation:ml wrong\"`.\n\n<details><summary>View AI response JSON</summary>\n\n```json\n{\n  \"group\": {\n    \"existing\": null,\n    \"deduced\": \"group::remote development\",\n    \"confidence\": 72\n  },\n  \"category\": {\n    \"existing\": null,\n    \"deduced\": \"Category:Workspaces\",\n    \"confidence\": 72\n  },\n  \"type\": {\n    \"existing\": null,\n    \"deduced\": \"type::feature\",\n    \"confidence\": 95\n  },\n  \"subtype\": {\n    \"existing\": null,\n    \"deduced\": \"feature::addition\",\n    \"confidence\": 90\n  },\n  \"areas\": {\n    \"existing\": [],\n    \"deduced\": [\n      \"backend\",\n      \"frontend\"\n    ],\n    \"confidence\": 75\n  }\n}\n```\n</details>\n\n---\n\n[This message was generated automatically using AI](https://gitlab.com/gitlab-community/gitlab-org/quality/triage-ops/-/blob/master/policies/stages/report/community-contribution-report.yml).",
+            "createdAt": "2026-09-21T00:17:02Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/abb0ba0f0060e5860a7f761e08473ba149b15031",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3905103016",
+            "body": "added 14 commits\n\n<ul><li>3a82cb93...d30ff002 - 13 commits from branch <code>gitlab-org:main</code></li><li>9638347b - feat(oauth): support custom redirect URI for browser-based workspaces</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2054339901&start_sha=3a82cb9375fc84d1b4a78efa8ca4c8d8205c389c)",
+            "createdAt": "2026-09-25T14:56:37Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/840c40c8380da7909ca0defdf3b020f4e57d465f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3905521935",
+            "body": "changed the description",
+            "createdAt": "2026-09-25T15:52:01Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eaa5faaedc30ffe5899b1379e2c557a355aa7dd9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3905534973",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-09-25T15:53:10Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b8550c98011e39011eeacdd1425345902f2b8226",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3905535569",
+            "body": "<!-- triage-serverless AutomatedReviewRequestUx -->\nThanks for helping us improve the UX of GitLab. Your contribution is appreciated! We have pinged our UX team, so stay tuned for their feedback.\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/automated_review_request_ux.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+            "createdAt": "2026-09-25T15:53:15Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2430474cc018a7641ea40eaa5ad8fdf0d07ce4cf",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T21:54:24Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/3923996165",
+            "body": "@viktomas \nHello!\n\nIn the current MR I've applied your idea (thanks a lot!) from this discussion https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/700#note_1338196071 \n\nCould you please take a look and provide your feedback\n\nThanks in advance!",
+            "createdAt": "2026-09-29T13:50:58Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3924077726",
+            "body": "Thank you for showing the interest in the issue @rnikiten :bow: \n\nI'm not sure that the MR solves an issue that we still have. Did you have an issue logging in into VS Code?\n\n/cc @juhee.lee do you know who would be the best to answer? :pray:",
+            "createdAt": "2026-09-29T14:03:11Z",
+            "system": false,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3924113234",
+            "body": "The issue https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/700 is still actual for browser-based workspaces.\n\nI tested current MR changes and can confirm - it fixed the problem.",
+            "createdAt": "2026-09-29T14:08:29Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3942585176",
+            "body": "@juhee.lee   \nHello!  \nCould you take a look please :pray:\n\nWhen introduced environment variables are not set, the existing desktop OAuth flow works unchanged, so I believe it should be safe to have these changes.",
+            "createdAt": "2026-10-02T03:25:55Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3959269935",
+            "body": "@viktomas I looked through - this MR is the extension half of Che's new [OAuth redirect proxy](https://github.com/eclipse-che/che-server/pull/1070), and the login handshake lines up with Che's side. It adds an opt-in OAuth login path enabled by env vars, and the default login is unchanged.\n\nLooping in @erran and @tristan.read for a second opinion on the OAuth/proxy design :eyes:",
+            "createdAt": "2026-10-06T01:05:06Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3959270797",
+            "body": "Thanks for your patience @rnikiten :bow: \n\nSince this adds an opt-in OAuth login path, I've asked our AppSec team to review the design in a separate thread. I'll follow up with a full code review once they've weighed in, so you don't spend time on changes the design discussion might affect.",
+            "createdAt": "2026-10-06T01:05:29Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fe5c1c96a2e55a389472563dc11b56658c7d2d20",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T21:54:27Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/3959268767",
+            "body": "@gitlab-com/gl-security/product-security/appsec Requesting a security review of this community contribution. It changes the OAuth login flow of the VS Code extension.\n\n**What it does:** When `GITLAB_WORKFLOW_OAUTH_CLIENT_ID` and `GITLAB_WORKFLOW_OAUTH_REDIRECT_URI` are set, the extension logs in with a custom non-confidential (PKCE) OAuth app whose redirect URI is a server-side proxy. The workspace's callback URL travels in `state` as base64url JSON `{s: <csrf>, c: <callbackUrl>}`. The proxy forwards `code` and `state=s` to `c`. The only proxy implementation is Eclipse Che's `/api/oauth/ide-redirect` ([eclipse-che/che-server#1070](https://github.com/eclipse-che/che-server/pull/1070)).\n\n**Concern:** The flow's security now depends on the proxy checking `c`. A proxy that forwards to any `c` is an open redirector. An attacker could start the flow with their own PKCE verifier, the public client ID and `c` set to their server, then receive the victim's code and exchange it for an api-scoped token. Che checks `c` against the logged-in user's own DevWorkspace URLs.\n\n**Questions:**\n\n1. Is \"callback URL in `state`, checked by the proxy\" an acceptable design for the extension to support?\n2. If so, is documenting mandatory proxy requirements enough for non-Che implementers?\n3. Is anything else needed before merge?",
+            "createdAt": "2026-10-06T01:04:36Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3962394416",
+            "body": "Hey @cbonk \n\nWhen you have a minute, could you look into why `Duo Security Review` wasn't added as a reviewer on this MR?  :thank-you:",
+            "createdAt": "2026-10-06T12:05:47Z",
+            "system": false,
+            "author": {
+              "username": "rcoleman-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/08a25398a5921b65b9a9968c9a3b34316eea409b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3959268876",
+            "body": "\n@juhee.lee thank you for pinging AppSec. A team member will respond shortly.\n\nOur SLA for initial response is **2 days**.\n\nOur SLA for resolution is **5 days**.\n\nWant an automated security review of this MR? You can use **AppSec's Security MR Reviewer Flow**. In a new public comment, mention the service account for your top-level group:\n\n`@ai-appsec-security-mr-reviewer-gitlab-org`\n\nIf the service account doesn't exist or the mention doesn't trigger a review, your project isn't enabled yet. Maintainers can opt in by adding the project ID to [`flows/flow.yml`](https://gitlab.com/components/agents-and-flows/appsec-security-mr-reviewer/-/blob/main/flows/flow.yml?ref_type=heads). See the [AppSec Security MR Reviewer handbook page](https://handbook.gitlab.com/handbook/security/product-security/security-platforms-architecture/application-security/secure-code-review/automated-mr-reviewer/) for details.\n\n<details>\n<summary>Expand to view all current MRs and Issues pending AppSec action.</summary>\n\n```glql\ndisplay: table\ntitle: Issues in gitlab-org\nfields: title\nlimit: 100\nsort: updated desc\nquery: type = Issue and group = \"gitlab-org\" and label = ~\"AppSecResponseSLA::*\" and labels != (~\"AppSecSLA::ignore\", ~\"AppSecWorkflow::complete\", ~\"AppSecResponseSLA::completed-within-sla\" ) and state = opened\n```\n\n```glql\ndisplay: table\ntitle: MRs in gitlab-org\nfields: title\nlimit: 100\nsort: updated desc\nquery: type = MergeRequest and group = \"gitlab-org\" and label = ~\"AppSecResponseSLA::*\" and labels != (~\"AppSecSLA::ignore\", ~\"AppSecWorkflow::complete\", ~\"AppSecResponseSLA::completed-within-sla\" ) and state = opened\n```\n\n```glql\ndisplay: table\ntitle: Issues in gitlab-com\nfields: title\nlimit: 100\nsort: updated desc\nquery: type = Issue and group = \"gitlab-com\" and label = ~\"AppSecResponseSLA::*\" and labels != (~\"AppSecSLA::ignore\", ~\"AppSecWorkflow::complete\", ~\"AppSecResponseSLA::completed-within-sla\" ) and state = opened\n```\n\n```glql\ndisplay: table\ntitle: MRs in gitlab-com\nfields: title\nlimit: 100\nsort: updated desc\nquery: type = MergeRequest and group = \"gitlab-com\" and label = ~\"AppSecResponseSLA::*\" and labels != (~\"AppSecSLA::ignore\", ~\"AppSecWorkflow::complete\", ~\"AppSecResponseSLA::completed-within-sla\" ) and state = opened\n```\n</details>",
+            "createdAt": "2026-10-06T01:04:40Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/88b568a1645c7ed1fe6f05a06f4c85a314024ff0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3959270869",
+            "body": "requested review from @juhee.lee",
+            "createdAt": "2026-10-06T01:05:31Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ef4a29912239d86c1ea1a6c203ecd06f8fcd2a47",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3962369588",
+            "body": "requested review from @duo-security-review-gitlab-org",
+            "createdAt": "2026-10-06T12:02:10Z",
+            "system": true,
+            "author": {
+              "username": "rcoleman-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/744e4d1a3c78d482d0498660f70058aa8ffe59ae",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3962369692",
+            "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9073428\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-10-06T12:02:11Z",
+            "system": false,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d4464cc1c4683c8807adb118b524880366aa4bb9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3962369730",
+            "body": "started session [9073428](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9073428) triggered by @rcoleman-gitlab",
+            "createdAt": "2026-10-06T12:02:11Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/97fe42af94c349198605671ed15f735d6ace669c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3962371537",
+            "body": "<!-- appsec-response-sla-tracking-completed -->\nAppSec workflow has been updated. Updating response SLA tracking labels.",
+            "createdAt": "2026-10-06T12:02:28Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6f59cfc3f81620932d0431fb33e2ba984974afd4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3962410881",
+            "body": "requested changes",
+            "createdAt": "2026-10-06T12:07:50Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bf6b39fe8563c61c6e339d435318d83fe8426646",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3962413472",
+            "body": "completed session [9073428](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9073428)",
+            "createdAt": "2026-10-06T12:08:04Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5e78c46f3c15a719523fbf1eec88d5af3e94f691",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3966914661",
+            "body": "<!-- triage-ops plan-mr-review-nudge-juhee.lee info -->\n`juhee.lee` currently has 10 active review requests — response may be delayed.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-10-07T01:26:15Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8f72754be50342eb94ec240b4f4a8b2d66d7edb0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3981520250",
+            "body": "This merge request has been in progress for **3 days**.\n\nThe resolution SLA will be breached in 2 business days (2026-10-13).\n\nPlease prioritize completing the review or update the status if completed.",
+            "createdAt": "2026-10-09T00:26:35Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/45014e9f7f6e6e0cbae1fffbb54a9dfc5d9da20b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3988021871",
+            "body": ":warning:\n\n**URGENT**: This merge request has been in progress for **4 days**.\n\nThe resolution SLA will be breached in 1 business days (2026-10-13).\n\nPlease complete the review immediately or escalate if additional support is needed.",
+            "createdAt": "2026-10-10T00:25:32Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0f10b05467332aecf8295233598fcd42cc1b0d8a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4001372430",
+            "body": ":rotating_light: @vdesousa\n\n**SLA BREACH**: This merge request has been in progress for **5 days**.\n\nThe 5-day resolution SLA has been breached. This requires immediate attention and escalation.\n\ncc: @gitlab-com/gl-security/product-security/appsec",
+            "createdAt": "2026-10-13T00:29:41Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/336e8a84d712f77cf35c19002c1bee5f5bbbf396",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T21:54:35Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4025075022",
+            "body": "@rnikiten, there's some open review feedback, can you address it and request a new review? We'd love to help you get this moving again.\n\n\n\n- **Waiting on a review?** The best way to line one up is to [request a review on the contributor platform](https://contributors.gitlab.com/manage-merge-request?action=review&projectId=5261717&mergeRequestIid=3355). You can also comment `@gitlab-bot ready` (add `@username` to ask someone specific).\n- **Still working on it?** No rush. A quick comment or a new commit keeps it active.\n- **Stuck, or not sure what's next?** You can [ask for help](https://contributors.gitlab.com/manage-merge-request?action=help&projectId=5261717&mergeRequestIid=3355) or reach out on [Discord](https://discord.gg/gitlab). We're glad to help.\n- **Run out of time for it?** That's completely okay. Feel free to close it, and you can reopen it later whenever you want to pick it back up.\n\nIf we don't hear back for a while, we'll close it automatically just to keep the review queue tidy. Reopening is always one click away.\n\n*Maintainers: add the `automation:prevent-auto-close` label to keep this open. This is an automated nudge ([details](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations)); suggestions to [improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/tree/master/policies/community/hygiene/ping-inactive-author.yml) are welcome.*",
+            "createdAt": "2026-10-16T00:33:27Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4026715584",
+            "body": "@juhee.lee   \nHi!  \nThe bot says there's open review feedback, but as far as I understand we're still waiting for the AppSec review of the design (see the security review thread above) before the full code review.\n\nCould you please confirm that's the current state, or let me know if there's anything I should do on my side in the meantime? Happy to make any changes needed.\n\nThanks!",
+            "createdAt": "2026-10-16T07:31:32Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4054568974",
+            "body": "@rnikiten Thanks for your patience again. To answer your question: AppSec has reviewed this and I will review the security review feedbacks briefly before sharing it with you. This is now on my priority list for the week to get back to you.",
+            "createdAt": "2026-10-20T23:48:20Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4072607865",
+            "body": "@rnikiten Thanks for waiting! I checked each security finding against the code and Che's proxy (https://github.com/eclipse-che/che-server/pull/1070) and left comments on the diff. Comments tagged **security-review** come from AppSec's findings. The rest are from my own review, including a token refresh bug and a few smaller suggestions.\n\nOne AppSec finding I don't think needs a change is validating the `callbackUri` scheme in the extension. An attacker can build their own authorize URL and skip the extension entirely, so this check only works on the proxy. Che already enforces it: `https` only, no user info, fragments or encoded paths, and only URLs under the user's own workspaces.\n\nHappy to review again once these are in and request another review from the AppSec team :slight_smile:",
+            "createdAt": "2026-10-23T01:06:54Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4101511037",
+            "body": "Hi @juhee.lee!  \nAll the feedback is addressed now: the fixes are in da69cf03, 719ded30,\n5b0764be and f15b9a44.  \nThe documentation is in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265525.  \n\nCould you\ntake another look when you have a chance and request another review from the AppSec\nteam?  \nThanks again for the detailed review!",
+            "createdAt": "2026-10-27T18:02:28Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4155946850",
+            "body": "@rnikiten Thank you for addressing the changes :bow: I left one blocking comment and non-blocking ones related to the merge conflicts. Otherwise, nothing else from me and I will request review from the AppSec team.",
+            "createdAt": "2026-11-04T01:40:45Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4195409216",
+            "body": "Hi @rnikiten, quick update on the MR - we've requested a security review from the AppSec team and are waiting for it to complete. Once it's completed, I will follow up with you :thank-you:",
+            "createdAt": "2026-11-09T18:10:48Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4200732917",
+            "body": "Thank you for the update!",
+            "createdAt": "2026-11-10T11:10:25Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/99fee8083e18e28eae70bf8975e94f87cbc464f1",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-04T01:29:38Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4072607750",
+            "body": "**blocking(security-review): Limit the overrides to one instance**\n\n`GITLAB_WORKFLOW_OAUTH_CLIENT_ID` (and `GITLAB_WORKFLOW_OAUTH_REDIRECT_URI` above) apply to every instance the user signs in to, and silently replace the bundled gitlab.com and jihulab.com client IDs. Two problems with that:\n\n- `supportsGitLabInstance` now returns `true` for every instance, so OAuth is offered even where there's no OAuth app at all. Before this change, those instances went straight to the token login. Now the user picks OAuth and GitLab rejects the client ID.\n- Changing the variables from \"every instance\" to \"one instance\" after release would break Che setups that rely on the current behavior, so it's much cheaper to scope them before this ships.\n\nCould you scope them to one instance? The extension already reads `GITLAB_WORKFLOW_INSTANCE_URL` for signing in with `GITLAB_WORKFLOW_TOKEN` (`src/desktop/accounts/account_service.ts:38`), so reusing it avoids a new variable. It still needs to be able to replace the bundled gitlab.com ID, since that's what your test plan does and VS Code settings can't.\n\nOne way to do it is a single lookup in `src/desktop/utils/extension_configuration.ts`, next to `getAuthenticationConfiguration()`, which every client ID lookup already goes through:\n\n```ts\nexport interface OAuthClient {\n  clientId: string;\n  redirectUri: string;\n  viaProxy: boolean;\n}\n\nexport function getOAuthClient(instanceUrl: string): OAuthClient | undefined {\n  const {\n    GITLAB_WORKFLOW_INSTANCE_URL: envInstanceUrl,\n    GITLAB_WORKFLOW_OAUTH_CLIENT_ID: envClientId,\n    GITLAB_WORKFLOW_OAUTH_REDIRECT_URI: envProxyUri,\n  } = process.env;\n  if (envClientId && envInstanceUrl && removeTrailingSlash(envInstanceUrl) === instanceUrl) {\n    return {\n      clientId: envClientId,\n      redirectUri: envProxyUri || OAUTH_REDIRECT_URI,\n      viaProxy: Boolean(envProxyUri),\n    };\n  }\n  const clientId = getAuthenticationConfiguration().oauthClientIds[instanceUrl];\n  return clientId ? { clientId, redirectUri: OAUTH_REDIRECT_URI, viaProxy: false } : undefined;\n}\n```\n\nThen:\n\n- `createLoginUrl` calls it once and uses `viaProxy` instead of reading `process.env` itself.\n- `supportsGitLabInstance` becomes `getOAuthClient(url) !== undefined`.\n- `GitLabService.exchangeToken` takes the `OAuthClient` instead of a bare `clientId`, and sends its `redirectUri`.\n- `#refreshToken` in `token_exchange_service.ts` uses it too, which also fixes the refresh issue on `oauth_flow.ts:103`.\n- Log a warning at login when the env client replaces a bundled one, so the gitlab.com case isn't silent.\n- `getOAuthRedirectUri` and `getOAuthClientId` in `constants.ts` can go.\n\nHappy with a different shape if you prefer, as the token exchange all look up the client the Happy with a different shape if you prefer, as the token exchange all look up the client thesame way.\n\nDoes Che ever need more than one GitLab instance in a workspace? If so, we'd need per-instance variables instead, but those could be added later without breaking this.",
+            "createdAt": "2026-10-23T01:06:52Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 31,
+              "oldLine": null,
+              "newPath": "src/desktop/constants.ts",
+              "oldPath": "src/desktop/constants.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4098504470",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2141979982&start_sha=9638347b17af4867bd9b47a14cd26f6fdf56d22e#3f7d950232dc887d5dc257f81d3ae98450e8feeb_31_28)",
+            "createdAt": "2026-10-27T12:14:45Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 31,
+              "oldLine": null,
+              "newPath": "src/desktop/constants.ts",
+              "oldPath": "src/desktop/constants.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4098723303",
+            "body": "Hi @juhee.lee!\n\nDone in da69cf03 (plus extra `supportsGitLabInstance` coverage in f15b9a44) — I went\nwith exactly the shape you suggested, so the `GITLAB_WORKFLOW_OAUTH_*` variables now\napply only to the instance from `GITLAB_WORKFLOW_INSTANCE_URL`.\n\nOn multiple instances per workspace: let's go with a single instance for now — that\ncovers what the Che integration needs today. If there's ever a request for more than\none, I'm happy to work on per-instance variables later, as you suggested.\n\nThanks a lot for the detailed review!",
+            "createdAt": "2026-10-27T12:43:58Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 31,
+              "oldLine": null,
+              "newPath": "src/desktop/constants.ts",
+              "oldPath": "src/desktop/constants.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/68f61599a94fed6a26cfed8e24ea192372d45ab5",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-04T01:16:36Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4072607793",
+            "body": "**nit: one helper for proxy mode**\n\n`createLoginUrl` decides on proxy mode by reading `process.env` directly (`oauth_flow.ts:105`), while the URL comes from this helper. Something like `getOAuthProxyUri(): string | undefined` would keep both in one place, fit the rename suggested on `oauth_flow.ts:105`, and let `createLoginUrl` use a `const` instead of `let` and if/else.",
+            "createdAt": "2026-10-23T01:06:53Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 28,
+              "oldLine": null,
+              "newPath": "src/desktop/constants.ts",
+              "oldPath": "src/desktop/constants.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4098504486",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2141979982&start_sha=9638347b17af4867bd9b47a14cd26f6fdf56d22e#3f7d950232dc887d5dc257f81d3ae98450e8feeb_28_28)",
+            "createdAt": "2026-10-27T12:14:46Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 28,
+              "oldLine": null,
+              "newPath": "src/desktop/constants.ts",
+              "oldPath": "src/desktop/constants.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4098744266",
+            "body": "Done in 719ded30: proxy mode and its URI now come from one place — `getOAuthClient` returns\n`viaProxy` and `redirectUri` along with the client ID, so a separate helper wasn't needed.\n`createLoginUrl` no longer reads `process.env` and uses a `const` instead of `let` and\nif/else, and the \"custom redirect\" naming is now \"proxy\".",
+            "createdAt": "2026-10-27T12:46:27Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 28,
+              "oldLine": null,
+              "newPath": "src/desktop/constants.ts",
+              "oldPath": "src/desktop/constants.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1ac78ab4d92befd13108a228ba8b5c883ad6eacc",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-16T20:23:13Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4072607805",
+            "body": "**blocking: Refresh needs the same client ID**\n\nLogin looks up the client ID here, but `#refreshToken` in `src/desktop/gitlab/token_exchange_service.ts` still reads only `oauthClientIds`. The refresh token belongs to the custom client, so the first refresh fails: `invalid_grant` on gitlab.com, or the \"No OAuth client ID configured\" assertion on a self-managed instance. That only happens once the access token expires after about 2 hours, so a quick manual test won't catch it. Both should use the same lookup.",
+            "createdAt": "2026-10-23T01:06:53Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 103,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4098504514",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2141979982&start_sha=9638347b17af4867bd9b47a14cd26f6fdf56d22e#43e0f1b628737fec263c9ba0f90af9e0da4ab8de_103_114)",
+            "createdAt": "2026-10-27T12:14:46Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 103,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4098762332",
+            "body": "Fixed in da69cf03: `#refreshToken` now resolves the client through the same\n`getOAuthClient(instanceUrl)` lookup as login and passes it to `exchangeToken`, so a refresh\nuses the environment client ID and redirect URI. Covered in `token_exchange_service.test.ts`\nwith a refresh against the environment OAuth client.\n\nThanks for catching this — it would only have surfaced once the access token expired.",
+            "createdAt": "2026-10-27T12:48:53Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 103,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4155830053",
+            "body": "**blocking: Keep the stored client ID for refresh when you rebase**\n\n@rnikiten Thank you for the change! This fixed the refresh but since !3413, there's some conflicts. `main` saves `clientId` on the OAuth account at login and refreshes with it: `account.clientId || getOAuthClientId(instanceUrl)`. A refresh token only works with the app that issued it. Looking the client up from the env vars instead breaks refresh as soon as `GITLAB_WORKFLOW_OAUTH_CLIENT_ID` changes after login.\n\nWhen you rebase, can you please: \n\n- Keep `main`'s `#refreshToken`, and drop the test that refreshes with the environment client.\n- Keep saving `clientId` on the account.\n- Pass the proxy `redirectUri` only with the code exchange, for example on `AuthorizationCodeTokenExchangeParams`. GitLab doesn't check `redirect_uri` on a refresh, so `exchangeToken` can keep its `clientId: string` parameter.\n- Update the line in the description about token refresh.",
+            "createdAt": "2026-11-04T01:10:49Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 103,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4159395983",
+            "body": "Done in c4f03f8b and b1cc668e — I kept main's `#refreshToken` and the client ID stored on the\naccount, and dropped the env-refresh test. The proxy `redirectUri` now travels only with the\nauthorization-code exchange (`redirectUri` on `AuthorizationCodeTokenExchangeParams`); the\nrefresh request keeps sending the default desktop `redirect_uri`, same as main, since GitLab\ndoesn't check it on refresh. The MR description is updated accordingly.",
+            "createdAt": "2026-11-04T12:19:40Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 103,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4196624207",
+            "body": "**warning: Older OAuth accounts can fail to refresh after the env vars are set**\n\n@rnikiten Sorry, my previous suggestion in this thread was wrong and causes a regression.\n\nSomeone who:\n\n1. Signed in with OAuth on 7.3 or earlier. These accounts don't store `clientId`.\n2. Later sets `GITLAB_WORKFLOW_OAUTH_CLIENT_ID`, with `GITLAB_WORKFLOW_INSTANCE_URL` pointing at the same instance.\n\nWhen their access token expires, refresh sends the old refresh token with the new client ID. GitLab rejects it, and the account stops working until they sign in again. This contradicts the [docs](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265525/diffs#line_3d4d33673_A211) which it says **\"Each account stores the OAuth client ID it was created with. \\[...\\] If you change `GITLAB_WORKFLOW_OAUTH_CLIENT_ID`, existing accounts for that instance keep refreshing with their original client.\"**\n\nThe refresh fallback used to be `getOAuthClientId(instanceUrl)`, which only returned the configured or bundled client. I suggested `getOAuthClient(instanceUrl)?.clientId` instead, but that checks the env vars first. An account without a stored `clientId` was always signed in with the configured or bundled client, so the fallback should only look there.\n\n**Suggest fix:**\n\n```ts\nconst { getAuthenticationConfiguration } = await import('../utils/extension_configuration');\nconst clientId = account.clientId || getAuthenticationConfiguration().oauthClientIds[instanceUrl];\n```\n\n:warning: The assert message should go back to mentioning only `gitlab.authentication.oauthClientIds`, since setting the env vars no longer fixes a failed refresh. This undoes the change from [this thread](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355#note_4155934433), so please also drop the `GITLAB_WORKFLOW_OAUTH_CLIENT_ID` check at `token_exchange_service.test.ts:145`.\n\nPlease add a test for an account without `clientId` while the env vars are set.",
+            "createdAt": "2026-11-09T21:20:33Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 103,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4200715013",
+            "body": "Done in c7a4b177 — the refresh fallback is now `account.clientId ||\ngetAuthenticationConfiguration().oauthClientIds[instanceUrl]`, exactly as you suggested, and\nthe assert message is back to the settings-only wording from `main`. The\n`GITLAB_WORKFLOW_OAUTH_CLIENT_ID` line is dropped from the \"names the client ID setting\" test.\n\nI also added the requested test: an account without a stored `clientId` refreshes with the\nbundled client while the env vars point at the same instance — it fails against the previous\nfallback. The `warnIfOAuthClientOverridden` JSDoc no longer lists token refresh among\n`getOAuthClient` callers either.\n\nThanks for catching this!",
+            "createdAt": "2026-11-10T11:07:58Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 103,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6e1882f620b70b53f6f42f1610a6bf4ef337b233",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-04T01:16:41Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4072607809",
+            "body": "**blocking(security-review): Document the proxy contract**\n\nAny value here switches `state` to base64url JSON `{ s, c }`, so this variable only works behind a proxy that unwraps it. Please document both env vars and what a proxy must do. The extension's docs live in gitlab-org/gitlab (`doc/editor_extensions/visual_studio_code/setup.md`, next to \"Store tokens in environment variables\"), so this would be a separate MR there:\n\n- Check c before redirecting. Without this check, the proxy is an open redirect that leaks authorization codes.\n- Forward `code` and `state=s`, not the whole state.\n\nChe already does all of this. The docs are for anyone building another proxy.",
+            "createdAt": "2026-10-23T01:06:53Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 105,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4098504537",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2141979982&start_sha=9638347b17af4867bd9b47a14cd26f6fdf56d22e#43e0f1b628737fec263c9ba0f90af9e0da4ab8de_105_114)",
+            "createdAt": "2026-10-27T12:14:46Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 105,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4101480629",
+            "body": "Done in a separate MR, as you suggested: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265525. It documents both\nenvironment variables and the proxy contract — validating the callback URI before\nredirecting, and forwarding `code` and `state=s` to the callback URI.",
+            "createdAt": "2026-10-27T17:58:14Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 105,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5d9b4af1345b29b1e7ab4dd68bff16786a221de0",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-04T01:16:44Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4072607826",
+            "body": "**blocking(security-review): Encode the token request body**\n\nNow that `redirect_uri` can be any URL, joining raw strings breaks on values containing `&`, `+` or `%`. \n\nChe's URL happens to be safe, but now that the value is configurable, the body should handle any value before this ships. `URLSearchParams` does, and `createAuthUrl` already uses it:\n\n```suggestion:-2+12\n    const grantTypeParams: Record<string, string> =\n      params.grantType === 'authorization_code'\n        ? { code: params.code, code_verifier: params.codeVerifier }\n        : { refresh_token: params.refreshToken };\n    const response = await apiClient.crossFetch(`${params.instanceUrl}/oauth/token`, {\n      method: 'POST',\n      headers: {\n        'Content-Type': 'application/x-www-form-urlencoded',\n      },\n      body: new URLSearchParams({\n        client_id: clientId,\n        redirect_uri: getOAuthRedirectUri(),\n        grant_type: params.grantType,\n        ...grantTypeParams,\n      }).toString(),\n```",
+            "createdAt": "2026-10-23T01:06:53Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 962,
+              "oldLine": null,
+              "newPath": "src/desktop/gitlab/gitlab_service.ts",
+              "oldPath": "src/desktop/gitlab/gitlab_service.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4098504557",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2141979982&start_sha=9638347b17af4867bd9b47a14cd26f6fdf56d22e#33c3f1812468ae6db8d99eb22aaa1f1d62ddb46d_962_987)",
+            "createdAt": "2026-10-27T12:14:46Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 962,
+              "oldLine": null,
+              "newPath": "src/desktop/gitlab/gitlab_service.ts",
+              "oldPath": "src/desktop/gitlab/gitlab_service.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4098803812",
+            "body": "Done in 5b0764be: the token request body is now built with `URLSearchParams`, as you\nsuggested — adapted to the `OAuthClient` that `exchangeToken` receives. Covered by a test\nthat a redirect URI containing `&`, `+` and `%` round-trips through the request body.",
+            "createdAt": "2026-10-27T12:54:34Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 962,
+              "oldLine": null,
+              "newPath": "src/desktop/gitlab/gitlab_service.ts",
+              "oldPath": "src/desktop/gitlab/gitlab_service.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/94df5edebc6d7d7174bc6260c661135bbfcf83a3",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-16T20:13:39Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4072607842",
+            "body": "**suggestion: Cover the token exchange and refresh in custom mode**\n\nThese tests check the authorize URL, but not what happens after it. Could you add:\n\n- an assertion that `GitLabService.exchangeToken` gets `CUSTOM_CLIENT_ID`. It's mocked, so `toHaveBeenCalledWith(expect.anything(), CUSTOM_CLIENT_ID)` is enough.\n- a `gitlab_service.test.ts` case where the env var sets `redirect_uri` in the token request body\n- a `supportsGitLabInstance` case with `GITLAB_WORKFLOW_OAUTH_CLIENT_ID` set\n- a `token_exchange_service.test.ts` case for refresh with the env client ID. This would have caught the refresh issue.",
+            "createdAt": "2026-10-23T01:06:54Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 346,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.test.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.test.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4098504577",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2141979982&start_sha=9638347b17af4867bd9b47a14cd26f6fdf56d22e#3e12bc3020f958edf5f80ee46c772d4af8e467dd_346_372)",
+            "createdAt": "2026-10-27T12:14:46Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 346,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.test.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.test.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4098831370",
+            "body": "All four are covered now:\n\n- `oauth_flow.test.ts` asserts `exchangeToken` receives the custom client (adapted to the\n  `OAuthClient` object it takes now);\n- `gitlab_service.test.ts` covers the custom `redirect_uri` in the token request body\n  (5b0764be);\n- `oauth_flow.test.ts` has `supportsGitLabInstance` cases with the environment client,\n  including `false` for an unconfigured instance (f15b9a44);\n- `token_exchange_service.test.ts` covers a refresh with the environment client\n  (da69cf03).",
+            "createdAt": "2026-10-27T12:58:22Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 346,
+              "oldLine": null,
+              "newPath": "src/desktop/accounts/auth_flows/oauth_flow.test.ts",
+              "oldPath": "src/desktop/accounts/auth_flows/oauth_flow.test.ts",
+              "diffRefs": {
+                "baseSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+                "headSha": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+                "startSha": "d30ff002256fb7fc6ba0f45878e4630a0889c790"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/daf3bd210dccdf25396057a9edfd0828156aad33",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4072607897",
+            "body": "requested changes",
+            "createdAt": "2026-10-23T01:06:55Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/89045d5cb7a02b309c88b1aa1a99e2d88af173b5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4098504636",
+            "body": "added 131 commits\n\n<ul><li>9638347b17af4867bd9b47a14cd26f6fdf56d22e...da071e07340036c57d8bb50a96c01f81c18edac3 - 126 commits from branch <code>gitlab-org:main</code></li><li>082b2a9e371cc8ec59a1d3cb93d2aef5267519d1 - feat(oauth): support custom redirect URI for browser-based workspaces</li><li>da69cf037935c81359eda3a976f2924dee9a1df8 - fix(oauth): scope OAuth env overrides to GITLAB_WORKFLOW_INSTANCE_URL</li><li>719ded30ccbd79d49f5c8e8f3188a96f0af0fa1e - refactor(oauth): use proxy-mode naming and a const state in createLoginUrl</li><li>5b0764beea55ee9451654ff5236bd1e2cfe45ea5 - fix(oauth): URL-encode the token exchange request body</li><li>f15b9a44b5bdc696dddc72d63e12f43ee153f8d9 - test(oauth): cover supportsGitLabInstance with the environment OAuth client</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2141979982&start_sha=9638347b17af4867bd9b47a14cd26f6fdf56d22e)",
+            "createdAt": "2026-10-27T12:14:47Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cf2aa1061cc4863d70805f2505e9c14913b19160",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4100236984",
+            "body": "mentioned in commit rnikiten/gitlab@a4f0317065fad291e0520970c7e6820009b6fce7",
+            "createdAt": "2026-10-27T15:34:36Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/079e96909bc855335a817fef6f16734fc9608b1a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4100367128",
+            "body": "mentioned in merge request gitlab!265525",
+            "createdAt": "2026-10-27T15:47:35Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/74184e60fbb75a18291f026e4c2b95c32dd3c68b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4101525583",
+            "body": "requested review from @juhee.lee",
+            "createdAt": "2026-10-27T18:04:20Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d330b823c89c5ccf12f7c8580207bf93cf889917",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4101692679",
+            "body": "changed the description",
+            "createdAt": "2026-10-27T18:27:32Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/da7d97cd38c91b62e3b4bfb23da8a5de0c439cee",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4110689882",
+            "body": "<!-- triage-ops plan-mr-review-nudge-juhee.lee info -->\n`juhee.lee` currently has 9 active review requests — response may be delayed.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-10-28T18:57:35Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/86bba864f156d56a240fd7dc11551a7c202d895e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4143049003",
+            "body": "requested review from @duo-security-review-gitlab-org",
+            "createdAt": "2026-11-02T17:50:54Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/10b8463c65aabecd828aee101acd2e774e50cec8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4143049180",
+            "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10468333\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-11-02T17:50:54Z",
+            "system": false,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a76ef6469ae5af1ee91749ed89c348c38734a371",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4143049304",
+            "body": "started session [10468333](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10468333) triggered by @juhee.lee",
+            "createdAt": "2026-11-02T17:50:55Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/86ef127ee5468fda4cdd01291ad6431dc4780b6d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4143121486",
+            "body": "requested changes",
+            "createdAt": "2026-11-02T17:57:29Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0cc99c136a729943852b3d137b8e0ac92a76c1ba",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4143123623",
+            "body": "completed session [10468333](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10468333)",
+            "createdAt": "2026-11-02T17:57:48Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/537c851ecb882ad4affa59bc5c0b7cb22b54b9b3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155825080",
+            "body": "requested review from @duo-security-review-gitlab-org",
+            "createdAt": "2026-11-04T01:09:34Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6dc0d07f13f4d09c9f0955745817462089f927e4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155825104",
+            "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10580497\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-11-04T01:09:34Z",
+            "system": false,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a0ee6e5bb935468ac940ac9697c6b431ff9be156",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155825128",
+            "body": "started session [10580497](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10580497) triggered by @juhee.lee",
+            "createdAt": "2026-11-04T01:09:34Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8014bc9533992246fb5caec5badfaa6e371e2c54",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155830406",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-11-04T01:10:55Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2dc0af17dfc50d97aa454607a6cecbb8e84e2677",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155849258",
+            "body": "requested changes",
+            "createdAt": "2026-11-04T01:14:49Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9b3e9157a5a94800ca18413ee88e7b4e9b386ff2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155851067",
+            "body": "completed session [10580497](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10580497)",
+            "createdAt": "2026-11-04T01:15:00Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/778d45ee950fed7aca981d6c7a2cae9626a97a88",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155934493",
+            "body": "I verified the new `GITLAB_WORKFLOW_OAUTH_*` environment-variable mechanism, the proxy composite-state handshake, and the switch to `URLSearchParams` for the token-exchange body, and the implementation is correct and well covered by tests (`getOAuthClient`, `warnIfOAuthClientOverridden`, the proxy login URL, and the state round-trip in `oauth_flow.test.ts`). The body-encoding change also fixes a real bug where a redirect URI containing `&`/`%` would have corrupted the old manually-concatenated form body, and the new test for that case confirms it. The two points I found are both low-confidence and minor: the token-refresh failure message doesn't mention the new environment-variable configuration path, and resolving the OAuth client fresh at refresh time (rather than persisting what was used at login) is an explicitly-acknowledged design tradeoff that could cause silent refresh failures if the environment variables aren't kept stable, worth a short confirmation from the author.",
+            "createdAt": "2026-11-04T01:36:55Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ff3a695617d0e7c859800a4a6f03adeb2467b75d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T21:54:42Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4155934433",
+            "body": "This assertion now fires whenever `getOAuthClient` returns `undefined`, which can also happen when `GITLAB_WORKFLOW_INSTANCE_URL`/`GITLAB_WORKFLOW_OAUTH_CLIENT_ID` were set during login but are missing or point elsewhere at refresh time (e.g. VS Code restarted without the environment variables). The message only tells the user to configure `gitlab.authentication.oauthClientIds`, so a user who relied on the environment variables gets misleading guidance. Should this message also mention the `GITLAB_WORKFLOW_OAUTH_CLIENT_ID`/`GITLAB_WORKFLOW_INSTANCE_URL` variables as an alternative?",
+            "createdAt": "2026-11-04T01:36:55Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 70,
+              "oldLine": 70,
+              "newPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "oldPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "f15b9a44b5bdc696dddc72d63e12f43ee153f8d9",
+                "startSha": "da071e07340036c57d8bb50a96c01f81c18edac3"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4159142374",
+            "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2169347626&start_sha=f15b9a44b5bdc696dddc72d63e12f43ee153f8d9#fc26fcf6a17f81c7c702d8e9e79ccdf2b61f6c1e_70_69)",
+            "createdAt": "2026-11-04T11:45:43Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 70,
+              "oldLine": 70,
+              "newPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "oldPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "f15b9a44b5bdc696dddc72d63e12f43ee153f8d9",
+                "startSha": "da071e07340036c57d8bb50a96c01f81c18edac3"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4159519053",
+            "body": "Done in b1cc668e — the message now names `GITLAB_WORKFLOW_OAUTH_CLIENT_ID` and\n`GITLAB_WORKFLOW_INSTANCE_URL` next to the `gitlab.authentication.oauthClientIds` setting.",
+            "createdAt": "2026-11-04T12:36:02Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 70,
+              "oldLine": 70,
+              "newPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "oldPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "f15b9a44b5bdc696dddc72d63e12f43ee153f8d9",
+                "startSha": "da071e07340036c57d8bb50a96c01f81c18edac3"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4200726214",
+            "body": "Follow-up: c7a4b177 reverts the message back to the settings-only wording. With Juhee's\nrefresh-fallback fix (the `#refreshToken` thread), the env vars can no longer fix a failed\nrefresh, so they should not be in the message.",
+            "createdAt": "2026-11-10T11:09:29Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 73,
+              "oldLine": 70,
+              "newPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "oldPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "diffRefs": {
+                "baseSha": "2333ccb1861ff8c5a69e9c4408f5478d8f70cf98",
+                "headSha": "c7a4b1773d13ade5f14413d081de14231d816a1b",
+                "startSha": "2333ccb1861ff8c5a69e9c4408f5478d8f70cf98"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6eceae0aa4c36cce10334bd3261144808d8f1689",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155934528",
+            "body": "requested changes",
+            "createdAt": "2026-11-04T01:36:57Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/26e7a6035776fc5e5fb628204252b766eade42da",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T21:54:44Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4155945030",
+            "body": "**suggestion: Reuse `environment_configuration.ts` when you rebase**\n\n`main` now reads `GITLAB_WORKFLOW_INSTANCE_URL` in `src/desktop/utils/environment_configuration.ts` (from !3413). It trims the values, because values from secret mounts often end with a newline.\n\nIf this function reads `process.env` directly, a trailing newline in `GITLAB_WORKFLOW_INSTANCE_URL` would match the token account but not the OAuth override. The login would then fall back to the `vscode://` redirect, which does not work in a browser workspace.\n\nCould you read the three variables through that file, for example with a `getEnvWorkflowOAuthClient()` next to `getEnvCredentials`?",
+            "createdAt": "2026-11-04T01:40:07Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 63,
+              "oldLine": null,
+              "newPath": "src/desktop/utils/extension_configuration.ts",
+              "oldPath": "src/desktop/utils/extension_configuration.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "f15b9a44b5bdc696dddc72d63e12f43ee153f8d9",
+                "startSha": "da071e07340036c57d8bb50a96c01f81c18edac3"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4159142395",
+            "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2169347626&start_sha=f15b9a44b5bdc696dddc72d63e12f43ee153f8d9#b8550fc342a3a0bc537ef991c9eb8cc992725a35_63_59)",
+            "createdAt": "2026-11-04T11:45:43Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 63,
+              "oldLine": null,
+              "newPath": "src/desktop/utils/extension_configuration.ts",
+              "oldPath": "src/desktop/utils/extension_configuration.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "f15b9a44b5bdc696dddc72d63e12f43ee153f8d9",
+                "startSha": "da071e07340036c57d8bb50a96c01f81c18edac3"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4159488703",
+            "body": "Done in 2ae64f29 — the variables are now read through `environment_configuration.ts`\n(`getEnvWorkflowOAuthClient()` next to `getEnvCredentials`), so they get trimmed like the other\n`GITLAB_WORKFLOW_*` variables, and both the unit and e2e setups clear them now.",
+            "createdAt": "2026-11-04T12:31:55Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 63,
+              "oldLine": null,
+              "newPath": "src/desktop/utils/extension_configuration.ts",
+              "oldPath": "src/desktop/utils/extension_configuration.ts",
+              "diffRefs": {
+                "baseSha": "da071e07340036c57d8bb50a96c01f81c18edac3",
+                "headSha": "f15b9a44b5bdc696dddc72d63e12f43ee153f8d9",
+                "startSha": "da071e07340036c57d8bb50a96c01f81c18edac3"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/75a6cce2240ef03643f9c542d40f999ce0949688",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-05T20:44:04Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4155945054",
+            "body": "**nit: Replace `getOAuthClientId` after the rebase**\n\n`main` added `src/desktop/utils/get_oauth_client_id.ts` in !3476. After the rebase it would only serve the refresh fallback (`account.clientId || getOAuthClientId(instanceUrl)`). `getOAuthClient(instanceUrl)?.clientId` covers that, so the file and its import in `oauth_flow.ts` can go, leaving a single lookup for login, `supportsGitLabInstance` and refresh.",
+            "createdAt": "2026-11-04T01:40:07Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 58,
+              "oldLine": null,
+              "newPath": "src/desktop/utils/extension_configuration.ts",
+              "oldPath": "src/desktop/utils/extension_configuration.ts",
+              "diffRefs": {
+                "baseSha": "2333ccb1861ff8c5a69e9c4408f5478d8f70cf98",
+                "headSha": "c7a4b1773d13ade5f14413d081de14231d816a1b",
+                "startSha": "2333ccb1861ff8c5a69e9c4408f5478d8f70cf98"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4159493675",
+            "body": "Done in b1cc668e — `get_oauth_client_id.ts` is removed; the refresh fallback is\n`account.clientId || getOAuthClient(instanceUrl)?.clientId`. The assert message now also names\n`GITLAB_WORKFLOW_OAUTH_CLIENT_ID`/`GITLAB_WORKFLOW_INSTANCE_URL`, which covers the AppSec note\non the message as well.",
+            "createdAt": "2026-11-04T12:32:40Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 58,
+              "oldLine": null,
+              "newPath": "src/desktop/utils/extension_configuration.ts",
+              "oldPath": "src/desktop/utils/extension_configuration.ts",
+              "diffRefs": {
+                "baseSha": "2333ccb1861ff8c5a69e9c4408f5478d8f70cf98",
+                "headSha": "c7a4b1773d13ade5f14413d081de14231d816a1b",
+                "startSha": "2333ccb1861ff8c5a69e9c4408f5478d8f70cf98"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d1eea9f2d397fc18d7dfd47f01c3c964af21e043",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155945072",
+            "body": "requested changes",
+            "createdAt": "2026-11-04T01:40:08Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/541734c781d4def1b1a74ca49df07aa5a83921b0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4159142449",
+            "body": "added 61 commits\n\n<ul><li>f15b9a44b5bdc696dddc72d63e12f43ee153f8d9...c7e4a8a6d67c9eb7fb82a40988b1aa4f50e85607 - 54 commits from branch <code>gitlab-org:main</code></li><li>f214d80e90e7e5cf8c0f74d60408814df4016b40 - feat(oauth): support custom redirect URI for browser-based workspaces</li><li>c4f03f8b34a6ea2b6dcceb322ffd88dfc7a31dcf - fix(oauth): scope OAuth env overrides to GITLAB_WORKFLOW_INSTANCE_URL</li><li>9ab44f6b2db168815348779532915b51b77078f2 - refactor(oauth): use proxy-mode naming and a const state in createLoginUrl</li><li>b94d151390d0f0ba8eb260b9a3a6d4bb01bf4187 - fix(oauth): URL-encode the token exchange request body</li><li>46347cbdd8fe1edb32f0431163cbdb25ae861732 - test(oauth): cover supportsGitLabInstance with the environment OAuth client</li><li>2ae64f291a2b26b9a71985470c84fd56a46e06fe - fix(oauth): trim the OAuth environment variables</li><li>b1cc668e32aaf798a45fcbac46c39c5236020fee - refactor(oauth): replace getOAuthClientId with getOAuthClient in refresh</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2169347626&start_sha=f15b9a44b5bdc696dddc72d63e12f43ee153f8d9)",
+            "createdAt": "2026-11-04T11:45:44Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a7b610d05d1f2a57440669ab78267158a009c108",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4159382802",
+            "body": "changed the description",
+            "createdAt": "2026-11-04T12:18:23Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a080bd72ead1d3bc4330dd9141ddc5617f4a27f1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4159501694",
+            "body": "requested review from @juhee.lee",
+            "createdAt": "2026-11-04T12:33:42Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8c49b26912e1ae347f08b89f7209465ab9833425",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4159908892",
+            "body": "mentioned in commit rnikiten/gitlab@4f0f08e5a6de8c3774f48b6ce1f77105d5b6a2eb",
+            "createdAt": "2026-11-04T13:26:47Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/339139fc48d9feafcf0a4c7251de6c11eef5c694",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4169253193",
+            "body": "<!-- triage-ops plan-mr-review-nudge-juhee.lee info -->\n`juhee.lee` currently has 10 active review requests — response may be delayed.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-11-05T13:35:09Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a75196dce7122739bfd1c1549aeff6fb6032a26d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4171283256",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-11-05T17:26:00Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9a70c972f73b89f5c575c022fb745a1e7283bcea",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4171320863",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- Token exchange body now uses URLSearchParams, and the refresh path keeps the desktop redirect URI, matching GitLab's refresh behavior.\n- Proxy mode resolves the callback via asExternalUri before opening the URL, so a failure there leaves no request in progress.\n- Env client override is scoped to GITLAB_WORKFLOW_INSTANCE_URL, and refresh prefers the account's stored client ID, so existing accounts are unaffected.",
+            "createdAt": "2026-11-05T17:30:05Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7e3ff950a2e66fd26dd1295a570a4fc88bb4f685",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4171320987",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-05T17:30:06Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e3df4180eaddcd37ffa9581eb52b9653ea02b6d3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4171503870",
+            "body": "requested review from @rcoleman-gitlab",
+            "createdAt": "2026-11-05T17:55:43Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fc96ce7cdae3338a0301a46fd7a97773109ab0bd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4172558101",
+            "body": "requested review from @duo-security-review-gitlab-org",
+            "createdAt": "2026-11-05T20:15:23Z",
+            "system": true,
+            "author": {
+              "username": "rcoleman-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fff3089b6247e9c27f38fdf74e53fedcd5fb34dc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4172558138",
+            "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10744535\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-11-05T20:15:24Z",
+            "system": false,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0ce814083ded7deb6e47a8632a8848d4ae1c7a6f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4172558166",
+            "body": "started session [10744535](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10744535) triggered by @rcoleman-gitlab",
+            "createdAt": "2026-11-05T20:15:24Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/944321e146b19710b2be22f3e326408bde15c7b2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4172601262",
+            "body": "left review comments",
+            "createdAt": "2026-11-05T20:21:42Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0494310bdf75581b0fb09b6a0916e124fd2ea651",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4172602296",
+            "body": "completed session [10744535](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10744535)",
+            "createdAt": "2026-11-05T20:21:52Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/310c59c80fcdcbf136e0ea05b23300cfd173b069",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4200178337",
+            "body": "added 49 commits\n\n<ul><li>b1cc668e32aaf798a45fcbac46c39c5236020fee...2333ccb1861ff8c5a69e9c4408f5478d8f70cf98 - 41 commits from branch <code>gitlab-org:main</code></li><li>66fd189be4b6cbb4be262e21d97d129c95664ffe - feat(oauth): support custom redirect URI for browser-based workspaces</li><li>0c082cd6c5e31401555df32c8ebb05d17ae38728 - fix(oauth): scope OAuth env overrides to GITLAB_WORKFLOW_INSTANCE_URL</li><li>686aec88541d41b83d1a403abf6f7ba5ad7316aa - refactor(oauth): use proxy-mode naming and a const state in createLoginUrl</li><li>8f63ef07eced2b1233c4479aaf673862d6bd2bff - fix(oauth): URL-encode the token exchange request body</li><li>b6fdf99539c0a1c95cc1c3c1cc4c7a31c0b17ece - test(oauth): cover supportsGitLabInstance with the environment OAuth client</li><li>6b0ddc5ac0aa7312f6538982d35eb93fd28bcd08 - fix(oauth): trim the OAuth environment variables</li><li>b916285c1ed9b1a4d30e33ef725e6c5908dd5310 - refactor(oauth): replace getOAuthClientId with getOAuthClient in refresh</li><li>c7a4b1773d13ade5f14413d081de14231d816a1b - fix(oauth): keep the env client out of the token refresh fallback</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3355/diffs?diff_id=2188299191&start_sha=b1cc668e32aaf798a45fcbac46c39c5236020fee)",
+            "createdAt": "2026-11-10T10:00:14Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d6e84a0ba31da11d134c4236b3ed9713b56324a9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4205573151",
+            "body": "requested review from @duo-security-review-gitlab-org",
+            "createdAt": "2026-11-10T21:04:33Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/af95931845da963b75bca9adba67c20310cc58fc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4205573191",
+            "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/11035614\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-11-10T21:04:33Z",
+            "system": false,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2f8c726974bdf7c67a089acd34526d4300007273",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4205573235",
+            "body": "started session [11035614](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/11035614) triggered by @juhee.lee",
+            "createdAt": "2026-11-10T21:04:34Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/713f492c5fb04a226f8822b1cf9bed8f00ed24d9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4205611681",
+            "body": "left review comments",
+            "createdAt": "2026-11-10T21:10:16Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2df19ff5a6b4505294be0118a8e801fbced46db9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4205613096",
+            "body": "completed session [11035614](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/11035614)",
+            "createdAt": "2026-11-10T21:10:27Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a45e81a8d4b30632318b4731be7f270c64e441a8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4218348170",
+            "body": "requested review from @juhee.lee",
+            "createdAt": "2026-11-12T10:53:53Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/18c0dd61e184147eb328df8f621f0ff3611ccdcb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4227820546",
+            "body": "<!-- triage-ops plan-mr-review-nudge-juhee.lee info -->\n`juhee.lee` currently has 6 active review requests — response may be delayed. Consider reassigning to a different reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-11-13T11:31:38Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/308674f25fe61e36296861c12d80bf9281e6f920",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4248148004",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-16T20:23:21Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/54b0ff32065306bec69fa17c1d804c9642c09bca",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T21:54:51Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4248177556",
+            "body": "Hi @rcoleman-gitlab, wondering if you had a chance to do the security review on this MR :slight_smile: Duo Security Review has ran on the current head and approved.",
+            "createdAt": "2026-11-16T20:27:52Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4327314108",
+            "body": "@rcoleman-gitlab Checking in again to see if you have capacity to finish reviewing this MR. Since you started on it earlier, I'd love to get your final sign-off or if you're stretched, please feel free to reassign it to another security reviewer :bow:",
+            "createdAt": "2026-11-26T00:18:15Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4379027956",
+            "body": "Hey @juhee.lee \n\nApproving now.  Apologies for my delay!",
+            "createdAt": "2026-12-02T17:41:51Z",
+            "system": false,
+            "author": {
+              "username": "rcoleman-gitlab",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4389355096",
+            "body": "@rcoleman-gitlab Thank you for the review!",
+            "createdAt": "2026-12-03T17:29:29Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/67c66c1394ae52b75e9db0105741c4d0612cf9b0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4265299773",
+            "body": "requested review from @rcoleman-gitlab",
+            "createdAt": "2026-11-18T14:07:48Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/10d2607b9631b2b09008da4ad516434e5c4b29fb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4276177447",
+            "body": "<!-- triage-ops plan-mr-review-nudge-rcoleman-gitlab info -->\n`rcoleman-gitlab` currently has 11 active review requests — response may be delayed. Consider reassigning to a different reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-11-19T14:39:41Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c9d4598521fb8fb05c41c65695049d08b9194981",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4327299873",
+            "body": "started session [12129585](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/12129585) triggered by @juhee.lee",
+            "createdAt": "2026-11-26T00:14:46Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3449fb4ddac174173ef9c9fb30542ee3446daf48",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4327300117",
+            "body": "completed session [12129585](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/12129585)",
+            "createdAt": "2026-11-26T00:14:50Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f47d19a7ae703993dc2ff3d55205a6b0dba65ae4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4379028633",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-02T17:41:56Z",
+            "system": true,
+            "author": {
+              "username": "rcoleman-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1e1c0a919da4fc6c44ff59a8d47c48ca5cb27345",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4389446108",
+            "body": "@rnikiten Thank you for waiting to get this MR through the review cycle. We are very close to get this merged in! :tada: As mentioned below, we need https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265525 ready at the same time this MR merges in. I will merge this MR once the documentation is ready. \n\n@rcoleman-gitlab's review summary was hidden so I will forward it here for you to check out. Please take a closer look at the non-blocking follow-ups. If you are interested in working on them, please feel free to create the issues and follow up. If not, I can create them. \n\n> Thanks for your patience @juhee.lee and @rnikiten :bow: I finished the AppSec review on the current head (`c7a4b177`), including the proxy contract docs in gitlab-org/gitlab!265525.\n>\n> **Verdict: Approved from AppSec.** No blocking findings.\n>\n> **Verified**\n>\n> * **PKCE / CSRF:** `state` and the PKCE verifier are generated per login, and the callback compares the inner `s` against the stored state and fails closed. Login CSRF / code injection requires guessing a pending `s`.\n> * **Code interception:** Validating `c` has to happen in the proxy, since an attacker can build the authorize URL without the extension. gitlab-org/gitlab!265525 makes this mandatory (`https`, callback owned by the signed-in user or allowlisted, forward only `s`) and warns about the open-redirect risk. Che already enforces it.\n> * **Override scope:** `GITLAB_WORKFLOW_OAUTH_*` applies only to an exact match on the normalized `GITLAB_WORKFLOW_INSTANCE_URL`. Anything else falls back to the configured or bundled client, and a warning is logged when a configured client is replaced.\n> * **Refresh:** The env client is never used on refresh. `account.clientId` comes first, then the configured or bundled client. The proxy `redirect_uri` is only sent with the authorization-code exchange.\n> * **Token request body:** Built with `URLSearchParams`, and the round-trip test covers `&`, `+` and `%`.\n>\n> **Non-blocking follow-ups** (fine as a follow-up issue/MR)\n>\n> 1. **Handle `error` explicitly.** The docs tell proxies to forward `error` / `error_description`, but `#exchangeCodeForToken` only looks for `code`. On a denied consent it rejects with \"didn't contain 'code'\" and puts the full URI, including the proxy-supplied `error_description`, in the error message. It fails closed, but a dedicated `error` branch would give a clearer message and keep proxy text out of the logs.\n> 2. **Docs note on the callback URI.** `c` ends up in GitLab request logs, proxy logs and browser history. It would help to add a sentence telling proxy implementers not to put secrets in the editor callback URL.\n>\n> **Before release:** please make sure gitlab-org/gitlab!265525 merges with or before the extension release, since it is the mitigation for non-Che proxy implementations.\n\n---",
+            "createdAt": "2026-12-03T17:40:39Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4420285097",
+            "body": "For the non-blocking follow-ups:\n\n> **Handle `error` explicitly.** The docs tell proxies to forward `error` / `error_description`, but `#exchangeCodeForToken` only looks for `code`. On a denied consent it rejects with \"didn't contain 'code'\" and puts the full URI, including the proxy-supplied `error_description`, in the error message. It fails closed, but a dedicated `error` branch would give a clearer message and keep proxy text out of the logs.\n\nCreated https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/2398 for to _handle error explicitly_ as suggested.\n\n> **Docs note on the callback URI.** `c` ends up in GitLab request logs, proxy logs and browser history. It would help to add a sentence telling proxy implementers not to put secrets in the editor callback URL.\n\nAddressed in the documentation MR already - https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265525/diffs#line_3d4d33673_A221\n\ncc: @rnikiten @rcoleman-gitlab",
+            "createdAt": "2026-12-07T22:00:52Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4425663101",
+            "body": "Thank you for shepherding this MR through the whole review cycle, and for creating the follow-up work item! \n\nI've just opened !3600 to resolve it — happy to iterate on the feedback there.",
+            "createdAt": "2026-12-08T12:28:17Z",
+            "system": false,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/712acf89b5c40838a33abd0d6753634458fe4a41",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4420243777",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-07T21:54:51Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/69173a9a9f67dace9e51c1dd6126eca36e2204c7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4420247465",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-12-07T21:55:26Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/de2a4cb56fd760b915b856be3eaf5b9577ee812b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4420255356",
+            "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          1 Message\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\">This merge request adds or changes files that affect GraphQL queries, mutations, or subscriptions.<br />\nBefore you request a maintainer review, see the <strong>GraphQL schema review</strong> advice below.</td>\n    </tr>\n  </tbody>\n</table>\n\n## GraphQL schema review\n\nThese files require a maintainer review:\n\n- `src/desktop/gitlab/gitlab_service.ts`\n\nIf you added or changed a GraphQL operation, this merge request should:\n\n1. Include fallback behavior for when the GraphQL operation or field is unavailable in certain conditions:\n   - Does the operation use fields available only to Enterprise Edition users?\n   - Which GitLab release was the field introduced in?\n   - What feature flags should be checked before attempting the operation?\n1. Skip sending unsupported operations if a fallback behavior can be provided.\n1. Omit unsupported fields when submitting GraphQL operations.\n1. _Not_ introduce an excessive number of requests each time the operation is invoked.\n1. Add new test coverage which addresses the expected questions, based on the answers to these questions.\n\nFor more information, see our [API compatibility documentation](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/docs/developer/testing-strategy.md?ref_type=heads#graphql-operations).\n\n\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Category | Reviewer | Maintainer |\n| -------- | -------- | ---------- |\n| None | `@kjamoralin` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/kjamoralin) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/kjamoralin.png){width=12} (UTC-7) | `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-8) |\n| ~UX | `@pedroms` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/pedroms) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/pedroms.png){width=12} (UTC+0) | No maintainer available |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/18736193751) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-07T21:56:41Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/36e71a837278e47b6ecdbc37a5ee9812f41de94f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4420264932",
+            "body": "mentioned in issue #2398",
+            "createdAt": "2026-12-07T21:58:00Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b61ef3afd127e1cc94b2787684dbc1c67e7d86e8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4420489511",
+            "body": "mentioned in commit c617909e2b6f8956bad02da0a4d2516990974735",
+            "createdAt": "2026-12-07T22:27:32Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/327439a923b609701a7fd415002224b9cc024d66",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4420489904",
+            "body": "<!-- triage-serverless CodeReviewExperienceFeedback -->\nHi @rnikiten :wave:\n\n🎉 See where you rank! Check your spot on the [contributor leaderboard](https://contributors.gitlab.com/leaderboard/rnikiten) and unlock rewards.\n\n---\n\nHow was your experience with this merge request? Please tell us how we can continue to [iterate](https://handbook.gitlab.com/handbook/values/#iteration) and improve:\n\n1. React with a :thumbsup: or a :thumbsdown: on this comment to describe your experience.\n1. Create a new comment starting with `@gitlab-bot feedback` below, and leave any additional feedback you have for us in the comment.\n\nWant an AI teammate for understanding unfamiliar code, investigating a failed pipeline, or preparing a merge request for review? [Get started](https://contributors.gitlab.com/start) to receive complimentary [GitLab Duo Agent Platform](https://docs.gitlab.com/user/duo_agent_platform/) access.\n\nThanks for your help! :heart:\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/code_review_experience_feedback.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+            "createdAt": "2026-12-07T22:27:36Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/74c11523eb83f7e37e8b054f0e3f6c5fb2dd5fed",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4424981334",
+            "body": ":tada: This MR is included in version 7.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-12-08T11:09:37Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ee19dbf5aeccad850f890ce70e74b47325bd790e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4425500353",
+            "body": "mentioned in merge request !3600",
+            "createdAt": "2026-12-08T12:11:35Z",
+            "system": true,
+            "author": {
+              "username": "rnikiten",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

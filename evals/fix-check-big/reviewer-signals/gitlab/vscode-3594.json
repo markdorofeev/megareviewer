@@ -1,0 +1,1077 @@
+{
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3594",
+  "title": "chore: migrate webview ESLint configs to ESLint 9",
+  "description": "## Description\n\nMigrates both `webviews/vue2` and `webviews/vue3` from ESLint 8 (`.eslintrc.cjs`) to ESLint 9 flat config (`eslint.config.js`), following up on !3368.\n\n- Replace `.eslintrc.cjs` with `eslint.config.js` in both `webviews/vue2` and `webviews/vue3`, using `@gitlab/eslint-plugin/eslint9` (`base`), `eslint-plugin-vue` (`flat/vue2-strongly-recommended` for `vue2` and `flat/strongly-recommended` for `vue3`), `eslint-config-prettier`, and `globals`.\n- Explicitly ignore `**/.*/`, `node_modules/`, `dist/`, `dist-ssr/`, `coverage/`, and `eslint.config.js` (matching root `eslint.config.js` so dot-directories aren't linted).\n- Configure `import-x/resolver` for `.js` and `.vue` and disable `import-x/no-default-export` and `unicorn/filename-case` to match Vue SFC / Vite default exports and PascalCase component filenames.\n- Drop `eslint-config-airbnb-base`, `eslint-plugin-import`, `@vue/eslint-config-prettier`, and `@rushstack/eslint-patch` (in `vue3`).\n- Remove the POSIX-only `ESLINT_USE_FLAT_CONFIG=false` prefix along with `--ext`, `--ignore-path`, and `--fix` (in `vue2`) from the webview lint scripts, enable `--report-unused-disable-directives`, and update `AGENTS.md` to match.\n- Clean up lint items surfaced by ESLint 9 / `@gitlab/eslint-plugin`:\n  - Remove 5 obsolete `eslint-disable` comments (`no-param-reassign`, `import/prefer-default-export`).\n  - Reorder 4 import groups (`import-x/order`) in `webviews/vue3`.\n  - Wrap the `.map(getDiscussionSha)` callback in `webviews/vue3/issuable/src/utils/drafts.js` (`unicorn/no-array-callback-reference`).\n\n<details>\n<summary>Effective config diff (`--print-config` old vs new)</summary>\n\nCompared `--print-config` for `.js` and `.vue` files in both `webviews/vue2` and `webviews/vue3`:\n- **0 severity changes** across ~250 overlapping rules.\n- **Vue 3 preset in `webviews/vue3`:** Switched from the old Vue 2 ruleset to `flat/strongly-recommended`, which adds 1 warning (`vue/require-explicit-emits` in `CommentForm.vue`) and removes Vue 2-only restrictions (`vue/no-multiple-template-root`, `vue/no-v-model-argument`).\n- **Formatting rules:** `eslint-config-prettier` now runs after `eslint-plugin-vue`, cleanly turning off the conflicting `vue/html-*` formatting rules.\n- **Adopted from `@gitlab/eslint-plugin/eslint9` `base`:** `promise/*`, `max-params`, `no-implicit-coercion`, `import-x/default`, `import-x/no-deprecated`, `unicorn/no-array-callback-reference`, `unicorn/no-negation-in-equality-check`.\n- **Disabled to keep Vue/Vite parity:** `import-x/no-default-export`, `unicorn/filename-case`.\n\n</details>\n\n## Related Issues\n\nResolves #2344\n\n## How has this been tested?\n\n- Verified exact file coverage before vs. after:\n  - `webviews/vue2`: all 19 source files linted, 0 errors, 0 warnings.\n  - `webviews/vue3`: all 37 source files linted, 0 errors, 4 warnings (3 baseline `vue/multi-word-component-names` + 1 `vue/require-explicit-emits` from the Vue 3 preset).\n- Fresh `npm ci && npm run lint` passed in both `webviews/vue2` and `webviews/vue3`.\n- Prettier check against root `.prettierrc` passed on all added and modified files.\n- Unit tests and builds passed:\n  - `webviews/vue2`: `npm run test` (Jest) and `npm run build` (Vite `chat` + `security`).\n  - `webviews/vue3`: `vitest run` (11/11 files, 96/96 tests) and `npm run build` (Vite `issuable`).\n\n## Screenshots (if appropriate)\n\nN/A (build/linter configuration change).\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feat: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [x] None - other non-user-facing changes",
+  "createdAt": "2026-12-06T12:42:47Z",
+  "mergedAt": "2026-12-09T20:33:25Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3594",
+  "author": {
+    "username": "anudeep0306"
+  },
+  "diffRefs": {
+    "baseSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29",
+    "headSha": "f8cb79e2d5053c92524da3df7bfc60fe2eed52eb",
+    "startSha": "92ccb215c4ef7909dcdf13974b4a2bffca2bb850"
+  },
+  "diffStatsSummary": {
+    "additions": 5072,
+    "deletions": 5116,
+    "fileCount": 18
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "mosumah"
+      },
+      {
+        "username": "kjamoralin"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "f8cb79e2d5053c92524da3df7bfc60fe2eed52eb",
+        "committedDate": "2026-12-07T23:41:07+05:30",
+        "authoredDate": "2026-12-07T23:41:07+05:30"
+      },
+      {
+        "sha": "4b97f2e0bfb277e57fc659f17826920ebeacf216",
+        "committedDate": "2026-12-06T20:33:26+05:30",
+        "authoredDate": "2026-12-06T20:33:26+05:30"
+      },
+      {
+        "sha": "9cc9384b9896a988f0459043dcb0c45160cba2d1",
+        "committedDate": "2026-12-06T17:48:52+05:30",
+        "authoredDate": "2026-12-06T17:48:52+05:30"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/ea9889f142e9b63cfd56e3659fc9a439cfed920d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4408237180",
+            "body": "assigned to @anudeep0306",
+            "createdAt": "2026-12-06T12:42:52Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f9ef3de0447ae30df70bd6f86725c400dad34a07",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4408237198",
+            "body": "<!-- triage-serverless ThankContribution -->\nThanks for your contribution to GitLab @anudeep0306! :tada:\n\nThis merge request closes #2344, please assign yourself to it first so nobody else picks it up.\n\nDid you know about our [community forks](https://gitlab.com/gitlab-community/meta)?\nWorking from there will make your contribution process easier. Please check it out!\n\n* Request a review, help or apply labels by [clicking here](https://contributors.gitlab.com/manage-merge-request?projectId=5261717&mergeRequestIid=3594) or come say hi on [Discord](https://discord.gg/gitlab).\n* We welcome AI-generated contributions and offer [complimentary access to GitLab Duo](https://gitlab.com/gitlab-community/meta#gitlab-duo)!\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/thank_contribution.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*\n\n<!-- triage-serverless ContributionImpact -->\n<details>\n<summary markdown=\"span\">Contribution impact: Low</summary>\n\n| Issue | Issue impact | Delivered |\n| --- | --- | --- |\n| https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/2344+ | Low | Full |\n</details>",
+            "createdAt": "2026-12-06T12:42:52Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c0c60ce1fb1e98fdffc8a9b547a37247273219b4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4408237245",
+            "body": "started session [12787255](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/12787255) triggered by @gitlab-bot",
+            "createdAt": "2026-12-06T12:42:53Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d8fc7a655875ab0f3f4bac92687d2619ee08594f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4408244760",
+            "body": "completed session [12787255](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/12787255)",
+            "createdAt": "2026-12-06T12:45:08Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f4b7e5933053827d5a856f05646e6d8d37e023e7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4408511051",
+            "body": "@gitlab-bot ready",
+            "createdAt": "2026-12-06T13:59:07Z",
+            "system": false,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b790d4c4b613a5d47d9cf5e9c1fdc4f4a96f19e8",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T19:52:50Z",
+      "resolvedBy": {
+        "username": "mosumah"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4408511448",
+            "body": "Hey @anudeep0306, thanks for requesting a review!\n\nPlease review all feedback from `@GitLabDuo`: apply the suggestions you're confident about, and leave a note on any you are unsure or disagree with. Then, come back to the [merge request management page](https://contributors.gitlab.com/manage-merge-request?projectId=5261717&mergeRequestIid=3594) to request a human review.\n\n\n<!--\n@gitlab-bot ready @GitLabDuo\n-->\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+            "createdAt": "2026-12-06T13:59:12Z",
+            "system": false,
+            "author": {
+              "username": "contributors.gitlab.com",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4a566821109440b0e3623d41c3c392e97eb85d50",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4408511777",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-06T13:59:16Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/830618734479391bf14ce55b2f92c16b04dc0c89",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4408573518",
+            "body": "My comment is about the vue2 `lint` script in `webviews/vue2/package.json` and how it runs in CI.",
+            "createdAt": "2026-12-06T14:20:16Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e848fc1f283a4b204321cfb63c242a28bfb7cb48",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-06T15:03:30Z",
+      "resolvedBy": {
+        "username": "anudeep0306"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4408573490",
+            "body": "In CI, this script fixes problems it can fix automatically instead of failing on them. The root `lint` script runs `npm run --prefix webviews/vue2 lint`, and the CI `lint` job never checks for a dirty tree afterwards. With `--fix`, ESLint 9 rewrites fixable problems and does not report them. That covers the new `--report-unused-disable-directives` reports (ESLint removes unused directives) and `import-x/order`. So the flag this MR adds can never fail the vue2 lint in CI. `webviews/vue3` already keeps `--fix` in a separate `autofix` script. The `--fix` was there before this MR, but this line was rewritten here. Should vue2 follow the vue3 pattern and drop `--fix` from `lint`?\n```suggestion:-0+0\n    \"lint\": \"eslint --report-unused-disable-directives .\",\n```",
+            "createdAt": "2026-12-06T14:20:16Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 15,
+              "oldLine": null,
+              "newPath": "webviews/vue2/package.json",
+              "oldPath": "webviews/vue2/package.json",
+              "diffRefs": {
+                "baseSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29",
+                "headSha": "9cc9384b9896a988f0459043dcb0c45160cba2d1",
+                "startSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4408687671",
+            "body": "Dropped `--fix` from `webviews/vue2`'s `lint` script so CI fails on fixable issues instead of rewriting them.",
+            "createdAt": "2026-12-06T15:03:28Z",
+            "system": false,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 15,
+              "oldLine": null,
+              "newPath": "webviews/vue2/package.json",
+              "oldPath": "webviews/vue2/package.json",
+              "diffRefs": {
+                "baseSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29",
+                "headSha": "9cc9384b9896a988f0459043dcb0c45160cba2d1",
+                "startSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4408687705",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3594/diffs?diff_id=2259637062&start_sha=9cc9384b9896a988f0459043dcb0c45160cba2d1#ee9fba63adf657bf163d3a9fabc82d60f2cfbf44_15_15)",
+            "createdAt": "2026-12-06T15:03:29Z",
+            "system": true,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 15,
+              "oldLine": null,
+              "newPath": "webviews/vue2/package.json",
+              "oldPath": "webviews/vue2/package.json",
+              "diffRefs": {
+                "baseSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29",
+                "headSha": "9cc9384b9896a988f0459043dcb0c45160cba2d1",
+                "startSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/98baabc96de9a7167153645aed6e8736efa1144e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4408573549",
+            "body": "requested changes",
+            "createdAt": "2026-12-06T14:20:17Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3832871f2fff4953647d07a563420ca19d01e2c3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4408687725",
+            "body": "added 1 commit\n\n<ul><li>4b97f2e0bfb277e57fc659f17826920ebeacf216 - chore: drop --fix from vue2 lint script</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3594/diffs?diff_id=2259637062&start_sha=9cc9384b9896a988f0459043dcb0c45160cba2d1)",
+            "createdAt": "2026-12-06T15:03:29Z",
+            "system": true,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5fefeea84ab6d83e4cd317da6aac731223a8ae26",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4408693301",
+            "body": "@gitlab-bot ready",
+            "createdAt": "2026-12-06T15:05:12Z",
+            "system": false,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d7655ae04ebb8972c964982dabe3e41faeb3629e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T19:52:52Z",
+      "resolvedBy": {
+        "username": "mosumah"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4408693552",
+            "body": "Hey @anudeep0306, thanks for requesting a review!\n\nHey @kjamoralin :wave:\n\n- Do you have capacity and domain expertise to review this? If not, find one or more [reviewers](https://gitlab-org.gitlab.io/gitlab-roulette/) and assign to them.\n- If you've reviewed it, add the ~\"workflow::in dev\" label if these changes need more work before the next review.\n- Please ensure the group's Product Manager has validated the linked issue.\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+            "createdAt": "2026-12-06T15:05:17Z",
+            "system": false,
+            "author": {
+              "username": "contributors.gitlab.com",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b729fa84a95c01e54fb4f6938f5c2df5ea50a2c0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4408693562",
+            "body": "requested review from @kjamoralin",
+            "createdAt": "2026-12-06T15:05:17Z",
+            "system": true,
+            "author": {
+              "username": "contributors.gitlab.com",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/af3eac5a704f430264b54f6c618aa3c1e02994fe",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4410306674",
+            "body": "We've attempted to automatically add labels to this merge request.\nFurther tweak labels using our [community merge request management UI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=5261717&mergeRequestIid=3594).\n\nTeam members, please indicate any mistakes by adding the `automation:ml wrong` label.\n\n<details><summary>View AI response JSON</summary>\n\n```json\n{\n  \"group\": {\n    \"existing\": null,\n    \"deduced\": \"group::developer clients\",\n    \"confidence\": 95\n  },\n  \"category\": {\n    \"existing\": null,\n    \"deduced\": \"category:vs code\",\n    \"confidence\": 55\n  },\n  \"type\": {\n    \"existing\": null,\n    \"deduced\": \"type::maintenance\",\n    \"confidence\": 95\n  },\n  \"subtype\": {\n    \"existing\": null,\n    \"deduced\": \"maintenance::workflow\",\n    \"confidence\": 80\n  },\n  \"areas\": {\n    \"existing\": [],\n    \"deduced\": [\n      \"frontend\"\n    ],\n    \"confidence\": 95\n  }\n}\n```\n</details>\n\n---\n\n[This message was generated automatically using AI](https://gitlab.com/gitlab-community/gitlab-org/quality/triage-ops/-/blob/master/policies/stages/report/community-contribution-report.yml).",
+            "createdAt": "2026-12-07T00:14:59Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e0e3a195598c969b31ad4899db03e4ef7b443f7a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T18:11:14Z",
+      "resolvedBy": {
+        "username": "anudeep0306"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4418421525",
+            "body": "**suggestion (non-blocking):** `AGENTS.md` still says \"the vue2 script applies `--fix`\", so could we update that line now that this script no longer does?\n\n<details><summary>🤖 Generated: where it's stated</summary>\n\n- The Development checks list in `AGENTS.md` tells agents to run `npm run --prefix webviews/vue2 lint` and adds \"(the vue2 script applies `--fix`)\".\n- Something like \"pass `-- --fix` to apply fixes\" would keep the hint, since `webviews/vue2` has no `autofix` script and root `npm run autofix` doesn't run ESLint fixes there.\n\n</details>",
+            "createdAt": "2026-12-07T17:59:48Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 15,
+              "oldLine": null,
+              "newPath": "webviews/vue2/package.json",
+              "oldPath": "webviews/vue2/package.json",
+              "diffRefs": {
+                "baseSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29",
+                "headSha": "f8cb79e2d5053c92524da3df7bfc60fe2eed52eb",
+                "startSha": "92ccb215c4ef7909dcdf13974b4a2bffca2bb850"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4418517375",
+            "body": "Updated `AGENTS.md` to say `pass -- --fix to apply fixes`.",
+            "createdAt": "2026-12-07T18:11:12Z",
+            "system": false,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 15,
+              "oldLine": null,
+              "newPath": "webviews/vue2/package.json",
+              "oldPath": "webviews/vue2/package.json",
+              "diffRefs": {
+                "baseSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29",
+                "headSha": "f8cb79e2d5053c92524da3df7bfc60fe2eed52eb",
+                "startSha": "92ccb215c4ef7909dcdf13974b4a2bffca2bb850"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bc45f1ca1bb3c254daec36340bd81c2e10a54275",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T18:11:17Z",
+      "resolvedBy": {
+        "username": "anudeep0306"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4418421575",
+            "body": "**suggestion (non-blocking):** `webviews/vue3` runs Vue 3, so should this use `flat/strongly-recommended` instead of the Vue 2 set? Fine as a follow-up too\n\n```suggestion:-0+0\n  ...pluginVue.configs['flat/strongly-recommended'],\n```\n\n<details><summary>🤖 Generated: what the switch changes</summary>\n\n- In `eslint-plugin-vue` 9, `plugin:vue/strongly-recommended` was the Vue 2 set and `plugin:vue/vue3-strongly-recommended` the Vue 3 one, so the old `.eslintrc.cjs` already applied Vue 2 rules here. This MR keeps that parity, as the description says.\n- The Vue 2 set turns on `vue/no-multiple-template-root` and `vue/no-v-model-argument` as errors, so a component using a multi-root template or `v-model:arg` would fail lint even though both are valid in Vue 3.\n- With the suggestion applied at this head, `npm run lint` in `webviews/vue3` still passes and adds one warning: `vue/require-explicit-emits` in `CommentForm.vue`.\n\n</details>",
+            "createdAt": "2026-12-07T17:59:49Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 9,
+              "oldLine": null,
+              "newPath": "webviews/vue3/eslint.config.js",
+              "oldPath": "webviews/vue3/eslint.config.js",
+              "diffRefs": {
+                "baseSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29",
+                "headSha": "4b97f2e0bfb277e57fc659f17826920ebeacf216",
+                "startSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4418517167",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3594/diffs?diff_id=2262117661&start_sha=4b97f2e0bfb277e57fc659f17826920ebeacf216#04547262af606716b3b4b07d3ca49a86cc656d8f_9_9)",
+            "createdAt": "2026-12-07T18:11:11Z",
+            "system": true,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 9,
+              "oldLine": null,
+              "newPath": "webviews/vue3/eslint.config.js",
+              "oldPath": "webviews/vue3/eslint.config.js",
+              "diffRefs": {
+                "baseSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29",
+                "headSha": "4b97f2e0bfb277e57fc659f17826920ebeacf216",
+                "startSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4418517726",
+            "body": "Switched `webviews/vue3/eslint.config.js` to `pluginVue.configs['flat/strongly-recommended']` and updated the MR description to match.",
+            "createdAt": "2026-12-07T18:11:15Z",
+            "system": false,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 9,
+              "oldLine": null,
+              "newPath": "webviews/vue3/eslint.config.js",
+              "oldPath": "webviews/vue3/eslint.config.js",
+              "diffRefs": {
+                "baseSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29",
+                "headSha": "4b97f2e0bfb277e57fc659f17826920ebeacf216",
+                "startSha": "ff1ccdb0642e2fd754dbe64607bab4fbe6fa7c29"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5f87a31901a51ec48510663513b46810d7a12747",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4418421634",
+            "body": "left review comments",
+            "createdAt": "2026-12-07T17:59:49Z",
+            "system": true,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a595bf3ca052f1fa2af7f1b7334d661515a94eae",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4418421694",
+            "body": "@anudeep0306 thanks for the migration, the config diff in the description made this easy to check! Left a couple of small non-blocking suggestions :ping_pong:",
+            "createdAt": "2026-12-07T17:59:49Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/223af78dc1fcd768d032c364d337697fa59c8982",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4418517116",
+            "body": "changed the description",
+            "createdAt": "2026-12-07T18:11:10Z",
+            "system": true,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5075d0bb6b59b5affffabc68c51f63f39b796169",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4418517211",
+            "body": "added 1 commit\n\n<ul><li>f8cb79e2d5053c92524da3df7bfc60fe2eed52eb - chore: use Vue 3 preset in vue3 eslint config and update AGENTS.md</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3594/diffs?diff_id=2262117661&start_sha=4b97f2e0bfb277e57fc659f17826920ebeacf216)",
+            "createdAt": "2026-12-07T18:11:11Z",
+            "system": true,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f49ef6aab71d2d41cc251de2f6790348ff1de0b8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4418517981",
+            "body": "Thanks for the review @kjamoralin! Applied both suggestions and updated the MR description — back to you :ping_pong:",
+            "createdAt": "2026-12-07T18:11:18Z",
+            "system": false,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5af810ceb8808371709a6e17e3941f29f8df9ab3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4421126693",
+            "body": "<!-- triage-serverless AutomatedReviewRequestUx -->\nThanks for helping us improve the UX of GitLab. Your contribution is appreciated! We have pinged our UX team, so stay tuned for their feedback.\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/automated_review_request_ux.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+            "createdAt": "2026-12-08T00:09:58Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ff2c8cc75aad8c4041e27147a2578a8d50eaa005",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4433221235",
+            "body": "requested review from @kjamoralin",
+            "createdAt": "2026-12-09T04:58:42Z",
+            "system": true,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/860985b4d7d831151043383cefef72d01f86546d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4433221342",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-09T04:58:44Z",
+            "system": true,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f6c8585880e5def2f013b5e3c505d10b1238d52f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4433221360",
+            "body": ":warning: @anudeep0306, you don't have permission to create a pipeline for Code Review Flow in this project. Contact your administrator to update your permissions.\n\nError code: [DCR4003](https://gitlab.com/help/user/duo_agent_platform/flows/foundational_flows/code_review/troubleshooting.md#error-dcr4003)",
+            "createdAt": "2026-12-09T04:58:45Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2b26c8a9da78da9c8e31fce919c297f4cb1cac6c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4440437301",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-09T18:09:50Z",
+            "system": true,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6bcfb06eafcc55a02426747bc592b576e2123916",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T19:52:32Z",
+      "resolvedBy": {
+        "username": "mosumah"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4440437891",
+            "body": "@anudeep0306 thanks for applying both suggestions, this looks good to me! :rocket:",
+            "createdAt": "2026-12-09T18:09:55Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4440506449",
+            "body": "@mosumah could you kindly do a maintainer review on this one? :thankyou:",
+            "createdAt": "2026-12-09T18:17:08Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c87266c6b73915bbd58e4f3f605b7307cca6f8a7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4440506494",
+            "body": "requested review from @mosumah",
+            "createdAt": "2026-12-09T18:17:08Z",
+            "system": true,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7888bc81b1d241c87f7784b52e931cbd60c99587",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4441311762",
+            "body": "@anudeep0306 @kjamoralin Change looks good :white_check_mark:",
+            "createdAt": "2026-12-09T19:52:29Z",
+            "system": false,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ba9850eca87f75af4e5ab49305971b59ee087983",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4441312119",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-09T19:52:30Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/327e683c446dfc0ee16be6938148fd3a02b19f7e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4441314603",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-09T19:52:52Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/34380786f4835de424a276370cecad7c7d16407c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4441315572",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-09T19:53:01Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a1c9a0a18b8dffded7f61ba33feebdf4d354fba9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4441316888",
+            "body": "bypassed reviews on this merge request",
+            "createdAt": "2026-12-09T19:53:09Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e5969cdab0961c253813f2bbde365845cdb3fd57",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4441317458",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains) at position 3",
+            "createdAt": "2026-12-09T19:53:13Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/aa893e343a64d35ed96130ad923b9d072d79a47f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4441324700",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Category | Reviewer | Maintainer |\n| -------- | -------- | ---------- |\n| None | `@kjamoralin` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/kjamoralin) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/kjamoralin.png){width=12} (UTC-7) | `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-8) |\n| ~UX | `@pedroms` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/pedroms) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/pedroms.png){width=12} (UTC+0) | No maintainer available |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/18817257795) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-09T19:53:58Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b826ffd2763a1c08ea9ca42005a5d2c7f6e4604c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4441646762",
+            "body": "mentioned in commit 5ea9d89da96916607982b27c0e724e8389f1fb60",
+            "createdAt": "2026-12-09T20:33:25Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/01c9d532588cd2762d721dfdafa92996e7059f9f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4441647069",
+            "body": "<!-- triage-serverless CodeReviewExperienceFeedback -->\nHi @anudeep0306 :wave:\n\n🎉 See where you rank! Check your spot on the [contributor leaderboard](https://contributors.gitlab.com/leaderboard/anudeep0306) and unlock rewards.\n\n---\n\nHow was your experience with this merge request? Please tell us how we can continue to [iterate](https://handbook.gitlab.com/handbook/values/#iteration) and improve:\n\n1. React with a :thumbsup: or a :thumbsdown: on this comment to describe your experience.\n1. Create a new comment starting with `@gitlab-bot feedback` below, and leave any additional feedback you have for us in the comment.\n\nWant an AI teammate for understanding unfamiliar code, investigating a failed pipeline, or preparing a merge request for review? [Get started](https://contributors.gitlab.com/start) to receive complimentary [GitLab Duo Agent Platform](https://docs.gitlab.com/user/duo_agent_platform/) access.\n\nThanks for your help! :heart:\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/code_review_experience_feedback.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+            "createdAt": "2026-12-09T20:33:27Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a235b94f36cede11a2e270ba8556e6f488f569de",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447234254",
+            "body": ":tada: This MR is included in version 7.11.3 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.11.3).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-12-10T11:11:49Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,329 @@
+{
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3503",
+  "title": "chore(deps): remove unused sass-loader from vue3 webviews",
+  "description": ":robot: AI-generated\n\n## Description\n\nThis MR removes the unused `sass-loader` devDependency from `webviews/vue3`.\n\nVite compiles our SCSS with `sass` directly. `sass-loader` is a webpack-only loader, and nothing in the repo references it. Its `webpack` peer dependency pulled in `terser-webpack-plugin@5.3.9`, which depends on `serialize-javascript@6.0.1`. That version is affected by [GHSA-5c6j-r48x-rmvq](https://github.com/advisories/GHSA-5c6j-r48x-rmvq) (vulnerability 267209856), which is fixed only in `>= 7.0.3`.\n\nRemoving `sass-loader` drops the whole chain (`sass-loader`, `webpack`, `terser-webpack-plugin` and `serialize-javascript`) from `webviews/vue3/package-lock.json`.\n\nThis MR replaces !3494, whose `6.0.1 → 6.0.2` bump doesn't fix the advisory.\n\n## Related Issues\n\nRelated to !3494 and the [Vulnerability Burndown](https://gitlab.com/groups/gitlab-org/-/work_items/23637).\n\n## How has this been tested?\n\nIn `webviews/vue3`:\n\n- `npm run build` passes.\n- `npx vitest run` passes (8 files, 56 tests).\n- `npm run lint` passes.\n- `grep -E 'serialize-javascript|terser-webpack-plugin|sass-loader' package-lock.json` finds no matches.\n\n### What CHANGELOG entry will this MR create?\n\n- [x] None - other non-user-facing changes",
+  "createdAt": "2026-11-05T08:51:32Z",
+  "mergedAt": "2026-11-05T13:28:30Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3503",
+  "author": {
+    "username": "viktomas"
+  },
+  "diffRefs": {
+    "baseSha": "2bf9fcd1c09e588bc2fe222a13a9b05c5ca17eb4",
+    "headSha": "64b6af62532ae68a7c083f5518827749e491dfaf",
+    "startSha": "2bf9fcd1c09e588bc2fe222a13a9b05c5ca17eb4"
+  },
+  "diffStatsSummary": {
+    "additions": 0,
+    "deletions": 787,
+    "fileCount": 2
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "ealcantara"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "64b6af62532ae68a7c083f5518827749e491dfaf",
+        "committedDate": "2026-11-05T09:50:53+01:00",
+        "authoredDate": "2026-11-05T09:50:53+01:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/2c31fe7a7b7924bd5f72b9df1a63ab1bcf59b40a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4166982817",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-11-05T08:51:32Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0cc78be5c729dbad4308dc587b806c5cc93bc0d1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4166982822",
+            "body": "assigned to @viktomas",
+            "createdAt": "2026-11-05T08:51:32Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1e7d58b270a235364aab937c9a5d57e575049ea2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4166983057",
+            "body": "started session [10687479](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10687479) triggered by @viktomas",
+            "createdAt": "2026-11-05T08:51:35Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/40e73d9af833a97600c463db7ef155260fd16d0a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4166989800",
+            "body": "completed session [10687479](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10687479)",
+            "createdAt": "2026-11-05T08:52:38Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/54337122bc62c35c0a2bc41fc7625b59d73598c3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4166990935",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@peterhegman` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/peterhegman) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/peterhegman.png){width=12} (UTC-8, 9 hours behind author) | `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-8, 9 hours behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/17771320705) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-11-05T08:52:49Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8c3ee47103df5ba71cb3fc604cc5beba500faada",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4166991096",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- No file in the repo references `sass-loader`, so removing the devDependency can't break a build or config.\n- `webviews/vue3/package-lock.json` has no `sass-loader`, `webpack`, `terser-webpack-plugin` or `serialize-javascript` entries, so it matches `package.json`.\n- The `build` and `dev` scripts use Vite, and `sass` stays as a devDependency, so SCSS compilation is unaffected.",
+            "createdAt": "2026-11-05T08:52:51Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bb9834e3a0623ad608058d1ebe83e611afa44334",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4166991201",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-05T08:52:52Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/acaf7946a4be5bfa87778760c719fbb3bd2af6a3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4167866723",
+            "body": "@ealcantara can I please ask you to review this one-liner? :pray:",
+            "createdAt": "2026-11-05T10:43:01Z",
+            "system": false,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8ddb3b7ca10259045cb2284bea7651dd4a4c771d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4167866755",
+            "body": "requested review from @ealcantara",
+            "createdAt": "2026-11-05T10:43:02Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2f54c13e9503f86055245d1174da33285c8ee2e8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4168847604",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-05T12:44:53Z",
+            "system": true,
+            "author": {
+              "username": "ealcantara",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1cd26e987f6c1ed9cc5e74a65fea9bbae213abe2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4168850375",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-11-05T12:45:14Z",
+            "system": true,
+            "author": {
+              "username": "ealcantara",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7f0a334d15868bee693054d2b8021f35be54c4cb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4169193755",
+            "body": "mentioned in commit e29d43bad7b68a66d302d688093c4fc608293655",
+            "createdAt": "2026-11-05T13:28:31Z",
+            "system": true,
+            "author": {
+              "username": "ealcantara",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/03441ede71abd01e2feb8243269a71431db1025a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4176918769",
+            "body": ":tada: This MR is included in version 7.4.4 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.4.4).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-11-06T11:03:53Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,3294 @@
+{
+  "project": "gitlab-org/cli",
+  "iid": "4716",
+  "title": "feat(dependency-firewall): scope the job proxy to package managers",
+  "description": "## What does this MR do and why?\n\nStage 3 of https://gitlab.com/gitlab-org/gitlab/-/work_items/646328 (see [the plan](https://gitlab.com/gitlab-org/gitlab/-/work_items/646328#note_4446839486)). Stacked on !4715: review and merge that first.\n\n`glab dependency-firewall job-proxy start` exports `HTTP_PROXY`, `HTTPS_PROXY` and the CA variables for the whole job, so the project's own code and tests send their requests through the proxy too. On `gitlab-org/gitlab`, that changed what the code under test does. For example, `Gitlab::HTTP` skips DNS rebinding protection when a proxy is set, and specs that expect a direct connection failed. `ee/spec/lib/search/elastic/indexer_spec.rb` also asserts that `SSL_CERT_FILE` is OpenSSL's default. !4715 removes the failures it can without checking fewer packages. This MR deals with the rest by keeping the generic variables away from the project's code.\n\n`start` now has a `--scope` flag, also set by `GLAB_DF_JOB_PROXY_SCOPE`:\n\n- **`package-managers` (the new default).**\n  - The job's shell doesn't get `HTTP_PROXY`, `HTTPS_PROXY` (both cases), `SSL_CERT_FILE`, `CURL_CA_BUNDLE` or `REQUESTS_CA_BUNDLE`.\n  - Package managers with proxy settings of their own keep them: `PIP_PROXY`, `NPM_CONFIG_*`, `YARN_*`, `CARGO_HTTP_*`, `MAVEN_ARGS`, `GRADLE_OPTS`, `BUNDLE_SSL_CA_CERT` and others. `NO_PROXY` stays global too. In both scopes it adds the GitLab instance, a Docker-in-Docker daemon and loopback, so if the runner sets its own `HTTPS_PROXY`, the job reaches those hosts without it. The help text says so.\n  - `bundle`, `bundler`, `gem`, `uv`, `uvx`, `poetry`, `pipenv`, `twine` and `dotnet` have no proxy setting of their own. For them, `start` writes small `/bin/sh` wrappers into `<state dir>/package-manager-wrappers` and puts that directory first on `PATH`. A wrapper exports the variables, then runs the next executable of its name on `PATH`.\n  - Other users can pass through the state directory, and through any parent directories `start` creates for a pinned one, but can't list or write them. The wrappers, their directory and the CA files are readable by other users whatever the umask. So a command the job runs as another user, such as with `su`, still finds the wrappers and the CA files. `sudo` resets `PATH` and the environment, so it skips the proxy in both scopes.\n  - The wrappers don't export the variables for subcommands that run the project's own code: `bundle exec`, `uv run`, `poetry run`, `pipenv run`, `dotnet test`, `dotnet run` and similar. To find the subcommand, a wrapper skips options and the values of options that take one, such as `bundle -r 3 exec` and `poetry -C app run`, and Bundler's version argument, such as `bundle _2.4.22_ exec`.\n- **`job`.** Every process in the job gets the variables, as before this MR.\n\n`start` prints a notice to stderr naming the wrapped commands and `--scope job`. An invalid flag, such as `--scope=jobs`, prints `false`, so the `eval` fails rather than leaving the job running without the proxy.\n\nThe firewall checks less in the default scope. The help text lists what it doesn't check:\n\n- Downloads with `curl` or `wget`.\n- A tool that has no wrapper and reads only `HTTPS_PROXY`, such as `pdm`.\n- A package manager run by its full path, through a binstub such as `bin/bundle`, or as a Python module such as `python -m twine`.\n- A version manager's shims or a Python virtual environment, such as `. .venv/bin/activate`, added to `PATH` after the `eval`.\n- Packages that `uv run`, `dotnet run`, `dotnet test` or `dotnet watch` install on their own, and gems that `bundle exec` installs when Bundler's `auto_install` setting is on. The help text says to run `uv sync`, `dotnet restore` or `bundle install` first.\n- `pip --isolated`, which ignores `PIP_PROXY`.\n\nThe wrappers are on `PATH` even for tools the image doesn't have, so `command -v` and `which` find them. A script that installs a tool only when it is missing then skips the install, and the wrapper fails with `uv: command not found (looked up by the Dependency Firewall wrapper …)`.\n\nIn the other direction, Node.js code that uses axios still goes through the proxy in the default scope, because axios reads `npm_config_proxy` and `npm_config_https_proxy`. Wrapping npm, pnpm and Yarn instead needs an allowlist of install commands, because `pnpm <script>` and `yarn <script>` run unknown subcommands as scripts, so that's left for a follow-up.\n\nThese gaps are the trade-off for not changing the project's own code, and the main point to review here.\n\nMaking `package-managers` the default changes existing pipelines without any edit to their scripts. That includes the Rails native bootstrap, once it pins a glab release with this change. Stage 2 (a restore script and docs) is still open in the issue.\n\n## How to set up and validate locally\n\n```shell\ngo test ./internal/dependencyfirewall/session/ ./internal/commands/df/jobproxy/start/\n```\n\n- The wrapper tests in `wrappers_test.go` run the generated scripts through `sh`, with stand-ins for the real tools later on `PATH`. They cover:\n  - which subcommands get the variables;\n  - options that take a value;\n  - a value that contains a single quote;\n  - the wrapper's own directory appearing again on `PATH`, including through a symlink;\n  - a missing real tool, which exits 127 and names the wrapper.\n- The `start` tests cover the default scope, an unknown scope printing `false`, and `--scope job` giving the shell every variable and writing no wrappers.\n- The `NewStateDir` tests check that other users can pass through a new, pinned or existing state directory and the parents it creates, including under a `077` umask. Under the same umask, the wrappers, their directory and the CA bundle stay readable by others.\n- Mutations fail the tests: dropping `exec` from bundle's list, not skipping option values, and not skipping the wrapper's own directory.\n\n<details><summary>End to end in containers</summary>\n\nA Linux build with a fake policy that blocks `rake` and `requests`:\n\n| | `--scope job` | Default (`package-managers`) |\n|---|---|---|\n| `HTTPS_PROXY` in the job's shell | set | unset |\n| `bundle install` of `rake` (root and non-root job) | blocked | blocked |\n| `gem fetch rake` | blocked | blocked |\n| `HTTPS_PROXY` and Ruby's `find_proxy` inside `bundle exec` | the job proxy | unset, `nil` |\n| `curl https://rubygems.org/` | through the proxy | direct |\n| `uv add requests`, `uv pip install requests`, `pip download requests` (`python:3.12`) | not run | blocked |\n| `HTTPS_PROXY`, `SSL_CERT_FILE` inside `uv run` | not run | unset |\n\n</details>\n\n## MR acceptance checklist\n\n- [x] Docs regenerated with `make gen-docs`.\n- [x] `lefthook run pre-push` passes.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+  "createdAt": "2026-12-10T13:04:44Z",
+  "mergedAt": "2026-12-14T04:56:37Z",
+  "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4716",
+  "author": {
+    "username": "ryaanwells"
+  },
+  "diffRefs": {
+    "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+    "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+    "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+  },
+  "diffStatsSummary": {
+    "additions": 680,
+    "deletions": 28,
+    "fileCount": 12
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "bala.kumar"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+        "committedDate": "2026-12-13T15:48:07+00:00",
+        "authoredDate": "2026-12-11T21:08:07+00:00"
+      },
+      {
+        "sha": "0d343cf0bd432de6537ff7a7b4bb415a17fb1199",
+        "committedDate": "2026-12-13T15:48:07+00:00",
+        "authoredDate": "2026-12-11T15:48:42+00:00"
+      },
+      {
+        "sha": "94a966df93338e6f2a7315efac4bc83aa46eebd5",
+        "committedDate": "2026-12-13T15:48:07+00:00",
+        "authoredDate": "2026-12-11T15:48:39+00:00"
+      },
+      {
+        "sha": "46c64f3b5e0986e5e2c644b7bbf9c8bf05e54a2e",
+        "committedDate": "2026-12-13T15:48:07+00:00",
+        "authoredDate": "2026-12-11T14:29:30+00:00"
+      },
+      {
+        "sha": "dec62936cc673a115860e0c17163eefc95c163d6",
+        "committedDate": "2026-12-13T15:48:06+00:00",
+        "authoredDate": "2026-12-11T13:44:37+00:00"
+      },
+      {
+        "sha": "2349b70241367ecc092f86c6310fb3c553cccbb4",
+        "committedDate": "2026-12-13T15:48:06+00:00",
+        "authoredDate": "2026-12-11T12:06:57+00:00"
+      },
+      {
+        "sha": "f019152e7adbb99be306e57ec47ba82ca484d74c",
+        "committedDate": "2026-12-13T15:48:06+00:00",
+        "authoredDate": "2026-12-10T21:48:36+00:00"
+      },
+      {
+        "sha": "c800d328e8f5a66c9996c3e94c77fef830a70142",
+        "committedDate": "2026-12-13T15:48:06+00:00",
+        "authoredDate": "2026-12-10T11:44:58+00:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/cac71ef5a1dbed525651331f83f6d60a4574ddb2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4448386750",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-10T13:04:44Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/890f892092c86d2cac905565c33a546b01f40225",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4448386756",
+            "body": "assigned to @ryaanwells",
+            "createdAt": "2026-12-10T13:04:45Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0e06a7dbfb864229dd08dff67edf7619ab5bd0bf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4448387629",
+            "body": "started session [13108286](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13108286) triggered by @ryaanwells",
+            "createdAt": "2026-12-10T13:04:50Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/edbee30d12b77ba1770f381986a4d36e6b3dfe41",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4448387765",
+            "body": "started session [13108293](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13108293) triggered by @gitlab-bot",
+            "createdAt": "2026-12-10T13:04:51Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b178fd6fb1b98bbbbca1af4c66806e51b55d7f86",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4448388768",
+            "body": "completed session [13108286](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13108286)",
+            "createdAt": "2026-12-10T13:04:57Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7b6eb663f5b2c380745989a9e0244138a2294ca3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4448399597",
+            "body": "completed session [13108293](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13108293)",
+            "createdAt": "2026-12-10T13:06:07Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d2c6bb73613695779cbde4ff515224c001a93cb6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4448912494",
+            "body": "My comments cover how the new `--scope` flag handles bad input, the package manager wrapper scripts and their tests, and the help text for the new default scope.",
+            "createdAt": "2026-12-10T13:55:21Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/473cae13e6d11cb83c2ed1132ee9aeeeaf8e79ed",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T10:23:36Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4448912070",
+            "body": "A typo in `--scope`, such as `--scope=jobs`, turns the firewall off without failing the job. The enum value rejects the value while flags are parsed, so cobra returns a flag error before `RunE` runs, and `run` never prints `false`. stdout is empty, `eval \"\"` exits 0, and the job carries on green with no proxy at all. This is exactly the case the comment on `run` warns about. Only the `GLAB_DF_JOB_PROXY_SCOPE` path prints `false` today, and only that path has a test. A flag error func on this command closes the gap. It also covers unknown flags, which fail open the same way.\n```suggestion:-0+1\n\tcmd.Flags().Var(cmdutils.NewEnumValue(scopes, scopePackageManagers, &opts.scope), \"scope\",\n\t\tfmt.Sprintf(\"Which processes get the proxy's HTTP(S)_PROXY and CA variables. Allowed values: %s.\", strings.Join(scopes, \", \")))\n\tcmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {\n\t\topts.io.LogInfo(\"false\")\n\t\treturn &cmdutils.FlagError{Err: err}\n\t})\n```",
+            "createdAt": "2026-12-10T13:55:21Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 85,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457439482",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2272496905&start_sha=7ca235883e180321ab20cdea56f6481160db1269#81adb7f99589c9a5697aa75f6b2ed5dfa1e7cfa3_85_87)",
+            "createdAt": "2026-12-11T10:22:48Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 85,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457446904",
+            "body": "Good catch. 72ac6a39a sets a flag error func that prints `false`, as suggested, and `TestStartPrintsFalseForABadFlag` covers `--scope=jobs` and an unknown flag.",
+            "createdAt": "2026-12-11T10:23:34Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 85,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/17a0eb83ea4a869e324aef7e1347a872b192b6a4",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T10:23:40Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4448912138",
+            "body": "The parent `job-proxy` help now contradicts this paragraph. `internal/commands/df/jobproxy/jobproxy.go` and the generated `_index.md` still say the proxy routes \"every tool in the job through it\". They also say it \"covers tools that are not package managers (for example a raw `curl` of a tarball), because the whole job's HTTP and HTTPS traffic is routed through it.\" With `package-managers` as the new default, neither is true unless the user passes `--scope job`. A user who reads only the parent help will think `curl` downloads are checked. Please update the parent `Long` text in this MR and regenerate the docs.",
+            "createdAt": "2026-12-10T13:55:22Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457439499",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2272496905&start_sha=7ca235883e180321ab20cdea56f6481160db1269#81adb7f99589c9a5697aa75f6b2ed5dfa1e7cfa3_62_62)",
+            "createdAt": "2026-12-11T10:22:49Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457447879",
+            "body": "Updated in 72ac6a39a. The parent help now says the proxy routes the job's package managers by default, and that `--scope job` routes the whole job's traffic, which is when a raw `curl` is covered.",
+            "createdAt": "2026-12-11T10:23:39Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6ea789685fb81648a521cf8fe39bb8aa6c078501",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T10:23:45Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4448912177",
+            "body": "According to custom instructions in 'Test discipline': The new `--scope` paths have little coverage. This test only reads the flag's `DefValue`, which checks setup code rather than behavior. Nothing tests that an explicit `--scope` beats `GLAB_DF_JOB_PROXY_SCOPE`, which is the `Changed(\"scope\")` branch in `complete`. Nothing tests that a valid env value takes effect, or that `--scope job` skips the wrappers. Nothing tests the output of `wrapManagers` either: the generic variables leaving the exports, and `PATH` starting with the wrapper directory. A test that runs `wrapManagers` on a sample env and checks the returned exports would cover most of this without starting the daemon.",
+            "createdAt": "2026-12-10T13:55:22Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 45,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start_test.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start_test.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457439513",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2272496905&start_sha=7ca235883e180321ab20cdea56f6481160db1269#5f442f6778ff0625ee1705855545e55dea7294c9_45_46)",
+            "createdAt": "2026-12-11T10:22:49Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 45,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start_test.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start_test.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457448682",
+            "body": "Added in 72ac6a39a. `TestStartScope` covers the default, the variable, the flag, and the flag over the variable, through `complete` and the real flag binding. `TestWrapManagersMovesTheGenericVariablesIntoWrappers` checks the returned exports: the generic variables are gone, the others stay, `PATH` starts with the wrapper directory, and the wrapper exports the variables. The default-value test is gone.",
+            "createdAt": "2026-12-11T10:23:43Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 45,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start_test.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start_test.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6a053ea00a669666f4dd315ac23e59810ca32aa2",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T10:23:55Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4448912239",
+            "body": "`WriteWrappers` calls `os.RemoveAll` on `<state dir>/bin`. A user can pin the state dir to any path with `GLAB_DF_JOB_PROXY_STATE_DIR`. If they pin it to `$HOME` on a shell executor, `start` deletes `~/bin` and everything in it. If they pin it to `$CI_PROJECT_DIR`, it deletes the project's `bin/` binstubs. The existing cleanup in `start` only removes a few files with fixed names, but this deletes a whole directory with a very common name. A name that can't collide with a user's own directory makes the recursive delete safe.\n```suggestion:-0+0\nconst WrappersDir = \"package-manager-wrappers\"\n```",
+            "createdAt": "2026-12-10T13:55:22Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 13,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457439543",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2272496905&start_sha=7ca235883e180321ab20cdea56f6481160db1269#ec3540e067bf8034a3fa95d825175eebe0932428_13_13)",
+            "createdAt": "2026-12-11T10:22:49Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 13,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457450086",
+            "body": "Agreed. 72ac6a39a renames the directory to `package-manager-wrappers`, as suggested.",
+            "createdAt": "2026-12-11T10:23:53Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 13,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d4ff0f92dd58e6c312b4377be371f74b115bcbac",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T10:24:00Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4448912288",
+            "body": "In the default scope, `twine upload` is no longer checked, and the help text doesn't say so. twine has no proxy variables of its own. It reaches and trusts the proxy only through `HTTPS_PROXY` and `REQUESTS_CA_BUNDLE`, and this change takes both out of the job's shell. `routingManagers` doesn't cover twine, and it gets no wrapper either. The job proxy's matcher does check PyPI upload POSTs, and every other publisher is still covered: `gem push`, `poetry publish`, `uv publish`, `dotnet nuget push`, npm, cargo and Maven. `pip install --isolated` likely has the same gap, because it skips `PIP_PROXY` and `PIP_CERT`. A twine wrapper with no `runs` list would fix twine, since requests reads `REQUESTS_CA_BUNDLE`. Was leaving twine out intentional?\n```suggestion:-0+0\n\t{names: []string{\"uvx\"}},\n\t{names: []string{\"twine\"}},\n```",
+            "createdAt": "2026-12-10T13:55:23Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 46,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457451725",
+            "body": "Not intentional. 72ac6a39a adds a twine wrapper with no `runs` list, and the wrapper test covers `twine upload`. The help text now lists `pip --isolated` as a gap, because it ignores `PIP_PROXY` and the default scope gives it no `HTTPS_PROXY`.",
+            "createdAt": "2026-12-11T10:23:58Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 46,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/409fa67015714352ba303d359df9120461907b5b",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T10:24:04Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4448912323",
+            "body": "Node projects will likely still send their own requests through the proxy in the default scope. `NPM_CONFIG_PROXY`, `NPM_CONFIG_HTTPS_PROXY` and `npm_config_https_proxy` stay in the job's shell. `proxy-from-env`, which axios uses in Node, reads `npm_config_<proto>_proxy` and `npm_config_proxy` in either case, ahead of `https_proxy`. So axios calls in `npm test` or `jest` go through the job proxy, and `NODE_EXTRA_CA_CERTS` makes them trust it. That is the kind of behavior change this MR sets out to remove. I haven't run this end to end. Should npm, pnpm and yarn also get wrappers that skip `test`, `run` and `exec`, or should the help text list this as a known gap?",
+            "createdAt": "2026-12-10T13:55:23Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 21,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457452409",
+            "body": "Right: `proxy-from-env` reads `npm_config_https_proxy` and `npm_config_proxy` ahead of `https_proxy`, so axios in a Node test suite still goes through the proxy. Wrapping npm, pnpm and Yarn takes more than a `runs` list, because `pnpm <script>` and `yarn <script>` run any unknown subcommand as a script, so those wrappers would need an allowlist of install commands instead. For this MR, 72ac6a39a lists it in the help text as a known gap, and I'll raise the Node wrappers as a follow-up.",
+            "createdAt": "2026-12-11T10:24:02Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 21,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c86e57ec8b3182decd9e87e8dd2ed246b3f36aea",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T10:24:09Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4448912361",
+            "body": "`bundle _2.4.22_ exec rspec` runs the test suite with the proxy variables set. RubyGems binstubs take an `_VERSION_` first argument to pick a gem version. This is a documented Bundler idiom, as in `bundle _2.4.22_ install`. The wrapper reads `_2.4.22_` as the subcommand, doesn't find it in `runs`, and exports the variables. Skipping `_*_` arguments the same way as options fixes it. No other wrapped tool has a subcommand of that form.\n```suggestion:-0+0\n\tb.WriteString(\"    -*|_*_) ;;\\n    *) subcommand=$arg; break ;;\\n  esac\\ndone\\n\")\n```",
+            "createdAt": "2026-12-10T13:55:23Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 105,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457439577",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2272496905&start_sha=7ca235883e180321ab20cdea56f6481160db1269#ec3540e067bf8034a3fa95d825175eebe0932428_105_106)",
+            "createdAt": "2026-12-11T10:22:49Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 105,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457452914",
+            "body": "Applied in 72ac6a39a: the wrapper skips `_*_` arguments like options. The wrapper test covers `bundle _2.4.22_ exec rspec` and `bundle _2.4.22_ install`.",
+            "createdAt": "2026-12-11T10:24:07Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 105,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7cf8becdb4466d5e4b002b81263fd194b2411b6b",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T10:24:13Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4448912396",
+            "body": "This test assumes `pipenv` is not in `/usr/bin` or `/bin`. On a machine where it is there, for example from Debian's `apt install pipenv`, the wrapper runs the real `pipenv install` in the package directory and the test fails. The PATH needs `/usr/bin` only for `dirname`. A temp directory that holds just a symlink to `dirname` would keep the test hermetic.",
+            "createdAt": "2026-12-10T13:55:23Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 102,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers_test.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers_test.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457439602",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2272496905&start_sha=7ca235883e180321ab20cdea56f6481160db1269#47f5e9b033f8ea8bf4425ae306cef71496d89a3f_102_116)",
+            "createdAt": "2026-12-11T10:22:49Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 102,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers_test.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers_test.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457453592",
+            "body": "Fixed in 72ac6a39a. The tests put a temp directory holding only a `dirname` symlink on `PATH` in place of `/usr/bin:/bin`.",
+            "createdAt": "2026-12-11T10:24:11Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 102,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers_test.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers_test.go",
+              "diffRefs": {
+                "baseSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "headSha": "7ca235883e180321ab20cdea56f6481160db1269",
+                "startSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1a9a257d7fd60eeb09389cc68a5706912eed8210",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4448912536",
+            "body": "requested changes",
+            "createdAt": "2026-12-10T13:55:24Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9ef3dd8e865c4840ef1168596482eef006cfacfb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449098498",
+            "body": "added 5 commits\n\n<ul><li>aab9064d07ae93d63825c2d44e11fae3cff5c655...ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb - 4 commits from branch <code>rw/df-job-proxy-limit-impact</code></li><li>7ca235883e180321ab20cdea56f6481160db1269 - feat(dependency-firewall): scope the job proxy to package managers</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2270185989&start_sha=aab9064d07ae93d63825c2d44e11fae3cff5c655)",
+            "createdAt": "2026-12-10T14:11:46Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f3b271ad26e022f577894cdcd0b40873bc733e72",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449099262",
+            "body": "started session [13115427](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13115427) triggered by @gitlab-bot",
+            "createdAt": "2026-12-10T14:11:50Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/033c9baeb5973cf352f143284c58acf95d02515c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449102974",
+            "body": "mentioned in merge request !4715",
+            "createdAt": "2026-12-10T14:12:12Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0dd0e7d85cfea1dc78931c3c507f019ed3d860be",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449106690",
+            "body": "changed the description",
+            "createdAt": "2026-12-10T14:12:35Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2bbe982a80e50f06aa7fe5c25fdf8ad8d4c6ad40",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449111754",
+            "body": "completed session [13115427](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13115427)",
+            "createdAt": "2026-12-10T14:13:07Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/161a3698fc0c16a1e0785c3f5808dd12c1e2cc2d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4453511577",
+            "body": "mentioned in merge request !4724",
+            "createdAt": "2026-12-10T22:09:07Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f917941c86289ad2951f8045f47c97b82e0c66d2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457439667",
+            "body": "added 3 commits\n\n<ul><li>0b3858e93f6c6bfd7035481ab92f0418d70b712e - 1 commit from branch <code>rw/df-job-proxy-limit-impact</code></li><li>87bad7c585d201dc4d572c50127a791189daf7f1 - feat(dependency-firewall): scope the job proxy to package managers</li><li>72ac6a39af75815ccd324665c6b9c98bd31a54c9 - fix(dependency-firewall): tighten the job proxy&#39;s package manager scope</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2272496905&start_sha=7ca235883e180321ab20cdea56f6481160db1269)",
+            "createdAt": "2026-12-11T10:22:50Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5a5ed39c20a0f0eb4e95d8d0e73cdd9f76ff148d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457440117",
+            "body": "started session [13197806](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13197806) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T10:22:53Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4d9e2dd3b26ee7dbf2a236669eb19751a283eacc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457452572",
+            "body": "completed session [13197806](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13197806)",
+            "createdAt": "2026-12-11T10:24:04Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8dc5afa9a45790a65d516046e7488ed3dd39b7d9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457453879",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-11T10:24:13Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c3151193e177e40a3857c30ee6466b9f84c20c7f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457459771",
+            "body": "changed the description",
+            "createdAt": "2026-12-11T10:24:40Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4ee18df7d5bc13bb3a8613889488c5789f2837b3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457822885",
+            "body": "My comments cover how `start` handles the state dir path and positional arguments, which `dotnet` commands the wrapper skips, and the help text's list of unchecked downloads. Since my last review, the bad-flag fail-open, the help text and docs, the wrapper directory name, the `twine` and binstub cases, and the test tools setup are fixed. One gap is still open: no test yet checks that `--scope job` keeps the generic variables and writes no wrappers.\n\n**Previous findings**\n- **Fixed:** `internal/dependencyfirewall/session/wrappers.go`: `WrappersDir` is now `package-manager-wrappers`, so the recursive delete can't hit a user's `bin` directory.\n- **Fixed:** `internal/dependencyfirewall/session/wrappers.go`: `twine` now has a wrapper, and the help text lists `pip --isolated` as unchecked in the default scope.\n- **Fixed:** `internal/dependencyfirewall/session/wrappers.go`: The `start` help text now documents that axios still uses the proxy through the `npm_config_*` variables.\n- **Fixed:** `internal/dependencyfirewall/session/wrappers.go`: The wrapper now skips `_*_` arguments, and tests cover `bundle _2.4.22_ exec` and `bundle _2.4.22_ install`.\n- **Fixed:** `internal/dependencyfirewall/session/wrappers_test.go`: `toolsDir` gives the wrappers only a symlink to `dirname`, so a system `pipenv` can't stand in for the missing one.\n- **Partially fixed:** `internal/commands/df/jobproxy/start/start_test.go`: New tests cover scope precedence and the `wrapManagers` output; nothing yet tests that `--scope job` keeps the generic variables and writes no wrappers.\n\n2 resolved threads are not listed.",
+            "createdAt": "2026-12-11T11:05:45Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a3c73b501bcc71f09ec19db83caa94fabc5e95f2",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T12:14:47Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4457822435",
+            "body": "A relative `GLAB_DF_JOB_PROXY_STATE_DIR` switches the wrappers off as soon as the job changes directory. `NewStateDir` returns the variable as given, so `dir` and the exported `PATH` entry stay relative, for example `.gitlab/df/state/package-manager-wrappers`. After `cd app`, the shell can't find the wrappers and runs the real `bundle install` without the proxy. The download goes unchecked and the job stays green. In `--scope job`, the same relative CA paths fail closed instead. Making `dir` absolute here closes the PATH gap. The CA paths written into the wrappers stay relative, though, so fixing `NewStateDir` would cover both. Should the state dir be made absolute where it is created?\n```suggestion:-0+0\n\tdir, err := filepath.Abs(filepath.Join(stateDir, session.WrappersDir))\n\tif err != nil {\n\t\treturn nil, err\n\t}\n```",
+            "createdAt": "2026-12-11T11:05:45Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 263,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4458531708",
+            "body": "Fixed where the directory is created, as you suggested. de11f4aa8 makes `NewStateDir` return an absolute path, for a pinned relative value and for a relative `TMPDIR`. `start` exports that path, so the wrapper `PATH` entry, the CA paths in the wrappers, and `job-proxy stop` all keep working after a `cd`. `TestNewStateDirMakesARelativePinnedDirAbsolute` covers it.",
+            "createdAt": "2026-12-11T12:14:45Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 263,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a33350ac0287061dc6b42614ef8571bf2f60a84c",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T12:15:02Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4457822472",
+            "body": "In the default scope, `python -m twine upload dist/*` isn't checked, and this list of gaps doesn't mention it. That is the form the Python packaging guide uses. It never goes through the `twine` wrapper. twine has no proxy variable of its own, so the upload goes direct. `python -m poetry` and `python -m pipenv` have the same gap. Could the list add a manager run as a Python module, next to the full-path and binstub cases?",
+            "createdAt": "2026-12-11T11:05:46Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e",
+                "headSha": "72ac6a39af75815ccd324665c6b9c98bd31a54c9",
+                "startSha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4458529177",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2272774092&start_sha=72ac6a39af75815ccd324665c6b9c98bd31a54c9#81adb7f99589c9a5697aa75f6b2ed5dfa1e7cfa3_62_62)",
+            "createdAt": "2026-12-11T12:14:26Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e",
+                "headSha": "72ac6a39af75815ccd324665c6b9c98bd31a54c9",
+                "startSha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4458533632",
+            "body": "Added in de11f4aa8. The list of gaps now includes a package manager run as a Python module, such as `python -m twine`, next to the full-path and binstub cases.",
+            "createdAt": "2026-12-11T12:14:57Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e",
+                "headSha": "72ac6a39af75815ccd324665c6b9c98bd31a54c9",
+                "startSha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/93d20c333cada96a45892e52c72562c4bca86cbb",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T12:15:16Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4457822551",
+            "body": "A positional argument still fails open, for example `job-proxy start job`. Cobra checks `Args: cobra.NoArgs` after the flags parse and before `RunE`, and that error skips this flag error func. stdout stays empty, `eval \"\"` exits 0, and the job runs green with no proxy. `TestStartRejectsArguments` checks the error but not the `false` output. An `Args` func that prints `false` before it returns the error would close this. The bug predates this MR, but this func fixes the same fail-open for flags.",
+            "createdAt": "2026-12-11T11:05:46Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 101,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4458536601",
+            "body": "Fixed in de11f4aa8. `Args` is now a `noArgs` method that prints `false` before it returns `cobra.NoArgs`'s error. `TestStartRejectsArguments` runs `start job` and checks the `false` output.",
+            "createdAt": "2026-12-11T12:15:12Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 101,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/64b9e36c36d41ca9f04ac7bebc7c878cfcc14683",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T12:15:35Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4457822617",
+            "body": "`dotnet vstest Tests.dll` and `dotnet MyApp.dll` run the project's code with the proxy variables set. The wrapper only skips `run`, `test`, `watch` and `exec`. It treats `vstest` or `MyApp.dll` as a download subcommand and exports `HTTPS_PROXY` and `SSL_CERT_FILE`. That is the behavior change this MR removes for `dotnet test`. Host options that take a value hide the app path too: in `dotnet --roll-forward Major app.dll`, the wrapper reads `Major` as the subcommand.\n```suggestion:-0+0\n\t{\n\t\tnames: []string{\"dotnet\"}, runs: []string{\"run\", \"test\", \"watch\", \"exec\", \"vstest\", \"*.dll\"},\n\t\tvalueOptions: []string{\"--additionalprobingpath\", \"--additional-deps\", \"--depsfile\", \"--fx-version\", \"--roll-forward\", \"--runtimeconfig\"},\n\t},\n```",
+            "createdAt": "2026-12-11T11:05:46Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 49,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e",
+                "headSha": "72ac6a39af75815ccd324665c6b9c98bd31a54c9",
+                "startSha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4458529195",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2272774092&start_sha=72ac6a39af75815ccd324665c6b9c98bd31a54c9#ec3540e067bf8034a3fa95d825175eebe0932428_49_49)",
+            "createdAt": "2026-12-11T12:14:26Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 49,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e",
+                "headSha": "72ac6a39af75815ccd324665c6b9c98bd31a54c9",
+                "startSha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4458539120",
+            "body": "Applied in de11f4aa8, with your list. The wrapper doesn't export the variables for `vstest` or `*.dll`, and it skips the six host options that take a value. New wrapper cases: `dotnet vstest Tests.dll`, `dotnet bin/MyApp.dll`, `dotnet --roll-forward Major app.dll` (unset), and `dotnet --roll-forward Major restore` (set).",
+            "createdAt": "2026-12-11T12:15:31Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 49,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e",
+                "headSha": "72ac6a39af75815ccd324665c6b9c98bd31a54c9",
+                "startSha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9a53d5f4118f66e20cfaa9e5de582d774f6bdf18",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457822924",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T11:05:47Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ee819509b7b44fc4a36d58a70217dda941e8b36a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458529251",
+            "body": "added 4 commits\n\n<ul><li>8765ca8a11d1950b0f2d0571e662ac0b506ebfdb - 1 commit from branch <code>rw/df-job-proxy-limit-impact</code></li><li>a2b91ea348ff4441b56eeaac591daf293a66b87d - feat(dependency-firewall): scope the job proxy to package managers</li><li>37ea445c20cd501f692fa71d3bb9415422fc3dfc - fix(dependency-firewall): tighten the job proxy&#39;s package manager scope</li><li>de11f4aa8ccc14d53f6da3dd49192d108437a6b3 - fix(dependency-firewall): close the job proxy&#39;s remaining scope gaps</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2272774092&start_sha=72ac6a39af75815ccd324665c6b9c98bd31a54c9)",
+            "createdAt": "2026-12-11T12:14:27Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/238a6bbbfb336a530909b6dd089bd0e50167d46b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458529936",
+            "body": "started session [13206184](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13206184) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T12:14:30Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/28c4178897637c11821905d71a402f9142a9536b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458539621",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-11T12:15:35Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1197fcc5ffe44018badbca1c9a1e40807d2edd01",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458540190",
+            "body": "completed session [13206184](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13206184)",
+            "createdAt": "2026-12-11T12:15:38Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a055eca6a2a4fe55e81ac8f03d184a7ee0e72be5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458777780",
+            "body": "requested review from @bala.kumar",
+            "createdAt": "2026-12-11T12:43:29Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ef382058365534aba673dccfc5ace578375dfca9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458942066",
+            "body": "My comment is about the list of default-scope gaps in the `job-proxy start` help text, which the generated `start.md` repeats.\n\nSince my last review, the flag and argument errors now print `false`, and the parent help explains what is routed by default. The wrappers directory was renamed, `twine` and the `bundle` version arguments are handled, `NewStateDir` returns absolute paths, and the dotnet `runs` list was extended. One thread is only partly fixed: scope precedence and `wrapManagers` are now tested, but no test checks that `--scope job` skips the wrappers.\n\n**Previous findings**\n- **Fixed:** `internal/dependencyfirewall/session/wrappers.go`: dotnet `runs` now includes `vstest` and `*.dll`, host value options are skipped, and tests cover each case.\n- **Partially fixed:** `internal/commands/df/jobproxy/start/start_test.go`: Scope precedence and `wrapManagers` output are now tested, but nothing checks that `--scope job` skips the wrappers.\n\n10 resolved threads are not listed.",
+            "createdAt": "2026-12-11T13:01:54Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/803af6a8468fb563645e4b5a39b46e230267a552",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T14:05:08Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4458941874",
+            "body": "This list of gaps names only `uv run` and `dotnet test` as installing packages on their own. `dotnet run` and `dotnet watch` also run an implicit `dotnet restore`, and the wrapper skips the variables for both because they are in the dotnet `runs` list. A job that calls `dotnet run` without restoring first downloads NuGet packages directly, unchecked, and stays green. The sentence reads as a complete list, so a user has no reason to add `dotnet restore` before `dotnet run`. The generated `start.md` repeats the same text.\n```suggestion:-0+0\n\t\t\tIn the default scope, the firewall doesn't check downloads made with %[1]scurl%[1]s or %[1]swget%[1]s, %[1]spip --isolated%[1]s, which ignores %[1]sPIP_PROXY%[1]s, a package manager run by its full path, through a binstub such as %[1]sbin/bundle%[1]s, or as a Python module such as %[1]spython -m twine%[1]s, or one found through a version manager's shims added to %[1]sPATH%[1]s after the %[1]seval%[1]s. It also doesn't check packages that %[1]suv run%[1]s, %[1]sdotnet run%[1]s, %[1]sdotnet test%[1]s, or %[1]sdotnet watch%[1]s install on their own, so run %[1]suv sync%[1]s or %[1]sdotnet restore%[1]s first. To give every process in the job the variables instead, use %[1]s--scope job%[1]s.\n```",
+            "createdAt": "2026-12-11T13:01:55Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "headSha": "de11f4aa8ccc14d53f6da3dd49192d108437a6b3",
+                "startSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459517628",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2273057309&start_sha=de11f4aa8ccc14d53f6da3dd49192d108437a6b3#81adb7f99589c9a5697aa75f6b2ed5dfa1e7cfa3_62_62)",
+            "createdAt": "2026-12-11T14:04:37Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "headSha": "de11f4aa8ccc14d53f6da3dd49192d108437a6b3",
+                "startSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459522239",
+            "body": "Agreed. `dotnet run` and `dotnet watch` restore implicitly too. f0909a8f0 takes your wording for the help text, regenerates `start.md`, and updates the description's list of gaps.",
+            "createdAt": "2026-12-11T14:05:05Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "headSha": "de11f4aa8ccc14d53f6da3dd49192d108437a6b3",
+                "startSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fb408244bf6e44df6557ca72ef1fe49b69ebc0f3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458942148",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T13:01:56Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e8a734c8ce90aa540d03fec6eec4711dc6fd5b63",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T15:41:29Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4459307824",
+            "body": "**Blocking**\n\nPut the wrappers somewhere every user in the job can reach. In the default scope, a command the job runs as another user skips the wrappers, so its downloads aren't checked and the job stays green. `--scope job` blocks the same download.\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\nThe state directory from `os.MkdirTemp` is `0700`, and [`options#wrapManagers`](https://gitlab.com/gitlab-org/cli/-/blob/de11f4aa8ccc14d53f6da3dd49192d108437a6b3/internal/commands/df/jobproxy/start/start.go#L250) puts the wrappers inside it. Another user keeps the `PATH` entry but can't enter the directory, so the shell moves on to the real tool, which has no proxy variables.\n\nIn `ruby:3.3` as root, with a fake policy that blocks `rake`:\n\n| Command | `--scope job` | Default |\n|---|---|---|\n| `gem fetch rake` | blocked (403) | blocked (403) |\n| `su nobody -s /bin/sh -c 'gem fetch rake'` | blocked (403) | `Downloaded rake-13.4.2` |\n| The same, after `chmod o+x` on the state directory | n/a | blocked (403) |\n\n`o+x` only lets other users pass through the directory, not list or write it, and the CA files in it are already `0644`. A separate `0755` directory for the wrappers would work too. `sudo -u` is a different case: it resets `PATH` and the environment, so it goes unchecked in both scopes.\n\nA pinned state directory has the same gap: [`NewStateDir`](https://gitlab.com/gitlab-org/cli/-/blob/de11f4aa8ccc14d53f6da3dd49192d108437a6b3/internal/dependencyfirewall/session/statedir.go#L26) creates it as `0700` too, and that is the path native enablement uses, because the bootstrap sets `GLAB_DF_JOB_PROXY_STATE_DIR` in [`project_dependency_firewall_job_proxy_bootstrap.sh:60`](https://gitlab.com/gitlab-org/gitlab/-/blob/51a5efecfdd6497c843eb251c116060e04027155/ee/lib/gitlab/security/orchestration/project_dependency_firewall_job_proxy_bootstrap.sh#L60). I read this from the code and didn't run it, so the fix should cover both branches.\n\nPlease add a test that runs a wrapped command as a user who doesn't own the state directory, or one that asserts the wrappers directory and its parents are traversable by others.\n\n</details>",
+            "createdAt": "2026-12-11T13:40:46Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 46,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/statedir.go",
+              "oldPath": "internal/dependencyfirewall/session/statedir.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459764177",
+            "body": "Thanks for catching this. ceab59b2a makes the state directory `0711` in both branches of `NewStateDir`. That covers the `MkdirTemp` directory, a pinned one such as the bootstrap's `$_dfw/proxy`, and any parent directories `MkdirAll` creates for a pinned one. Other users can pass through to the wrappers and the CA files but can't list or write the directory. A pinned directory that already exists only gains the traversal bits; its other bits, such as a sticky bit, are kept. Parents that already existed are left as they are.\n\nThe tests check the mode for a temporary, a new pinned and an existing pinned directory. A Unix-only test sets a `077` umask and asserts that every directory `NewStateDir` created lets others pass through. Without the fix, all four fail.",
+            "createdAt": "2026-12-11T14:31:43Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 46,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/statedir.go",
+              "oldPath": "internal/dependencyfirewall/session/statedir.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4466783913",
+            "body": "**Note**\n\nFixed and verified on [`c310c938`](https://gitlab.com/gitlab-org/cli/-/commit/c310c93866d46823647df10e212354bb19a09f34): `su nobody` is blocked with a temporary and a pinned state directory, under umask `022` and `077` ([verification update](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4466782019)). Resolving.\n\nOne case is left for the bootstrap, not this MR. A pinned directory whose parent already exists as `0700` stays unreachable, as you described. [`project_dependency_firewall_job_proxy_bootstrap.sh:46`](https://gitlab.com/gitlab-org/gitlab/-/blob/51a5efecfdd6497c843eb251c116060e04027155/ee/lib/gitlab/security/orchestration/project_dependency_firewall_job_proxy_bootstrap.sh#L46) creates that parent when it downloads glab, so under a `077` umask the other user still skips the wrappers. A `chmod 711 \"$_dfw\"` there would close it.",
+            "createdAt": "2026-12-12T15:41:24Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 46,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/statedir.go",
+              "oldPath": "internal/dependencyfirewall/session/statedir.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7501345c4468f3a4d6c79366c6453693733acbbe",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T15:41:31Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4459308335",
+            "body": "**Suggestion** (non-blocking)\n\nCould this message name the firewall's wrapper? The wrappers exist for tools the image doesn't have, so `command -v uv` now succeeds without uv. A script that installs a tool only when it's missing skips the install and then fails with `uv: command not found`, with nothing pointing to the firewall.\n\n```suggestion:-0+0\necho \"%[1]s: command not found (looked up by the Dependency Firewall wrapper $0)\" >&2\n```\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\nIn `ruby:3.3` after the `eval`, `command -v` finds `poetry`, `uv`, `dotnet`, `twine` and `pipenv`, all in `package-manager-wrappers`. Then:\n\n```shell\ncommand -v uv >/dev/null || echo \"would install uv\"   # prints nothing\nuv --version                                           # uv: command not found, exit 127\n```\n\nThe job fails rather than running unchecked, so this is about finding the cause. I ran the generated wrapper with this line changed: it prints the wrapper's path and still exits 127. `TestWrapperFailsWhenTheCommandIsMissing` asserts the old text and needs the same change.\n\n</details>",
+            "createdAt": "2026-12-11T13:40:50Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 135,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0",
+                "headSha": "f0909a8f052d4691983b5edbf16fbc6d51839d9b",
+                "startSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459761680",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2273127082&start_sha=f0909a8f052d4691983b5edbf16fbc6d51839d9b#ec3540e067bf8034a3fa95d825175eebe0932428_135_135)",
+            "createdAt": "2026-12-11T14:31:27Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 135,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0",
+                "headSha": "f0909a8f052d4691983b5edbf16fbc6d51839d9b",
+                "startSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459764661",
+            "body": "Taken as suggested in ceab59b2a. `TestWrapperFailsWhenTheCommandIsMissing` now asserts the wrapper's path in the message.",
+            "createdAt": "2026-12-11T14:31:46Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 135,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0",
+                "headSha": "f0909a8f052d4691983b5edbf16fbc6d51839d9b",
+                "startSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e03ff64c87a9831d8ee67b2f7995a0a8e22303ae",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T15:41:32Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4459311698",
+            "body": "**Suggestion** (non-blocking)\n\nCould the list of gaps name two more cases?\n\n- A Python virtual environment activated after the `eval`. `. .venv/bin/activate` puts the environment's `poetry`, `uv` and `twine` ahead of the wrappers. This is more common in CI than a version manager's shims.\n- `command -v` and `which` find a wrapper for a tool that isn't installed ([thread on the wrapper's message](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4459308335)).",
+            "createdAt": "2026-12-11T13:41:14Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "headSha": "de11f4aa8ccc14d53f6da3dd49192d108437a6b3",
+                "startSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459517665",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2273057309&start_sha=de11f4aa8ccc14d53f6da3dd49192d108437a6b3#81adb7f99589c9a5697aa75f6b2ed5dfa1e7cfa3_62_62)",
+            "createdAt": "2026-12-11T14:04:38Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "headSha": "de11f4aa8ccc14d53f6da3dd49192d108437a6b3",
+                "startSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459765307",
+            "body": "Added both to the help in ceab59b2a. A virtual environment activated after the `eval` sits with the version manager shims. `command -v` and `which` get their own sentence, pointing at the wrapper's message. I've updated the description's list too.",
+            "createdAt": "2026-12-11T14:31:49Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "headSha": "de11f4aa8ccc14d53f6da3dd49192d108437a6b3",
+                "startSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d79c89265eb80ea4f0e3635423113738e6cdb4ff",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T15:41:33Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4459312486",
+            "body": "**Question**\n\nWhere was `package-managers` chosen as the default? [The plan](https://gitlab.com/gitlab-org/gitlab/-/work_items/646328#note_4446839486) left stage 3 to a product decision, with a measurement first of how much registry traffic the wrappers would cover, and I can't find either on the issue. Could you link the decision there before this merges?\n\nI'm fine with the default myself. The gaps are listed, and `GLAB_DF_JOB_PROXY_SCOPE=job` in a CI/CD variable puts the old behaviour back without a release. Because the native bootstrap gets the new default with the next glab pin, I'd like the decision written down.",
+            "createdAt": "2026-12-11T13:41:17Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 98,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459779162",
+            "body": "Good call out - the `package-managers` scope was always the intended implementation for this iteration, it crept to be larger during implementation when I believed we could cover _more_ here than originally intended. This hasn't worked out, as we've seen from the internal evaluation, so the right action is to reduce the scope back down again.\n\nThe next major iteration to move the interception out of the job process will resume the wider coverage of `job` without any of the env pollution we've seen in this iteration.",
+            "createdAt": "2026-12-11T14:33:05Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 98,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4466784157",
+            "body": "**Note**\n\nThanks, that answers it. Resolving.",
+            "createdAt": "2026-12-12T15:41:28Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 98,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9303190973427e41335f9a4d921ef59e16c429da",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T15:41:35Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4459312933",
+            "body": "**Non-blocking**\n\nNothing runs `start` end to end here: the tests call `wrapManagers` and the wrapper scripts directly, with stand-ins for the real tools. That isn't specific to this MR. We lack integration and end-to-end tests throughout the CLI's Dependency Firewall commands, and I'm covering that in the operational readiness epic: https://gitlab.com/groups/gitlab-org/-/epics/23754. No change needed here.\n\ncc @sroque-worcel @arpitgogia @hbakergitlab\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\n- No test checks that `--scope job` exports the generic variables and writes no wrappers, which GitLab Duo also [noted](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4457822885).\n- The [other-user gap](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4459307824) passed every unit test and only showed up with a real daemon and `PATH`.\n- The description's container table is the kind of run those tests would repeat.\n\n</details>",
+            "createdAt": "2026-12-11T13:41:20Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 102,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start_test.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start_test.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459765929",
+            "body": "Thanks, and agreed that it belongs in the epic. I did add the unit test from your details in ceab59b2a: `TestJobScopeGivesTheShellEveryVariableAndWritesNoWrappers` checks that `--scope job` leaves the variables in the shell and writes no wrappers directory. The scope step is now its own `applyScope`, so the test exercises the same code `start` runs.",
+            "createdAt": "2026-12-11T14:31:53Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 102,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start_test.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start_test.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6073ef11056945391339e4802a72458661921cda",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T15:42:36Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4459313409",
+            "body": "**Verification**\n\nVerified locally on [`de11f4aa`](https://gitlab.com/gitlab-org/cli/-/commit/de11f4aa8ccc14d53f6da3dd49192d108437a6b3): both scopes behave as described; step 7 found the gap in [thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4459307824) and step 8 the one in [thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4459308335).\nThe description's steps are tests plus a results table, so I wrote these.\n\n| # | Step | Expected | Result |\n|---|------|----------|--------|\n| 1 | `start --scope=jobs`, and `GLAB_DF_JOB_PROXY_SCOPE=everything` | stdout is `false` | ✅ `false` both times |\n| 2 | Default scope: variables in the job's shell | `HTTPS_PROXY`, `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE` unset; wrappers first on `PATH` | ✅ |\n| 3 | Default: `gem fetch rake`, `bundle install` with `rake` | blocked | ✅ 403 `Blocked by GitLab Dependency Firewall` |\n| 4 | Default: `bundle exec ruby` prints `HTTPS_PROXY`, `SSL_CERT_FILE`, `find_proxy` | all `nil` | ✅ |\n| 5 | Default: `bundle exec gem fetch rake` | blocked | ✅ |\n| 6 | Default: `/usr/local/bin/gem fetch rake` (documented gap) | not checked | ✅ downloaded |\n| 7 | Default: `su nobody -s /bin/sh -c 'gem fetch rake'` | blocked, as in `--scope job` | ❌ downloaded |\n| 8 | Default: `command -v uv` in an image without uv | missing | ❌ found; `uv` then exits 127 |\n| 9 | `--scope job` and `GLAB_DF_JOB_PROXY_SCOPE=job` | `HTTPS_PROXY` set, no wrappers directory, `gem fetch rake` blocked | ✅ |\n\n<details>\n<summary><small>🤖 Reproducible steps</small></summary>\n\n1. Check out `rw/df-job-proxy-scope-managers` at `de11f4aa8ccc14d53f6da3dd49192d108437a6b3` and build: `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o glab ./cmd/glab` (use your machine's architecture).\n2. `docker run --rm -it -v \"$PWD/glab:/usr/local/bin/glab:ro\" ruby:3.3 bash`\n3. In the container: `export GLAB_DF_FAKE_BLOCK=gem:rake GITLAB_REPO=group/project CI=true`\n4. `eval \"$(glab dependency-firewall job-proxy start)\"`, then run the commands in rows 2 to 8.\n5. `glab dependency-firewall job-proxy stop`, open a new shell, repeat step 3, then `eval \"$(glab dependency-firewall job-proxy start --scope job)\"` for row 9.\n\n</details>",
+            "createdAt": "2026-12-11T13:41:23Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4466782019",
+            "body": "**Verification update**\n\nRe-verified locally on [`c310c938`](https://gitlab.com/gitlab-org/cli/-/commit/c310c93866d46823647df10e212354bb19a09f34), covering the five commits since `de11f4aa`. I re-ran all nine rows of the first table, with the same numbers, and added rows 10 to 12 for the fix: the other-user gap is closed, and rows 7 and 8, which failed in the first run, now pass. Row 12 is the leftover case from the [thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4459307824).\n\n| # | Step | Expected | Result |\n|---|------|----------|--------|\n| 1 | `start --scope=jobs`, and `GLAB_DF_JOB_PROXY_SCOPE=everything` | stdout is `false` | ✅ `false` both times |\n| 2 | Default scope: variables in the job's shell | `HTTPS_PROXY`, `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE` unset; wrappers first on `PATH` | ✅ |\n| 3 | Default: `gem fetch rake`, `bundle install` with `rake` | blocked | ✅ 403 `Blocked by GitLab Dependency Firewall` |\n| 4 | Default: `bundle exec ruby` prints `HTTPS_PROXY`, `SSL_CERT_FILE`, `find_proxy` | all `nil` | ✅ |\n| 5 | Default: `bundle exec gem fetch rake` | blocked | ✅ 403 |\n| 6 | Default: `/usr/local/bin/gem fetch rake` (documented gap) | not checked | ✅ downloaded |\n| 7 | Default: `su nobody -s /bin/sh -c 'gem fetch rake'` | blocked, as in `--scope job` | ✅ 403 (was ❌); state directory `0711` |\n| 8 | Default: `command -v uv` in an image without uv | finds the wrapper, as the help now says; the error names the wrapper | ✅ (was ❌) `uv: command not found (looked up by the Dependency Firewall wrapper …/uv)`, exit 127 |\n| 9 | `--scope job` and `GLAB_DF_JOB_PROXY_SCOPE=job` | `HTTPS_PROXY` set, no wrappers directory, `gem fetch rake` blocked | ✅ both ways |\n| 10 | Row 7 under `umask 077` | blocked | ✅ 403; wrappers `0755`, CA files `0644` |\n| 11 | Row 7 with pinned `GLAB_DF_JOB_PROXY_STATE_DIR=/tmp/dfw-glab-1/proxy`, parent missing, `umask 077` | blocked | ✅ 403; both directories `0711` |\n| 12 | Row 7 with a pinned directory whose parent was created first as `0700` (`umask 077; mkdir -p /tmp/dfw-glab-2/bin`) | parent left as is | ✅ as designed; `su nobody` downloads `rake` |\n\n<details>\n<summary><small>🤖 Reproducible steps</small></summary>\n\nRows 1 to 9: the steps of the first note, at `c310c93866d46823647df10e212354bb19a09f34`. Rows 10 to 12, each in a subshell so the settings don't carry over, after steps 1 to 3 of the first note:\n\n1. Row 10: `umask 077`, then `eval \"$(glab dependency-firewall job-proxy start)\"` and `su nobody -s /bin/sh -c 'cd /tmp; HOME=/tmp gem fetch rake'`.\n2. Row 11: the same after `umask 077` and `export GLAB_DF_JOB_PROXY_STATE_DIR=/tmp/dfw-glab-1/proxy`.\n3. Row 12: `umask 077; mkdir -p /tmp/dfw-glab-2/bin; export GLAB_DF_JOB_PROXY_STATE_DIR=/tmp/dfw-glab-2/proxy`, then the same.\n\nRun `glab dependency-firewall job-proxy stop` between cases.\n\n</details>",
+            "createdAt": "2026-12-12T15:40:58Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/694467fe78f438afded44bd3af963c525701e1e2",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T04:45:46Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4459315994",
+            "body": "**Review summary**\n\n@ryaanwells the scoping works as described in both scopes. One change before I approve:\n\n- **Required:** make the wrappers reachable for other users in the job; today `su nobody -c 'gem fetch …'` goes unchecked in the default scope only ([thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4459307824)).\n- **Question:** link the product decision for the new default on the issue ([thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4459312486)).\n- **Optional:** name the firewall in the wrapper's \"command not found\" message ([thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4459308335)), and add virtual environments and `command -v` to the list of gaps ([thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4459311698)).\n- **Non-blocking:** no end-to-end test runs `start`; that's a gap across the CLI's Dependency Firewall commands that I'm covering in https://gitlab.com/groups/gitlab-org/-/epics/23754 ([thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4459312933)).\n- **Verified:** locally on [`de11f4aa`](https://gitlab.com/gitlab-org/cli/-/commit/de11f4aa8ccc14d53f6da3dd49192d108437a6b3) in a `ruby:3.3` container, 7 of 9 steps as expected ([verification](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4459313409)).\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\n- Scope: 3 commits on top of https://gitlab.com/gitlab-org/cli/-/merge_requests/4715 at `8765ca8a`. The open blocker there is in the proxy's tunnel code, which this MR doesn't touch.\n- CI: pipeline [3185717313](https://gitlab.com/gitlab-org/cli/-/pipelines/3185717313) passed.\n- https://gitlab.com/gitlab-org/cli/-/merge_requests/4724 and https://gitlab.com/gitlab-org/cli/-/merge_requests/4713 also edit `start.go` and its docs, so whichever merges second needs a rebase and `make gen-docs`.\n- The wrapper's subcommand parsing held up for every case I tried, including `bundle _2.4.22_ exec` and options that take a value.\n\n</details>",
+            "createdAt": "2026-12-11T13:41:41Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4460547134",
+            "body": "@bala.kumar, an update: the rebase onto !4715 changed the SHAs, so ceab59b2a from my earlier replies is now bc476bf22. Since then, Duo found that the wrapper scripts and CA files still went through the umask, so `su` could still miss them under 027 or 077. c977d378f fixes that, which completes the \"other users\" fix. The default-scope question is still open in its thread.",
+            "createdAt": "2026-12-11T15:54:54Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4466784853",
+            "body": "**Update**\n\n@ryaanwells the blocker is fixed, thanks for covering the pinned directory and the umask too. Before this can merge:\n\n- **Required:** rebase onto `main` now that https://gitlab.com/gitlab-org/cli/-/merge_requests/4715 has merged. It conflicts in `jobproxy.go` and the generated `_index.md`, so `make gen-docs` after resolving.\n- **Optional, outside this MR:** `chmod 711 \"$_dfw\"` in the Rails bootstrap, for a strict umask ([thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4459307824)).\n- **Verified:** locally on [`c310c938`](https://gitlab.com/gitlab-org/cli/-/commit/c310c93866d46823647df10e212354bb19a09f34), all 6 steps as expected ([verification update](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4466782019)).\n\nApproving now. The conflict is in the help text only, so I'll just check the range-diff once you've rebased.\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\n- Reviewed the five commits added since `de11f4aa`; the three earlier commits are unchanged.\n- CI: pipeline [3187888779](https://gitlab.com/gitlab-org/cli/-/pipelines/3187888779) passed before the retarget; the rebase will start a new one.\n- The other threads are addressed as replied, so I've resolved mine.\n\n</details>",
+            "createdAt": "2026-12-12T15:41:38Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4466804987",
+            "body": "**Note**\n\n@ryaanwells could you rebase this onto `main`? It's approved, and the conflicts in `jobproxy.go` and the generated `_index.md` are the only thing keeping it off the merge train. I'll start the train once the rebase is up.",
+            "createdAt": "2026-12-12T15:45:08Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4471960871",
+            "body": "@bala.kumar rebased onto `main` at 76aee8c45. With !4715 squashed into `main`, the eight commits applied without conflicts. The range-diff shows only context from `main` (`AttemptTimeout`, and the Maven proxy sentence in `jobproxy.go` and `_index.md`). `make gen-docs` gave no diff, and the pre-push checks passed. I've left the Rails bootstrap `chmod` alone, since it's outside this MR.",
+            "createdAt": "2026-12-13T22:16:25Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4473305528",
+            "body": "**Update**\n\n@ryaanwells thanks for the rebase. LGTM at [`76aee8c4`](https://gitlab.com/gitlab-org/cli/-/commit/76aee8c45b34093ab21437eb1e0d65388b7775fc); approving again and starting the merge train.\n\n- **Verification not re-run:** `c310c938..76aee8c4` is only the rebase onto `main`; the range-diff shows context changes and none to this MR's own lines. The [verification update](https://gitlab.com/gitlab-org/cli/-/merge_requests/4716#note_4466782019) on `c310c938` stands.\n- **Heads-up:** https://gitlab.com/gitlab-org/cli/-/merge_requests/4732 is stacked on this branch, so it will be retargeted to `main` and will likely need a rebase after the squash.",
+            "createdAt": "2026-12-14T04:45:44Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/67e40e8d87f56d99f426f92a07f859de82bc6735",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459317559",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T13:41:45Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/23dba4860e7639e055ae26b675b9babb1ea598c6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459518257",
+            "body": "added 5 commits\n\n<ul><li>644611fecef6a46314b96d2d1cc3e5c72a9aaba0 - 1 commit from branch <code>rw/df-job-proxy-limit-impact</code></li><li>f8ac304050bc0a0043a784dae01a227fd976d2e7 - feat(dependency-firewall): scope the job proxy to package managers</li><li>bdbe06b169f39965252ff3b1030a4f40aa80c79a - fix(dependency-firewall): tighten the job proxy&#39;s package manager scope</li><li>085660e116b3ef34fd195b48da13b4886f36cbaa - fix(dependency-firewall): close the job proxy&#39;s remaining scope gaps</li><li>f0909a8f052d4691983b5edbf16fbc6d51839d9b - docs(dependency-firewall): name dotnet run and watch among implicit restores</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2273057309&start_sha=de11f4aa8ccc14d53f6da3dd49192d108437a6b3)",
+            "createdAt": "2026-12-11T14:04:38Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4b761ab34ff361d1be05be98e80004906044b97f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459518596",
+            "body": "started session [13214850](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13214850) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T14:04:41Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a5f611923b5f924085beee36a376c9eb39faa3f3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459519128",
+            "body": "changed the description",
+            "createdAt": "2026-12-11T14:04:45Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3d829ccb1ce64f528adada940f9a98446cb46dcf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459529074",
+            "body": "completed session [13214850](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13214850)",
+            "createdAt": "2026-12-11T14:05:55Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3c22eff2d399d6f3aa4c1db37f4e77b3b0c62bb0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459761887",
+            "body": "added 1 commit\n\n<ul><li>ceab59b2a18b1f1b8abea08d4b8a45605f09f57f - fix(dependency-firewall): let other users in the job reach the wrappers</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2273127082&start_sha=f0909a8f052d4691983b5edbf16fbc6d51839d9b)",
+            "createdAt": "2026-12-11T14:31:28Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a4f508f1a2d49e33fb7a195202adb54918ccecad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459762629",
+            "body": "started session [13217161](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13217161) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T14:31:33Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f311bc47be5f1f884517974c5cc6fdabc9732ac9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459762651",
+            "body": "changed the description",
+            "createdAt": "2026-12-11T14:31:33Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cdcdc0ae3d4c222377b4bceda5735856c064bf66",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459775530",
+            "body": "completed session [13217161](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13217161)",
+            "createdAt": "2026-12-11T14:32:50Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/75c53876e6b85aff8cde0619288b1537ca8b4d3b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460254316",
+            "body": "My comments are about the permissions on the wrappers directory and CA bundle, the list of default-scope gaps in the `start` help text, and the `NO_PROXY` entries that the default scope exports. Everything I raised in my last review is now fixed, including the flag and argument errors, the `package-manager-wrappers` rename, the twine and dotnet wrappers, the absolute state path, and the gaps added to the help text. None of those earlier threads are still open.",
+            "createdAt": "2026-12-11T15:23:14Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fb61ce324baad62b5cc3f5c1d93c25e7558d0842",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T15:54:44Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4460254148",
+            "body": "This list reads as complete, but the default scope also stops checking two other cases. First, tools with no wrapper that reach the network only through `HTTP(S)_PROXY` now go direct. pdm, for example, uses `HTTPS_PROXY` and doesn't read `PIP_PROXY`. In job scope the PyPI matcher checked its downloads. bun may be the same for npm packages, but I haven't checked whether it reads `npm_config_https_proxy`. Second, `bundle exec` and `bundle console` install missing gems when Bundler's `auto_install` setting is on, like `uv run` does. The wrapper skips the variables for both, so those gems are unchecked too. The generated `start.md` repeats this text. Could the list add tools with no wrapper that read only `HTTP(S)_PROXY`, and `bundle exec` with `auto_install`?",
+            "createdAt": "2026-12-11T15:23:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0",
+                "headSha": "ceab59b2a18b1f1b8abea08d4b8a45605f09f57f",
+                "startSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460540637",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2273353348&start_sha=ceab59b2a18b1f1b8abea08d4b8a45605f09f57f#81adb7f99589c9a5697aa75f6b2ed5dfa1e7cfa3_62_62)",
+            "createdAt": "2026-12-11T15:54:09Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0",
+                "headSha": "ceab59b2a18b1f1b8abea08d4b8a45605f09f57f",
+                "startSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460545435",
+            "body": "Added both in b8da784d8: a tool that has no wrapper and reads only `HTTPS_PROXY`, such as `pdm`, and gems that `bundle exec` installs when Bundler's `auto_install` setting is on, with `bundle install` added to the advice. I left bun out because I haven't confirmed which variables it reads. The gaps are now two paragraphs, to stay under the docs line limit.",
+            "createdAt": "2026-12-11T15:54:41Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 62,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0",
+                "headSha": "ceab59b2a18b1f1b8abea08d4b8a45605f09f57f",
+                "startSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/db0192f5a57057424df1f877cd0f6d981896ff60",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T15:54:37Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4460254206",
+            "body": "Under a restrictive umask, a command the job runs as another user skips the firewall. `MkdirAll(dir, 0o755)` and `WriteFile(..., 0o755)` both go through the umask. With 027 or 077, which hardened shell runners often use, the wrappers directory ends up 0o750 or 0o700 and the scripts the same. After `su`, the other user's shell can't reach the first `PATH` entry, so it runs the real `gem`, `uv` or `poetry`. The default scope gives that process no `HTTPS_PROXY`, so the download goes direct and nothing checks it. `NewStateDir` already fixes the umask for the state directory, with a test under 077, but nothing does the same here. `WriteMergedBundle` writes `ca-bundle.pem` with 0o644 and has the same problem, so the MR's claim that `su` still finds the CA files doesn't hold either.\n```suggestion:-0+9\n\tif err := os.MkdirAll(dir, 0o755); err != nil {\n\t\treturn err\n\t}\n\t// The umask can strip the bits another user needs to find and run a wrapper.\n\tif err := os.Chmod(dir, 0o755); err != nil { //nolint:gosec // other users run the wrappers\n\t\treturn err\n\t}\n\tfor _, w := range wrappers {\n\t\tfor _, name := range w.names {\n\t\t\tpath := filepath.Join(dir, name)\n\t\t\tif err := os.WriteFile(path, []byte(w.script(name, wrapped)), 0o755); err != nil { //nolint:gosec // a wrapper must be executable\n\t\t\t\treturn err\n\t\t\t}\n\t\t\tif err := os.Chmod(path, 0o755); err != nil { //nolint:gosec // a wrapper must be executable\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n\t}\n```",
+            "createdAt": "2026-12-11T15:23:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 88,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460544344",
+            "body": "Right: `NewStateDir` fixed the directory but not what goes in it. Fixed in c977d378f. `WriteWrappers` now chmods the directory to 0755 after `MkdirAll`. The scripts, `ca-bundle.pem`, the proxy CA and the Maven and Gradle CA copies go through a new `writeShared`, which chmods after writing, so the umask can't narrow them. New `TestWrappersAndCABundleStayReadableUnderAStrictUmask` sets a 077 umask and checks 0755 and 0644. It fails on the old code.",
+            "createdAt": "2026-12-11T15:54:33Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 88,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+                "headSha": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+                "startSha": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2b19e2d7fa5c7905ac0902c0dac846558df1e85f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T15:54:50Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4460254257",
+            "body": "This comment is wrong when the runner sets a company `HTTPS_PROXY`, and then the project's code no longer reaches the network as it would without the firewall. In the default scope the job's shell keeps that `HTTPS_PROXY`, but the exported `NO_PROXY` and `no_proxy` now also list `CI_SERVER_HOST`, the Docker host and loopback. Project code and tests then reach GitLab directly instead of through the company proxy. On a network that only allows outbound traffic through that proxy, those requests fail. That is the kind of failure this MR sets out to remove. Job scope behaved this way already, but the default scope is meant to leave the project's code alone. Should only the managers that keep their own proxy settings get the extra `NO_PROXY` entries, or should the comment and docs at least name this case?",
+            "createdAt": "2026-12-11T15:23:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 18,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0",
+                "headSha": "ceab59b2a18b1f1b8abea08d4b8a45605f09f57f",
+                "startSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460540669",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2273353348&start_sha=ceab59b2a18b1f1b8abea08d4b8a45605f09f57f#ec3540e067bf8034a3fa95d825175eebe0932428_18_17)",
+            "createdAt": "2026-12-11T15:54:09Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 18,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0",
+                "headSha": "ceab59b2a18b1f1b8abea08d4b8a45605f09f57f",
+                "startSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460546238",
+            "body": "You're right that the comment was wrong in that case. b8da784d8 corrects it. The help text now says that, in both scopes, `NO_PROXY` adds the GitLab instance, a Docker-in-Docker daemon and loopback, and that with the runner's own `HTTPS_PROXY` the job reaches those hosts without it. I've kept the behaviour as it is in this MR. Job scope already does this. Giving the extra entries only to the wrapped managers would remove the GitLab exemption from cargo, pip and the other managers that keep their own proxy variables in the shell, so their requests to a GitLab-hosted registry would start going through the firewall. If it causes trouble on a proxy-only network, that's a change for both scopes in its own MR.",
+            "createdAt": "2026-12-11T15:54:47Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 18,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/wrappers.go",
+              "oldPath": "internal/dependencyfirewall/session/wrappers.go",
+              "diffRefs": {
+                "baseSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0",
+                "headSha": "ceab59b2a18b1f1b8abea08d4b8a45605f09f57f",
+                "startSha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8db0050dc66da522b462787ccc5d635d6f1d013c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460254379",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T15:23:16Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a1be143867ffebf7fc7381ef4118106f12c77901",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460427368",
+            "body": "mentioned in merge request !4732",
+            "createdAt": "2026-12-11T15:42:04Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/27717160b6b9be3a474ef4f036ff3c6aa2279945",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460540836",
+            "body": "added 8 commits\n\n<ul><li>5d2dc6be46084157c69aae00d5dfddc08087a4c9 - 1 commit from branch <code>rw/df-job-proxy-limit-impact</code></li><li>297306ca763fb1a2dd190a3d79b92e341dec4056 - feat(dependency-firewall): scope the job proxy to package managers</li><li>633605ace1f430f5168b5dcfe5c4f3843fd74e1c - fix(dependency-firewall): tighten the job proxy&#39;s package manager scope</li><li>7b1a9a6a50c9efe7636ec77482fc082fcd40ae1d - fix(dependency-firewall): close the job proxy&#39;s remaining scope gaps</li><li>4e884cce71f10677a39831ba0b72733eec3df570 - docs(dependency-firewall): name dotnet run and watch among implicit restores</li><li>bc476bf22839bfb25b6c7a7fff5872d33f980758 - fix(dependency-firewall): let other users in the job reach the wrappers</li><li>c977d378f6148bbad04171b80625b863341b01ab - fix(dependency-firewall): keep the wrappers and CA files usable under a strict umask</li><li>b8da784d8317522a32dd5a723034412c4581b410 - docs(dependency-firewall): name more default-scope gaps and the NO_PROXY additions</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2273353348&start_sha=ceab59b2a18b1f1b8abea08d4b8a45605f09f57f)",
+            "createdAt": "2026-12-11T15:54:11Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7957437b56485a5e7f4bd97af296ee3f530e8a51",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460541158",
+            "body": "started session [13224281](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13224281) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T15:54:13Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3e004fc4c39cc2b32b2d1edd78b2da554c2f23f4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460541470",
+            "body": "changed the description",
+            "createdAt": "2026-12-11T15:54:15Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/997c42e2257d9a155c91afda6734f11a8004a30f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460552274",
+            "body": "completed session [13224281](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13224281)",
+            "createdAt": "2026-12-11T15:55:28Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8d72760b3dd487f967d146e80a98891a2b41ae9b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460953204",
+            "body": "My comment is about the `start` command's help text and examples, which still describe how the proxy worked before the default scope changed. Since my last review, all of my earlier threads have been fixed. These cover the flag and argument errors, the wrapper directory name and permissions, the package manager wrappers and their tests, and the list of known gaps in the help text. None of them are still open.",
+            "createdAt": "2026-12-11T16:43:46Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5c1d21631913bd71bcc1ab03369dbea9e0f3b3b9",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T21:17:21Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4460953156",
+            "body": "This example comment no longer matches the default. It says the plain `eval` routes the rest of the job through the proxy, but in the default `package-managers` scope only the wrapped and self-configured package managers use it. The next example, `--scope job`, is described as \"every process in the job\", so the two comments contradict each other. The `Short` field (\"print shell exports to route the job through it\") and the first `Long` paragraph (\"route the current shell through it\") still describe job scope too. The generated `start.md` repeats all three.\n```suggestion:-0+0\n\t\t\t# In before_script: route the job's package managers through the proxy\n```",
+            "createdAt": "2026-12-11T16:43:47Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 73,
+              "oldLine": 47,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "5d2dc6be46084157c69aae00d5dfddc08087a4c9",
+                "headSha": "b8da784d8317522a32dd5a723034412c4581b410",
+                "startSha": "5d2dc6be46084157c69aae00d5dfddc08087a4c9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4462943018",
+            "body": "changed this line in [version 8 of the diff](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2274032321&start_sha=b8da784d8317522a32dd5a723034412c4581b410#81adb7f99589c9a5697aa75f6b2ed5dfa1e7cfa3_73_73)",
+            "createdAt": "2026-12-11T21:17:03Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 73,
+              "oldLine": 47,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "5d2dc6be46084157c69aae00d5dfddc08087a4c9",
+                "headSha": "b8da784d8317522a32dd5a723034412c4581b410",
+                "startSha": "5d2dc6be46084157c69aae00d5dfddc08087a4c9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4462944981",
+            "body": "Fixed in c310c9386, along with the other two places you named. The example now says it routes the job's package managers. `Short` says start prints exports \"to route the job's package managers through it\". The first `Long` paragraph says the same, \"or with `--scope job` every process in the job\". `start.md` is regenerated.",
+            "createdAt": "2026-12-11T21:17:18Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 73,
+              "oldLine": 47,
+              "newPath": "internal/commands/df/jobproxy/start/start.go",
+              "oldPath": "internal/commands/df/jobproxy/start/start.go",
+              "diffRefs": {
+                "baseSha": "5d2dc6be46084157c69aae00d5dfddc08087a4c9",
+                "headSha": "b8da784d8317522a32dd5a723034412c4581b410",
+                "startSha": "5d2dc6be46084157c69aae00d5dfddc08087a4c9"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7c77fda71016d644b124e7cfe59977ece4b67c8a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460953223",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T16:43:47Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6d1382dd0c7487ca3d11b7b80b06b695621eaff4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4462943159",
+            "body": "added 9 commits\n\n<ul><li>52196a343f9a047a73f102adb7ae7ef97708c9da - 1 commit from branch <code>rw/df-job-proxy-limit-impact</code></li><li>8780757fce00d628c5bd63356e76ca10242b8cf1 - feat(dependency-firewall): scope the job proxy to package managers</li><li>e846b599593731da83bb351bbc378168792fac24 - fix(dependency-firewall): tighten the job proxy&#39;s package manager scope</li><li>3d30f2154126c60bbe9d45829ca82d195c3be64a - fix(dependency-firewall): close the job proxy&#39;s remaining scope gaps</li><li>88bdcd907b61959a6c7a81984bdf58e8c744079f - docs(dependency-firewall): name dotnet run and watch among implicit restores</li><li>618e3c372fe88bf44deb0084781588210946a8d3 - fix(dependency-firewall): let other users in the job reach the wrappers</li><li>f353361b7d5ac7781195029cd53edd09c751f522 - fix(dependency-firewall): keep the wrappers and CA files usable under a strict umask</li><li>4c167b20ec262f8b4df7114934f9f6f72afbebc1 - docs(dependency-firewall): name more default-scope gaps and the NO_PROXY additions</li><li>c310c93866d46823647df10e212354bb19a09f34 - docs(dependency-firewall): describe the default scope in start&#39;s summary and example</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2274032321&start_sha=b8da784d8317522a32dd5a723034412c4581b410)",
+            "createdAt": "2026-12-11T21:17:04Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2500e0d4d1e680ea89f8b5eef1e3d89a10422045",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4462943433",
+            "body": "started session [13246793](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13246793) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T21:17:06Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4a1ed0add6c12b1454744f8e8cc9797558b9e600",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4462953918",
+            "body": "completed session [13246793](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13246793)",
+            "createdAt": "2026-12-11T21:18:21Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b66b25762fcce37ae7f3681292cfd0e4f7c436ff",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4463232933",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- A bad `--scope`, an unknown flag, an extra argument, or an invalid scope variable all print `false`.\n- `NewStateDir` returns an absolute path and adds traversal only to directories it creates.\n- `SplitWrapped` keeps `NO_PROXY`, `PIP_PROXY` and other package manager variables in the job's shell.",
+            "createdAt": "2026-12-11T21:57:14Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/516319283e30e4904e92a190132849aac3819fb3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4463233014",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-11T21:57:14Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e568cad775cec7402b5a9672b8c60866be61fef6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4465371484",
+            "body": "started session [13259093](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13259093) triggered by @gitlab-bot",
+            "createdAt": "2026-12-12T08:24:12Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/412ce207177d850529e169baa6b0e273908a6d9a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4465376779",
+            "body": "completed session [13259093](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13259093)",
+            "createdAt": "2026-12-12T08:25:21Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/769bfcc6b136c4edbadb1607a3d731dcfc3893b4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4466787239",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-12T15:42:13Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/be0a7f61c916093014de9d2cc7e9f0cde76dd3c4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4466809877",
+            "body": "requested changes",
+            "createdAt": "2026-12-12T15:46:21Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0b17e3c996cb30f32665439bef6dce10a6dbd4ff",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4466841100",
+            "body": "mentioned in commit bala.kumar/ai@b92aaca1c7cefc1b601b471a6d0ca878bc399086",
+            "createdAt": "2026-12-12T15:53:24Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5daccb1b7594810f78e83b1ead8b44b05c8cfe7f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4470879883",
+            "body": "added 45 commits\n\n<ul><li>c310c93866d46823647df10e212354bb19a09f34...1dd57b53cd767636e92d29adfe85df9b1e5ab92a - 37 commits from branch <code>main</code></li><li>c800d328e8f5a66c9996c3e94c77fef830a70142 - feat(dependency-firewall): scope the job proxy to package managers</li><li>f019152e7adbb99be306e57ec47ba82ca484d74c - fix(dependency-firewall): tighten the job proxy&#39;s package manager scope</li><li>2349b70241367ecc092f86c6310fb3c553cccbb4 - fix(dependency-firewall): close the job proxy&#39;s remaining scope gaps</li><li>dec62936cc673a115860e0c17163eefc95c163d6 - docs(dependency-firewall): name dotnet run and watch among implicit restores</li><li>46c64f3b5e0986e5e2c644b7bbf9c8bf05e54a2e - fix(dependency-firewall): let other users in the job reach the wrappers</li><li>94a966df93338e6f2a7315efac4bc83aa46eebd5 - fix(dependency-firewall): keep the wrappers and CA files usable under a strict umask</li><li>0d343cf0bd432de6537ff7a7b4bb415a17fb1199 - docs(dependency-firewall): name more default-scope gaps and the NO_PROXY additions</li><li>76aee8c45b34093ab21437eb1e0d65388b7775fc - docs(dependency-firewall): describe the default scope in start&#39;s summary and example</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4716/diffs?diff_id=2275787053&start_sha=c310c93866d46823647df10e212354bb19a09f34)",
+            "createdAt": "2026-12-13T15:54:18Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9f68689ef8e49aae0653feb3af6eee5d3e03cd4e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4470879990",
+            "body": "started session [13279232](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13279232) triggered by @gitlab-bot",
+            "createdAt": "2026-12-13T15:54:20Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4362bd27227b2f874a91da5c485c39f496ae688e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4470882999",
+            "body": "completed session [13279232](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13279232)",
+            "createdAt": "2026-12-13T15:55:30Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7e3f707ad6add226e257d7d2719d23a9b0f73734",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4471010793",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, all 17 of my earlier threads are fixed, and none are still open.\n\n- Every failure path in `start` prints `false`, including bad flags, extra arguments and a bad scope variable.\n- Wrappers skip option values and their own directory, and exit 127 naming themselves when the tool is missing.\n- `writeShared` and `NewStateDir` keep wrappers, CA files and the state directory usable by other users under a strict umask.",
+            "createdAt": "2026-12-13T16:42:44Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/427c226fb8328df6222fc2f103db0514a6b93cd5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4471010831",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-13T16:42:45Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d88b495c3c6bff569402ff623b4a8120bf57954a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4473303791",
+            "body": "requested review from @bala.kumar",
+            "createdAt": "2026-12-14T04:45:04Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4a65b342e20aee9898efde042c23f0c384964cc0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4473305631",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-14T04:45:46Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e38757c0d29ad4ca72ff9b049aa522e8f02dfdbf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4473305734",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-14T04:45:48Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/28c2bddc573305fdccf094eb67ea1b5e8f3bce8e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4473306357",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+            "createdAt": "2026-12-14T04:46:00Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/56c9be913a0df950dec7e6a26c8d1b3e77c4f00a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4473341600",
+            "body": "mentioned in commit 1f2de4fd59dc08e61bb48eaa606c871384b97787",
+            "createdAt": "2026-12-14T04:56:37Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5830bab306cbdc30bd304ec10592d2f31c281310",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499939977",
+            "body": "mentioned in merge request gitlab!282835",
+            "createdAt": "2026-12-16T13:05:20Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/41cb4b53d90a823ac75ce2764bc5548a0bcfdaa5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512734433",
+            "body": "mentioned in issue #8887",
+            "createdAt": "2026-12-17T16:11:58Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

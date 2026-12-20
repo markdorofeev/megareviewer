@@ -1,0 +1,3110 @@
+{
+  "project": "gitlab-org/editor-extensions/gitlab-lsp",
+  "iid": "5214",
+  "title": "fix(cli): stop streamed updates from costing more as the session grows",
+  "description": "## Description\n\nDuo CLI now handles each streamed checkpoint by looking only at the chat-log entries that changed, instead of serialising, parsing and validating the whole session log for every update.\n\nBefore this, one streamed update cost more the longer the session was (0.1 ms on an empty session against 3.1 ms at about 450 tool calls in the issue's profile), and a streamed tool call sends hundreds of updates.\n\nHow it works:\n\n- **Incremental checkpoint events.** Duo CLI asks the workflow executor for incremental checkpoints. The executor then hands over the parsed checkpoint as an object, with the index of the first chat-log entry that changed, and does not serialise the log. `WorkflowEventMapperService` keeps the entries it has validated and validates only from that index on. If it has kept less than that (it rejected a checkpoint, or a new run started the log over), it reads from the end of what it kept, so it catches up on the next valid checkpoint. Editor clients do not ask for this and still get the whole log as JSON.\n- **Works with the checkpoint queue from !5027.** That queue folds back-to-back checkpoints into one while the consumer is busy. A folded checkpoint now starts at the earliest entry any of its checkpoints changed, so the CLI still reads every changed entry.\n- **Work limited to the changed tail.** Tool outcome telemetry in the executor, the mapper's rollback check and its lookup of a streamed call's sub-session read only the changed entries.\n- **Pending `edit_file` calls** are formatted from the streamed arguments alone, without reading the file on every update. The approval and final cards still show the diff against the whole file.\n- **CLI file log** lines are written once per event-loop tick, not one `appendFile` per line.\n\nKnown limits and decisions:\n\n- The executor still makes a shallow copy of the log for every checkpoint it receives. I kept that from !5027 because its queue relies on each queued checkpoint having its own copy of the log. I measured 0.007 ms per update at 1,000 entries and 0.04 ms at 10,000, so I did not replace it with the in-place indexed log this branch had before the rebase.\n- The mapper still reads again from its processed cursor on every update, as on `main`. The cursor stays behind while the last entry is an agent message or a pending tool call, so this work grows with the entries since the last settled one, not with the session.\n- For an incremental event with a parsed payload, `DuoWorkflowEvent.checkpoint` is empty and `checkpointData` is the only log on it. A payload the executor could not parse is still passed on as the string. The retry wrapper asks `carriesCheckpoint()`, which accepts either field.\n- I did not change how editor clients or the webview receive checkpoints.\n- I ran the CLI against a local GDK before rebasing onto !5027 (start a session, get a streamed answer, read and edit a file). I did not repeat that run after the rebase.\n- I did not test in VS Code or JetBrains.\n- A streaming `edit_file` card shows only the replaced fragment until the call settles or asks for approval. The TUI labels it \"Changed text only\" and leaves out line numbers. In ACP the loading tool call carries the same fragment.\n- When two tool calls are pending and the later one settles first, the earlier one gets no completion event. This is the same on `main` and I did not change it.\n\n## Related Issues\n\nCloses https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3361\n\nPart of https://gitlab.com/groups/gitlab-org/editor-extensions/-/work_items/256\n\n## How has this been tested?\n\n1. Build the CLI from this branch.\n\n   ```shell\n   mise exec -- bun install --frozen-lockfile\n   ```\n\n   ```shell\n   mise exec -- bun run build\n   ```\n2. Start Duo CLI in a project and ask it to create a file with about 200 lines, then to edit a few lines of it. The answer and the tool cards stream as on `main`, the edit card shows the diff, and the file on disk has the edit.\n3. Keep the session going for a few dozen tool calls and ask for another long file. Streaming is as fast as at the start of the session.\n4. Run the test that compares the time per streamed update at 0 and at 1,000 entries of history (`keeps streamed update cost independent of retained history`). It passes. In a benchmark of the mapping and serialisation alone that I ran before the rebase (350 updates, 4 KB per history entry), whole checkpoints took 0.009 ms per update with no history and 1.249 ms with 1,000 entries; incremental ones took 0.003 ms and 0.001 ms.\n\n   ```shell\n   mise exec -- bun run test:file packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts\n   ```\n\n_:warning: Does this MR include a GitLab Duo UI update? If so, please smoke test **all** webviews in a downstream project to ensure there are no visual regressions_\n\n- One of:\n  - [ ] GitLab for VS Code extension ([setup instructions](https://gitlab.com/gitlab-org/gitlab-vscode-extension/blob/main/docs/developer/language-server.md)).\n  - [ ] GitLab JetBrains Plugin ([setup instructions](https://gitlab.com/gitlab-org/editor-extensions/gitlab-jetbrains-plugin/-/blob/main/docs/dev/language_server.md)).\n\n### What CHANGELOG entry will this MR create?\n\n- [x] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feature: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes\n\n:robot: Generated with [Claude Code](https://claude.com/claude-code)",
+  "createdAt": "2026-12-15T07:26:48Z",
+  "mergedAt": "2026-12-18T19:00:28Z",
+  "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214",
+  "author": {
+    "username": "andrei.zubov"
+  },
+  "diffRefs": {
+    "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+    "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+    "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+  },
+  "diffStatsSummary": {
+    "additions": 689,
+    "deletions": 128,
+    "fileCount": 25
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "mltheuser.gitlab"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+        "committedDate": "2026-12-17T09:37:48+01:00",
+        "authoredDate": "2026-12-16T16:37:25+01:00"
+      },
+      {
+        "sha": "b8799ec2680bd06e7f95927015feccae81cbbaec",
+        "committedDate": "2026-12-17T09:37:48+01:00",
+        "authoredDate": "2026-12-16T15:40:08+01:00"
+      },
+      {
+        "sha": "b59682ce3ecc75bd3910a20c4c7ca4d7b1690183",
+        "committedDate": "2026-12-17T09:37:48+01:00",
+        "authoredDate": "2026-12-16T14:25:46+01:00"
+      },
+      {
+        "sha": "b1b163b28b07c252b3e2f2c9a52a10c0bc939934",
+        "committedDate": "2026-12-17T09:37:48+01:00",
+        "authoredDate": "2026-12-15T16:30:27+01:00"
+      },
+      {
+        "sha": "1a4d435d1dc6812e24b4d17a6349f164361428d0",
+        "committedDate": "2026-12-17T09:37:48+01:00",
+        "authoredDate": "2026-12-15T09:24:39+01:00"
+      },
+      {
+        "sha": "1f20ff77e84d0676a5546199a15c09258d7fe8f5",
+        "committedDate": "2026-12-17T09:37:47+01:00",
+        "authoredDate": "2026-12-15T08:17:08+01:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/e8554c56ce72d5acc8c620b28d34667b8b2084b2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486222717",
+            "body": "assigned to @andrei.zubov",
+            "createdAt": "2026-12-15T07:26:48Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9e90436cbdc772ec54dc9684435cc7389e870181",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486222892",
+            "body": "started session [13392338](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13392338) triggered by @andrei.zubov",
+            "createdAt": "2026-12-15T07:26:50Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/918c14039437f13e01063589bdf8f9eba4d097eb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486222959",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13392340\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-15T07:26:51Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b0054b5106d408029b2b94d94e4a142f65c5c905",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486223026",
+            "body": "started session [13392340](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13392340) triggered by @andrei.zubov",
+            "createdAt": "2026-12-15T07:26:51Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d7573aea48e925318a1c5473405dd9f06022e95e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486223633",
+            "body": "completed session [13392338](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13392338)",
+            "createdAt": "2026-12-15T07:26:58Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3c1607bb7ebe79d00935b96a6b83fc92e2eec6ad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486225990",
+            "body": "completed session [13392340](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13392340)",
+            "createdAt": "2026-12-15T07:27:24Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/521e262b72646ab66d8bf2c57c8eb51b1d05fe9e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486232798",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@juhee.lee` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/juhee.lee) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/juhee.lee.png){width=12} (UTC-7, 8 hours behind author) | `@mltheuser.gitlab` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mltheuser.gitlab) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mltheuser.gitlab.png){width=12} (UTC+1, same timezone as author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-15T07:28:38Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a1d29fa7baf7856b3340ac6cf12aa637127b09c5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486577130",
+            "body": "added 1 commit\n\n<ul><li>8a61644c2666ef9b94a4350616c26d1fc30e6644 - fix(cli): keep the incremental mapper in step with the executor&#39;s log</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2279807951&start_sha=7b61f8153063f004c4fd00bea2397597caeb41b0)",
+            "createdAt": "2026-12-15T08:25:04Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/639f1e5b58daaeb9bf896a08dd3c4eaba27242b7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486579899",
+            "body": "changed the description",
+            "createdAt": "2026-12-15T08:25:25Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5c81b2f4cdf8767b724509b14134a746e56dc4d9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487024112",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-15T09:21:02Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1e2ebc3e05c3fe30bd176a381f706db89e48d170",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487024116",
+            "body": "changed the description",
+            "createdAt": "2026-12-15T09:21:02Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/28649ead7f81ebed023a35fb1e86fc6e0d356151",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487024155",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-15T09:21:02Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/69640de2ac30a08a659c2aaa02e2ddf0db718dca",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487025462",
+            "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13399976\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-15T09:21:11Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/83526df43f684824ed6960af2bd7ffae672f8a27",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487025778",
+            "body": "started session [13399957](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13399957) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T09:21:13Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/818f2d5d7d1140d0747fca1df1f4727526c176c2",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:39Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4487028811",
+            "body": "@mltheuser.gitlab could you please help reviewing this MR?",
+            "createdAt": "2026-12-15T09:21:34Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4487727308",
+            "body": "@andrei.zubov Tricky one. The DWS protocol is a total nightmare :hide-the-pain: I first thought \"This is so overengineered wtf\" and then I understood all the contraints.. I will ask the DWS guys for improvments but that is not a blocker for this MR, we can only work with what we are given.\n\nSome high level suggestions first, please have a look :bow:",
+            "createdAt": "2026-12-15T10:32:54Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4490844024",
+            "body": "@mltheuser.gitlab I agree :100: Thanks for your review! I've addressed your comments, could you have another look? :ping_pong:",
+            "createdAt": "2026-12-15T15:38:38Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4501497023",
+            "body": "@andrei.zubov benchmark is broken + some more suggestions :ping_pong:",
+            "createdAt": "2026-12-16T15:26:35Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4507684536",
+            "body": "non-blocking: I verified the benchmark fix on 47f77e3d8. It passes with zero errors and fails when I restore full validation or remove the result ID lookup. The rollback and fragment previews checked out too.\n\nI'd rebase on main before retrying CI. Both failures in job 19044239215 match #3995, fixed on main by !5215. I checked the two conflicts in `tool_input_formatter.ts` and `actions/index.ts`: main adds `currentProject` where this branch adds `partial`. We need both fields in both places.",
+            "createdAt": "2026-12-17T07:07:47Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2f8df75e5254113d498800fdd4d31676d12c76c8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487028853",
+            "body": "requested review from @mltheuser.gitlab",
+            "createdAt": "2026-12-15T09:21:34Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/57ee86477e524fec7f33d21e513e2b7dd92614bc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487029061",
+            "body": "started session [13399976](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13399976) triggered by @andrei.zubov",
+            "createdAt": "2026-12-15T09:21:35Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/15b3670b9bfdd9acf828f3b71c714a55a94d23d8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487036510",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13400065\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-15T09:22:24Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/05ca6bf699c6b99e2f8913327ab4c55f9ab64746",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487038448",
+            "body": "started session [13400065](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13400065) triggered by @andrei.zubov",
+            "createdAt": "2026-12-15T09:22:37Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/288e27ebcc7872c9e71699dfa1f8d5af0496c8ec",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487051679",
+            "body": "completed session [13400065](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13400065)",
+            "createdAt": "2026-12-15T09:24:06Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eb3f492de3ead1092a7d78227983f3b6336bd892",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487067927",
+            "body": "completed session [13399957](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13399957)",
+            "createdAt": "2026-12-15T09:25:44Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e2e73d934af2ad782c3ed76f0c7a2d3872dec83d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487069829",
+            "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`, `packages/core/ARCHITECTURE.md`, `packages/cli/app/ARCHITECTURE.md`, `packages/core/workflow_executor/ARCHITECTURE.md`\n\nReviewed: 8a61644c2\n\n<details><summary>Details</summary>\n\n- **Dependency direction:** `cli/app` (L3) only consumes new core fields (`incrementalCheckpoints`, `checkpointData`, `firstChangedChatLogIndex`, `parseCheckpoint(..., firstEntryIndex)`). Core (`workflow_api`, `workflow_executor`) imports nothing from `cli/`. This matches the `core/` → `cli/` boundary in `packages/ARCHITECTURE.md`.\n- **One definition per concept:** the new event fields and the payload flag are defined once, in `core/workflow_api` (`workflow_message_types.ts`). The executor and the CLI import them and don't redeclare them.\n- **Backend seam:** `GitLabBackend` still opts into the behaviour through the run payload. The mapper change stays inside `app/src/backend/gitlab/`. The `partial` flag on `ToolInputFormatterService` leaves the display-data rule intact: the app still builds `ToolInputDisplay`, and the TUI is untouched.\n- **`workflow_executor`:** the doc covers only file-access rules. The `partial` branch in `edit_file.ts` skips reading the file, so it adds no new path check or access route. The checkpoint queue and `PendingCheckpoint` changes are in the part of the package the doc says is \"not described yet\".\n- **`cli_file_log_writer.ts`:** this is a log-writing change inside `app/`. It adds no `console` use, so the \"Fatal errors\" rules don't apply.\n- No new package, directory or cross-package dependency, and none of the known violations in the docs is extended.\n\n</details>",
+            "createdAt": "2026-12-15T09:25:58Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/38c1dc24375fa2867ca6099647c94a4e5d95d652",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487070315",
+            "body": "completed session [13399976](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13399976)",
+            "createdAt": "2026-12-15T09:26:02Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e6abff83cb3e26fbf8b75f6192ec0cb7c8e53f04",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487504861",
+            "body": "My comments are about how the workflow event mapper handles a settled tool entry when a streaming agent message follows it, and about the test for batched log writes in `cli_file_log_writer.test.ts`.",
+            "createdAt": "2026-12-15T10:09:03Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f6ad4f90d85172e19f403d517ca62d4f06de970a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:40Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4487504621",
+            "body": "Per-update cost still grows with the session when a settled tool entry sits behind a streaming agent message. This happens when the settle checkpoint and the first agent tokens fold into one event: the latest entry is `agent`, so the processed cursor stays on the settled tool. On every later streamed update, `#processMessage` runs the `case 'tool'` loop from `messageIndex - 1` down to `0`, looking for a matching `request`. It only checks `#settledToolIds` after that loop. For a call with no approval request, the loop walks the whole log. It also calls `#argsMatch` (two `JSON.stringify` calls) for every earlier request with the same tool name, such as `edit_file` calls with large args. The MR description says the remaining work grows with the entries since the last settled one, which this path contradicts. Could the `#settledToolIds` check run before the backward search, or the cursor advance past settled entries before a trailing agent message?",
+            "createdAt": "2026-12-15T10:09:03Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 437,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8f3daf222374e5722997efefd8f9e20c8975ebce",
+                "startSha": "6dd8471fc6fbb3a6a5eacc76ea66acbf57160adb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4490781039",
+            "body": "Done in 8f3daf222: the tool case checks `#settledToolIds` with the entry's own id before it searches for an approval request, so a settled call costs one set lookup per update. I did not move the cursor past settled entries: an earlier version of this branch did, and it froze an agent entry that was still growing. The new test `does not search the log again for a settled call while a message streams after it` fails without the check.",
+            "createdAt": "2026-12-15T15:33:06Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 437,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8f3daf222374e5722997efefd8f9e20c8975ebce",
+                "startSha": "6dd8471fc6fbb3a6a5eacc76ea66acbf57160adb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500262467",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283635578&start_sha=8f3daf222374e5722997efefd8f9e20c8975ebce#c42fb495d0dbb2afb1583a7cffd67c5ceee5c82c_437_436)",
+            "createdAt": "2026-12-16T13:38:21Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 437,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8f3daf222374e5722997efefd8f9e20c8975ebce",
+                "startSha": "6dd8471fc6fbb3a6a5eacc76ea66acbf57160adb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7d2ced94a8a39366c69cd7eac08ede4450b9de61",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:41Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4487504728",
+            "body": "According to custom instructions in 'Tests fail without the change': This test would also pass on the old code, so it does not cover the batching change. The old writer queued one `appendFile` per line on a concurrency-1 `PQueue`, which also keeps the order. `onIdle()` also waits for a line added before it resolves. Nothing here checks that a burst becomes a single append. Could you spy on `appendFile` and assert that 100 writes in one tick produce one call?",
+            "createdAt": "2026-12-15T10:09:03Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 95,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/commands/log/cli_file_log_writer.test.ts",
+              "oldPath": "packages/cli/app/src/commands/log/cli_file_log_writer.test.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4490781431",
+            "body": "Done in 8f3daf222: `appends the lines written in one tick with a single write` counts the `appendFile` calls for 100 writes and expects one. It fails against the writer on `main` (100 calls).",
+            "createdAt": "2026-12-15T15:33:08Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 95,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/commands/log/cli_file_log_writer.test.ts",
+              "oldPath": "packages/cli/app/src/commands/log/cli_file_log_writer.test.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/552834d510c3cadafec30bf6d12b4a5ef5a01e3e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487504946",
+            "body": "requested changes",
+            "createdAt": "2026-12-15T10:09:05Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f6c39c0668724090faf9eddd5681222016bf5df4",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:43Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4487687086",
+            "body": "non-blocking: I'd keep one source of truth for a checkpoint. I folded two updates in PendingCheckpoint and got [c] and only the ended event from `checkpoint`, but [a, b, c] and both started and ended from `checkpointData`. The CLI reads the right field today, but both look valid to a caller and TypeScript can't tell them apart.\n\nCould we have the executor return the merged object with its changed index, and serialize only where the editor clients need JSON? We could keep a string fallback for unparsed payloads. That would also remove the per-run `incrementalCheckpoints` switch. The retry wrapper only needs to know if a checkpoint exists.",
+            "createdAt": "2026-12-15T10:28:31Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 382,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "oldPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4490781897",
+            "body": "Partly done in 8f3daf222: an incremental event now has an empty `checkpoint`, so `checkpointData` is the only log on it and your `[c]` against `[a, b, c]` case is gone. The retry wrapper uses `carriesCheckpoint()`, which accepts either field.\n\nI kept the `incrementalCheckpoints` switch and the string for other consumers. Dropping them moves the serialisation into the editor paths: `duo_agent_platform_service` and `flow_webview_service` read `event.checkpoint` as a string, and the agentic chat plugin passes the whole event to its webview, which parses it. I can't test those in VS Code or JetBrains in this MR.",
+            "createdAt": "2026-12-15T15:33:10Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 382,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "oldPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4491248552",
+            "body": "nit: I replayed the folded updates and both modes now give me the full log and both node events. I'm fine keeping the switch to limit the scope here. Could you update the MR description under Known limits? It still says `checkpoint` carries the last wire payload and retry checks that string. It's now empty for parsed incremental events and retry uses `carriesCheckpoint`.",
+            "createdAt": "2026-12-15T16:14:52Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 382,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "oldPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500265625",
+            "body": "Done: Known limits now says `checkpoint` is empty for a parsed incremental event and that retry uses `carriesCheckpoint()`.",
+            "createdAt": "2026-12-16T13:38:43Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 382,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "oldPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f9b3083de13db6b7c849f5505f24af035c245901",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:44Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4487687381",
+            "body": "non-blocking: I'd keep the latest delegation per agent rather than a list of every opening. Each pending tool update with a component name but no sub-session now scans all past delegations and allocates an array, even for a top-level call with no match.\n\nCould we keep the previous Map lookup and rebuild it from the retained log only when the replaced tail actually removes a delegation opening? That puts the history scan on the uncommon path instead of every streamed update.",
+            "createdAt": "2026-12-15T10:28:33Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 514,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8a61644c2666ef9b94a4350616c26d1fc30e6644",
+                "startSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4490778854",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2281007073&start_sha=8a61644c2666ef9b94a4350616c26d1fc30e6644#c42fb495d0dbb2afb1583a7cffd67c5ceee5c82c_514_521)",
+            "createdAt": "2026-12-15T15:32:53Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 514,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8a61644c2666ef9b94a4350616c26d1fc30e6644",
+                "startSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4490782556",
+            "body": "Done in 8f3daf222: the lookup is a `Map` of the latest delegation per agent again, with no scan or allocation per update. When a replaced tail removes an opening, the map is rebuilt from the kept list of openings, not from the log, so that path costs one pass over the delegations and never reads history.",
+            "createdAt": "2026-12-15T15:33:12Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 514,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8a61644c2666ef9b94a4350616c26d1fc30e6644",
+                "startSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/003c99917f154824181f2788a9a12d87f244be41",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:45Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4487691703",
+            "body": "non-blocking: I found gitlab-org/modelops/applied-ml/code-suggestions/ai-assist#4488 while checking how DWS chooses this slice. On a tool call without assistant text, DWS can resend the whole log on every update. That makes this index 0, so we still validate the whole session in that case.\n\nCould we ask the DWS team to consider explicit text deltas and tool lifecycle events for live updates, with snapshots for initial load and recovery? That would let clients process each change once rather than infer it from overlapping snapshots. I'd follow up separately, not wait for a protocol change here.",
+            "createdAt": "2026-12-15T10:29:01Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 43,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/executors/utils/pending_checkpoint.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/executors/utils/pending_checkpoint.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4490783358",
+            "body": "Agreed, and not in this MR. The index-0 resend is tracked in gitlab-org/modelops/applied-ml/code-suggestions/ai-assist#4488. You offered to raise the delta/lifecycle-event idea with the DWS team; I'll add this MR's numbers to that issue once it exists.",
+            "createdAt": "2026-12-15T15:33:14Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 43,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/executors/utils/pending_checkpoint.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/executors/utils/pending_checkpoint.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c36d86d18de0d966bc4ba937d33cf9576094fa36",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490778755",
+            "body": "mentioned in commit 8f3daf222374e5722997efefd8f9e20c8975ebce",
+            "createdAt": "2026-12-15T15:32:52Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/65a47b71492dd73654ca7cf32f0b934a8ab2d10d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490778938",
+            "body": "added 1 commit\n\n<ul><li>8f3daf222374e5722997efefd8f9e20c8975ebce - perf(cli): skip the log search for a tool call that already settled</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2281007073&start_sha=8a61644c2666ef9b94a4350616c26d1fc30e6644)",
+            "createdAt": "2026-12-15T15:32:53Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f303c74a3fd110b8d26b7bea7852c1db4424f3af",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490779309",
+            "body": "started session [13434423](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13434423) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T15:32:55Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3ee931ab88c26a3ba3d30930975e132776710835",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490829712",
+            "body": "completed session [13434423](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13434423)",
+            "createdAt": "2026-12-15T15:37:23Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7a89524ccbee9c8183e428669ff64b8b88d08b74",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490843963",
+            "body": "requested review from @mltheuser.gitlab",
+            "createdAt": "2026-12-15T15:38:38Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a295de89c58d078258708567d2b4a1d6be87c29e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4491008744",
+            "body": "My comments cover the new `carriesCheckpoint` helper in `workflow_message_types.ts` and the `JSON.stringify` spy in `workflow_event_mapper.test.ts`.\n\nSince my last review, both earlier threads are fixed. The tool case now checks `#settledToolIds` before the backward search, and the new test confirms one `appendFile` call for 100 writes. Neither of those threads is still open.",
+            "createdAt": "2026-12-15T15:53:11Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/865992f32e7afe16fb572792acec6799a0ad5d72",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:46Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4491008530",
+            "body": "According to custom instructions in 'Restore test state in teardown': This test spies on the global `JSON.stringify` and only restores it at line 249, inside the test body. If `update(3, ...)` rejects, `mockRestore()` never runs. The spy then stays on `JSON.stringify` for every later test in the Bun process, collecting calls. No `afterEach` in this file restores mocks, and Bun does not restore spies on its own. Wrap the update and the `mock.calls` capture in `try { ... } finally { stringify.mockRestore(); }`, and keep the assertions after the `finally`.",
+            "createdAt": "2026-12-15T15:53:11Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 244,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8f3daf222374e5722997efefd8f9e20c8975ebce",
+                "startSha": "6dd8471fc6fbb3a6a5eacc76ea66acbf57160adb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500262575",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283635578&start_sha=8f3daf222374e5722997efefd8f9e20c8975ebce#ce9a37b74bd1e8c36fddde5083d125ce0f1db6a5_244_257)",
+            "createdAt": "2026-12-16T13:38:22Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 244,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8f3daf222374e5722997efefd8f9e20c8975ebce",
+                "startSha": "6dd8471fc6fbb3a6a5eacc76ea66acbf57160adb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500265838",
+            "body": "Done in bc2e83fce: the spy lives in a helper that restores it in `finally`; both tests that record `JSON.stringify` use it and assert afterwards.",
+            "createdAt": "2026-12-16T13:38:45Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 244,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8f3daf222374e5722997efefd8f9e20c8975ebce",
+                "startSha": "6dd8471fc6fbb3a6a5eacc76ea66acbf57160adb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9ff8accbb12b46dfe5dafbada0cdf0ce7e98da89",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:46Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4491008593",
+            "body": "According to custom instructions in 'Comments match the changed behavior': `carriesCheckpoint` sits between the JSDoc of `isDuoWorkflowEvent` and the function it describes. Editors and generated docs now attach \"Type guard for `DuoWorkflowEvent`. Discriminates on `workflowStatus`...\" to `carriesCheckpoint`. That text is wrong for it, and `isDuoWorkflowEvent` is left with no doc. Move `carriesCheckpoint` below `isDuoWorkflowEvent` and give it its own one-line doc, for example \"True when the event carries a checkpoint, serialised or not.\"",
+            "createdAt": "2026-12-15T15:53:11Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 404,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "oldPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8f3daf222374e5722997efefd8f9e20c8975ebce",
+                "startSha": "6dd8471fc6fbb3a6a5eacc76ea66acbf57160adb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500262610",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283635578&start_sha=8f3daf222374e5722997efefd8f9e20c8975ebce#87c3ef41559614a3e6081e224d5edd14713642ba_404_408)",
+            "createdAt": "2026-12-16T13:38:22Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 404,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "oldPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8f3daf222374e5722997efefd8f9e20c8975ebce",
+                "startSha": "6dd8471fc6fbb3a6a5eacc76ea66acbf57160adb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500266101",
+            "body": "Done in bc2e83fce: `carriesCheckpoint` has its own one-line doc and the type-guard doc is back on `isDuoWorkflowEvent`.",
+            "createdAt": "2026-12-16T13:38:47Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 404,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "oldPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8f3daf222374e5722997efefd8f9e20c8975ebce",
+                "startSha": "6dd8471fc6fbb3a6a5eacc76ea66acbf57160adb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9bcd204f8151c795d30fa051528e87928fb48272",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:48Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4491008657",
+            "body": "According to custom instructions in 'Reuse existing helpers': This repeats a check that already lives in the same package. `parseCheckpoint` in `ui_chat_log.ts` opens with `if (!message.checkpoint && message.checkpointData === undefined)`, which is the negation of `carriesCheckpoint`. If one copy changes, say to treat `checkpointData: null` as no checkpoint, the retry wrapper and the parser will disagree about whether an event has state. Could `parseCheckpoint` call `!carriesCheckpoint(message)` instead?",
+            "createdAt": "2026-12-15T15:53:12Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 405,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "oldPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8f3daf222374e5722997efefd8f9e20c8975ebce",
+                "startSha": "6dd8471fc6fbb3a6a5eacc76ea66acbf57160adb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500262636",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283635578&start_sha=8f3daf222374e5722997efefd8f9e20c8975ebce#87c3ef41559614a3e6081e224d5edd14713642ba_405_408)",
+            "createdAt": "2026-12-16T13:38:22Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 405,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "oldPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8f3daf222374e5722997efefd8f9e20c8975ebce",
+                "startSha": "6dd8471fc6fbb3a6a5eacc76ea66acbf57160adb"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500266357",
+            "body": "Done in bc2e83fce: `parseCheckpoint` calls `!carriesCheckpoint(message)`.",
+            "createdAt": "2026-12-16T13:38:48Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 405,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "oldPath": "packages/core/workflow_api/src/workflow_message_types.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "8f3daf222374e5722997efefd8f9e20c8975ebce",
+                "startSha": "6dd8471fc6fbb3a6a5eacc76ea66acbf57160adb"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c804783df44f2d680b7fe2c47019569f56317be4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4491008828",
+            "body": "requested changes",
+            "createdAt": "2026-12-15T15:53:12Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ec3a8cd647b0f9b2d82238c35196d00b91946b4d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:49Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4491248181",
+            "body": "non-blocking: I still see the backward search when the approval and result have different IDs, as in the existing approval-gated test with `tool-fresh-uuid-000`. The set records the approval ID, but this check looks up the result ID.\n\nI replayed a read_file approval, 25 unrelated read_file requests, then its result and the first text together. The next text update did 52 argument serializations with a fresh result ID, versus 0 with matching IDs. Could we remember the result ID too once we match it, or track this case in #3363?",
+            "createdAt": "2026-12-15T16:14:50Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 661,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500265201",
+            "body": "Done in bc2e83fce: when a result settles a call, its own id is remembered next to the approval's, so the check before the search finds it on the next update. The new test `does not search the log again for a settled call filed under its approval request` puts an unrelated request between the approval and a result with a fresh id; it fails without the change.",
+            "createdAt": "2026-12-16T13:38:40Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 661,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/abe2b36064b46487b615048539ab3b2ca1084bdc",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:50Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4491347575",
+            "body": "blocking: I reproduced a duplicate user prompt after a rollback with the mapper and ChatSession. The same replay on the MR base shows it once. These are the merged logs:\n\n```\n[U, A pending, B done]\n[U, A done, B done, text]\n[U, A done, B done, text, D done]\n[U, new prompt, reply]  (new run)\n```\n\nA starts with no recorded identity. When A settles, the trailing text holds the cursor, so we skip marking. The next slice starts at the text, so we never record A's identity. On rewind we detect the change at B, miss the new prompt at A's position and set `promptInReplay` to false. The session appends the local echo after the reply.\n\nCould we refresh identities for changed entries below the cursor even when the cursor stays put?",
+            "createdAt": "2026-12-15T16:24:39Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 141,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500264921",
+            "body": "Done in bc2e83fce: every checkpoint now records the identity of the entries it changed behind the processed count, also when the count stays because a message streams at the end. In your replay A gets its identity when it settles, the rollback is found at A's position and `promptInReplay` is true. The new test `reports the new prompt of a rollback that starts at a call settled behind a streaming message` replays your four logs and fails without the change.",
+            "createdAt": "2026-12-16T13:38:38Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 141,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501626273",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283995154&start_sha=bd6b627a41ccca2bcbae8fb97a523203d277d752#c42fb495d0dbb2afb1583a7cffd67c5ceee5c82c_141_137)",
+            "createdAt": "2026-12-16T15:37:51Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 141,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7d1e714106d8822a5f0fc2dcbfaf92534b7f678c",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:51Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4491348106",
+            "body": "non-blocking: I'd keep the no-read optimization, but avoid showing fragment offsets as file line numbers. I tried replacing `10` with `20` on line 100. The TUI diff showed the change on line 1 while streaming, then jumped to line 100 at approval. For a substring edit it also shows just `10` as the entire deleted line.\n\nCould we label this as a fragment preview and hide the line numbers until we have the full diff?",
+            "createdAt": "2026-12-15T16:24:43Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 125,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/executors/actions/edit_file.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/executors/actions/edit_file.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500265413",
+            "body": "Done in bc2e83fce: a diff built from the replaced text alone is marked `fragment` on the display data. The TUI card shows \"Changed text only\" above it and leaves the line-number gutter empty, then switches to the numbered full diff at approval or completion. This also covers the existing fallbacks on `main` (unreadable file, edit that can't be placed). I did not add a rendering test: the TUI package has no component tests to build on.",
+            "createdAt": "2026-12-16T13:38:42Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 125,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/executors/actions/edit_file.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/executors/actions/edit_file.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/71a5e08ae294eecc0387b2b546997cfac1a7b4d7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4491394937",
+            "body": "requested changes",
+            "createdAt": "2026-12-15T16:28:53Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5b660723cce4f5c68cf7cf0ca8e60e6b70cc72b1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500262399",
+            "body": "mentioned in commit bc2e83fcebb718f3b47120f2b7e0038c9fcac83c",
+            "createdAt": "2026-12-16T13:38:21Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dfc71f281be47a23885a4bbdf41254e669c19653",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500262784",
+            "body": "added 1 commit\n\n<ul><li>bc2e83fcebb718f3b47120f2b7e0038c9fcac83c - fix(cli): report the new prompt after a rollback behind a streaming message</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283635578&start_sha=8f3daf222374e5722997efefd8f9e20c8975ebce)",
+            "createdAt": "2026-12-16T13:38:23Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6fc6738d312cde96c0ec82a0d34912f3494f61ea",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500263109",
+            "body": "started session [13516866](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13516866) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T13:38:25Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/be1c788d08815a616c41ce77e09acd97aaf4a4e4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500264359",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T13:38:34Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0451074f6c351ac6b436230a359c5d856229cc44",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500277927",
+            "body": "requested review from @mltheuser.gitlab",
+            "createdAt": "2026-12-16T13:39:59Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/277cbedc60113a1fcd44c50b1ba5aafbdf0a367b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500305506",
+            "body": "completed session [13516866](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13516866)",
+            "createdAt": "2026-12-16T13:43:03Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/31867c7bc32cda8931893b174564faf37c9206cf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500652754",
+            "body": "My comment is about how the diff card shows line numbers for fragment patches in `Diff.tsx`.\n\nSince my last review, all five earlier threads are fixed. That covers the settled-id lookup in the event mapper, the log writer batching test, the `JSON.stringify` spy cleanup, the `carriesCheckpoint` doc, and the `parseCheckpoint` reuse. None of them are still open.",
+            "createdAt": "2026-12-16T14:15:11Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/97ed0979c39b8b4f391ecb3d5eb5f614c3a1aa23",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:52Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4500652631",
+            "body": "A fragment card still shows line numbers, in its hunk header. For a fragment, `createPatch` always produces a header like `@@ -1,2 +1,3 @@`. `parsePatchToDiffLines` keeps that header as a `header` line, and `DiffLineContent` draws it. This code clears only `oldLineNum` and `newLineNum`, so the header still says line 1 of the fragment. The prop comment and the MR description both say these numbers are not the file's, and that the card leaves them out. A fragment patch has only one hunk, so dropping the header loses nothing.\n```suggestion:-0+2\n    const lines = parsePatchToDiffLines(patch).flatMap((line) => {\n      if (showLineNumbers) return [line];\n      if (line.type === 'header') return [];\n      return [{ ...line, oldLineNum: undefined, newLineNum: undefined }];\n    });\n```",
+            "createdAt": "2026-12-16T14:15:11Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 33,
+              "oldLine": null,
+              "newPath": "packages/cli/tui/src/lib/components/diff/Diff.tsx",
+              "oldPath": "packages/cli/tui/src/lib/components/diff/Diff.tsx",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bc2e83fcebb718f3b47120f2b7e0038c9fcac83c",
+                "startSha": "2288b0fae0efc6fdbad5bc7d7c02ddbb55961d83"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500951774",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283821186&start_sha=bc2e83fcebb718f3b47120f2b7e0038c9fcac83c#7fe4d0f32bdeff359f442666b9f32c9fc158b6d4_33_33)",
+            "createdAt": "2026-12-16T14:40:30Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 33,
+              "oldLine": null,
+              "newPath": "packages/cli/tui/src/lib/components/diff/Diff.tsx",
+              "oldPath": "packages/cli/tui/src/lib/components/diff/Diff.tsx",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bc2e83fcebb718f3b47120f2b7e0038c9fcac83c",
+                "startSha": "2288b0fae0efc6fdbad5bc7d7c02ddbb55961d83"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4500954076",
+            "body": "Done in bd6b627a4: a fragment card no longer prints its hunk header. I did not take the suggestion as is, because a fragment can have more than one hunk (a long replaced text with two changes far apart): the first header is dropped and a later one becomes a plain `⋯` gap marker, so the hunks don't run together. `parse_patch.test.ts` covers both cases.",
+            "createdAt": "2026-12-16T14:40:43Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 33,
+              "oldLine": null,
+              "newPath": "packages/cli/tui/src/lib/components/diff/Diff.tsx",
+              "oldPath": "packages/cli/tui/src/lib/components/diff/Diff.tsx",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bc2e83fcebb718f3b47120f2b7e0038c9fcac83c",
+                "startSha": "2288b0fae0efc6fdbad5bc7d7c02ddbb55961d83"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ca787a341e0b74b55eafe6c8a651ccb13bce5968",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500652872",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T14:15:13Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/12418b7a34ecb35a79b76264d6de0389d203fc6b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500951870",
+            "body": "added 1 commit\n\n<ul><li>bd6b627a41ccca2bcbae8fb97a523203d277d752 - fix(tui): leave fragment line numbers out of the diff card&#39;s hunk headers</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283821186&start_sha=bc2e83fcebb718f3b47120f2b7e0038c9fcac83c)",
+            "createdAt": "2026-12-16T14:40:31Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cb059641c7b6c7cca7be026e645e977fe9ec9cc8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500952215",
+            "body": "started session [13523700](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13523700) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T14:40:33Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2690d85783983d9d6e06ff159fb365b06273b782",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500999133",
+            "body": "completed session [13523700](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13523700)",
+            "createdAt": "2026-12-16T14:44:33Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b3bf6b1fbe486d0e27cf3aace6be4dfa9a78ea33",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4501097246",
+            "body": "My comment is about how fragment cards show hunk headers in `parse_patch.ts`.\n\nSince my last review, all six earlier threads are fixed. These include the settled tool id check in the event mapper, the batched log writes test, the restored `JSON.stringify` spy, the checkpoint docs and the single `carriesCheckpoint` check, and the move of fragment cards to `withoutLineNumbers`. None of the earlier threads are still open.",
+            "createdAt": "2026-12-16T14:51:46Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a89b6e0c4040bdc2ae3f9f0192120c5d3016393d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:53Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4501097044",
+            "body": "A fragment card hides the leading lines of the fragment with no marker whenever its first hunk starts below line 1. This is common while `new_str` streams: the partial `new_str` usually matches the start of `old_str`, so `createPatch` starts the first hunk 3 lines above where they part. `withoutLineNumbers` always drops the first header, so nothing shows that lines were skipped before it. A gap between two hunks, by contrast, gets `⋯`. Before this change the header still showed the offset, for example `@@ -8,23 +8,3 @@` for a 30-line `old_str` with 10 lines streamed. The suggestion drops the first header only when its hunk starts at line 1 of the fragment, and shows the marker otherwise. A test for a fragment whose first change is past line 4 would cover this. Did you mean to leave leading skips unmarked?\n```suggestion:-0+4\n  const firstHeaderIndex = lines.findIndex((line) => line.type === 'header');\n  return lines.flatMap((line, index): DiffLine[] => {\n    if (line.type !== 'header') return [{ type: line.type, content: line.content }];\n    const next = lines[index + 1];\n    const startsAtTop = (next?.oldLineNum ?? 1) <= 1 && (next?.newLineNum ?? 1) <= 1;\n    return index === firstHeaderIndex && startsAtTop\n      ? []\n      : [{ type: 'header', content: SKIPPED_LINES_MARKER }];\n  });\n```",
+            "createdAt": "2026-12-16T14:51:46Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 110,
+              "oldLine": null,
+              "newPath": "packages/cli/tui/src/lib/components/diff/parse_patch.ts",
+              "oldPath": "packages/cli/tui/src/lib/components/diff/parse_patch.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501626361",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283995154&start_sha=bd6b627a41ccca2bcbae8fb97a523203d277d752#2e63dfad1e293349eb8a773476414a9702f8b9a1_110_110)",
+            "createdAt": "2026-12-16T15:37:52Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 110,
+              "oldLine": null,
+              "newPath": "packages/cli/tui/src/lib/components/diff/parse_patch.ts",
+              "oldPath": "packages/cli/tui/src/lib/components/diff/parse_patch.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501634433",
+            "body": "Done in 47f77e3d8: no, leading skips were not meant to go unmarked. A header is dropped only when its hunk starts at the top of the fragment and becomes the marker otherwise, with a test for a first change past line 4.",
+            "createdAt": "2026-12-16T15:38:37Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 110,
+              "oldLine": null,
+              "newPath": "packages/cli/tui/src/lib/components/diff/parse_patch.ts",
+              "oldPath": "packages/cli/tui/src/lib/components/diff/parse_patch.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/843d9de8dccd603efe2d94de9fc1b68ed12124a4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4501097300",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T14:51:48Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/06bd614257ed71e8cdc6fb93d64d5f49047679ae",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:54Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4501315565",
+            "body": "non-blocking: I rendered an edit from `--help` to `--version` in `duo --help`. The streaming card only shows `+ --version`. Replacing `--count` with `++count` in `const value = --count;` leaves just the label and no diff. Both look right at approval.\n\nThe existing parser treats every line starting with `---` or `+++` as file metadata. Using fragments puts these substrings at the start of a patch line even when they're mid-line in the file. Could we treat those prefixes as metadata only before the first hunk?",
+            "createdAt": "2026-12-16T15:09:45Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 32,
+              "oldLine": null,
+              "newPath": "packages/cli/tui/src/lib/components/diff/Diff.tsx",
+              "oldPath": "packages/cli/tui/src/lib/components/diff/Diff.tsx",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501633922",
+            "body": "Done in 47f77e3d8: `---` and `+++` are metadata only before the first hunk header. `parse_patch.test.ts` has your two cases (`--help` to `--version`, `--count` to `++count`) and both lines of each change come through.",
+            "createdAt": "2026-12-16T15:38:34Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 32,
+              "oldLine": null,
+              "newPath": "packages/cli/tui/src/lib/components/diff/Diff.tsx",
+              "oldPath": "packages/cli/tui/src/lib/components/diff/Diff.tsx",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b7b58730623f34291167d208ceff2e41e7a28b20",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:55Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4501446439",
+            "body": "blocking: I replayed this benchmark and got 999 errors per 1,000 updates. `chunk 2` doesn't extend `chunk 1`, so we're timing the unexpected replacement path instead of streaming deltas. The timing assertion also passed with the MR base's mapper and parser: they rejected the placeholder checkpoint string and emitted nothing.\n\nI'd grow the same message with `'x'.repeat(index)`, use the actual incremental event shape (`checkpoint: ''`) and check the final delta is `x` and the logger has no errors outside the timed loop. That way a fast failure can't pass as an optimization.",
+            "createdAt": "2026-12-16T15:22:22Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 393,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501626397",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283995154&start_sha=bd6b627a41ccca2bcbae8fb97a523203d277d752#ce9a37b74bd1e8c36fddde5083d125ce0f1db6a5_393_228)",
+            "createdAt": "2026-12-16T15:37:52Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 393,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501632458",
+            "body": "Done in 47f77e3d8, and you were right that it timed the error path. The benchmark now grows one message with `\"x\".repeat(n)`, sends the real event shape (`checkpoint: \"\"`) and, outside the timed loop, checks that the last delta is `x` and the logger has no errors. I checked it fails when the whole log is validated per update and when the result's own id is not remembered.",
+            "createdAt": "2026-12-16T15:38:26Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 393,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5622d660f398aced3107ff96d83f6925b99980ce",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:55Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4501448261",
+            "body": "non-blocking: I'd trim the tests before adding more. I count 572 test lines for 253 production lines added, with 320 in this block alone. I'd aim for 1.5:1 or less and keep the rollback and invalid checkpoint recovery cases.\n\nCould we reuse `chatLogMessage`, `chatLogToolRequest` and `chatLogToolResult` from `@gitlab-lsp/workflow-api/test_utils`? I'd also exercise the settled result with a fresh ID in the long-history benchmark instead of spying on global `JSON.stringify` in two tests. The spy stops detecting the scan if we ever change how we compare args.",
+            "createdAt": "2026-12-16T15:22:29Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 93,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501626426",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283995154&start_sha=bd6b627a41ccca2bcbae8fb97a523203d277d752#ce9a37b74bd1e8c36fddde5083d125ce0f1db6a5_93_98)",
+            "createdAt": "2026-12-16T15:37:52Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 93,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501632720",
+            "body": "Done in 47f77e3d8: the block uses `chatLogMessage`, `chatLogToolRequest` and `chatLogToolResult`, and both `JSON.stringify` spy tests are gone. The benchmark covers that case instead: its history is an approval, 1,000 unrelated requests and a result with a fresh id. The block went from 320 to 173 lines and the MR from 572 to 419 test lines for 260 production lines, so 1.6:1 rather than 1.5:1. Rollback and invalid-checkpoint recovery are kept.",
+            "createdAt": "2026-12-16T15:38:28Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 93,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1033fcae4c8814bbeaf17532a72d99cda0325217",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:56Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4501448780",
+            "body": "non-blocking: I found a stale fixture capture recipe in `packages/core/workflow_api/src/test_fixtures.ts:19`, also referenced by `docs/developer/subagent_testing.md`. It tells us to append `event.checkpoint` here. With incremental delivery that writes blank lines for parsed checkpoints, so we can't capture the final chat log. I'd update the snippet to serialize `event.checkpointData` when present and otherwise use the non-empty string fallback.",
+            "createdAt": "2026-12-16T15:22:33Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1248,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501633654",
+            "body": "Done in 47f77e3d8: the recipe in `test_fixtures.ts` serialises `event.checkpointData` when present, falls back to the `checkpoint` string and skips an event with neither. `subagent_testing.md` only points to that header, so it needed no change.",
+            "createdAt": "2026-12-16T15:38:33Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1248,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6cb2b51293742aba62f072c8f3b1e16813ebbdf0",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:57Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4501449309",
+            "body": "non-blocking: I'd use `#processedEntryIdentities.length` as the processed count. We set both to the same value here and nowhere else changes them. That's one less piece of state to keep in sync.\n\nCould we also have `#logWasRewound` return the rollback boundary instead of a boolean? `#newTurnEntries` repeats the same identity comparison from index 0 to find that boundary again. One lookup could return the first mismatch, the new length for a pure shrink, or undefined for no rewind.",
+            "createdAt": "2026-12-16T15:22:36Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 143,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501632963",
+            "body": "Done in 47f77e3d8: the processed count is `#processedEntryIdentities.length`, and `#rollbackBoundary` returns the first mismatch, the new length for a pure shrink, or undefined. `#rewindEvent` takes that boundary, so `#logWasRewound` and `#newTurnEntries` are gone.",
+            "createdAt": "2026-12-16T15:38:29Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 143,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8ce0d62d258e6b91f4d9629f0bc44fce3360cb21",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:10:58Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4501449758",
+            "body": "nit: I'd document the two delivery modes once on `DuoWorkflowEvent` and drop the repeated explanation here. The class comment above also still says a backlog costs one serialization, but the incremental path does none.\n\nI count 48 added production comment lines for 188 code lines. I'd keep the non-obvious reasons, like why we refresh identities even when the cursor stays put, and trim the rest toward one comment line per ten lines of code.",
+            "createdAt": "2026-12-16T15:22:38Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 114,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/executors/utils/pending_checkpoint.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/executors/utils/pending_checkpoint.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501626470",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283995154&start_sha=bd6b627a41ccca2bcbae8fb97a523203d277d752#787f9a7cb4f7bd2be175b345cf6d8c77a20015b4_114_112)",
+            "createdAt": "2026-12-16T15:37:52Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 114,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/executors/utils/pending_checkpoint.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/executors/utils/pending_checkpoint.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501633317",
+            "body": "Done in 47f77e3d8: the two delivery modes are documented once on `DuoWorkflowEvent`, the comment on `take()` is removed and the class comment now says \"at most one serialisation\". Added comment lines went from 48 to 36 for about 200 code lines; the ones left give a reason the code does not show.",
+            "createdAt": "2026-12-16T15:38:31Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 114,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/executors/utils/pending_checkpoint.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/executors/utils/pending_checkpoint.ts",
+              "diffRefs": {
+                "baseSha": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+                "headSha": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+                "startSha": "88a069598136cb3b4dd96e12f34e1c937a206832"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2a3d76ff1d92dee313e00d6f79ab9cddd34e6743",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T07:11:00Z",
+      "resolvedBy": {
+        "username": "mltheuser.gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4501450162",
+            "body": "non-blocking: I'd track the fragment label for OpenTUI too, as requested in `packages/cli/tui/AGENTS.md`. On the target branch `ToolInputDetails` skips loading previews, but still shows a diff at approval or completion when the file couldn't be read or the edit couldn't be placed. Those fragments will be labeled in Ink only. Could we add that to the OpenTUI migration epic (&260) rather than expand this MR?",
+            "createdAt": "2026-12-16T15:22:41Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 27,
+              "oldLine": null,
+              "newPath": "packages/cli/tui/src/messages/tools/EditFileTool.tsx",
+              "oldPath": "packages/cli/tui/src/messages/tools/EditFileTool.tsx",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4501634149",
+            "body": "Postponed: tracked in https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/4003 under the OpenTUI migration epic.",
+            "createdAt": "2026-12-16T15:38:36Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 27,
+              "oldLine": null,
+              "newPath": "packages/cli/tui/src/messages/tools/EditFileTool.tsx",
+              "oldPath": "packages/cli/tui/src/messages/tools/EditFileTool.tsx",
+              "diffRefs": {
+                "baseSha": "ea87997618109629fcb9efa9a21b10854019ca9f",
+                "headSha": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+                "startSha": "ea87997618109629fcb9efa9a21b10854019ca9f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fc2faebd1288aaf199289a3fae0dd45b88de2e5d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4501497866",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T15:26:40Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c69a1dc4aadb9a86c22cdc2134c8c715141a2109",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4501626645",
+            "body": "added 1 commit\n\n<ul><li>47f77e3d8ca3e15c188d25b667d523c5dbe1de91 - fix(cli): show changes to lines that start with -- or ++ in a diff card</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2283995154&start_sha=bd6b627a41ccca2bcbae8fb97a523203d277d752)",
+            "createdAt": "2026-12-16T15:37:53Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/58c0448a252d02d8416f2fce536b43159094553e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4501626864",
+            "body": "started session [13530611](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13530611) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T15:37:55Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/51e9e7f685d77cddc19f07c76f46e22692505486",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4501629029",
+            "body": "mentioned in issue #4003",
+            "createdAt": "2026-12-16T15:38:05Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2d9651623834bd9d4d93031ec5a269e5aee69c7a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4501669573",
+            "body": "requested review from @mltheuser.gitlab",
+            "createdAt": "2026-12-16T15:42:12Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6fb9dfb4da7d6ebf1d57a63fdaa7903f3b7c7235",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4501671376",
+            "body": "completed session [13530611](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13530611)",
+            "createdAt": "2026-12-16T15:42:23Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5c3f0fd37af00d26f772f88fe0c8fcf4ef9b1e0d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4502327462",
+            "body": ":warning: Something went wrong and the review request was stopped. Please request a new review.",
+            "createdAt": "2026-12-16T16:38:00Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7f3411d5b44eed7fd61389c13ebd4617578ca088",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507699892",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-17T07:11:00Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4b92ee54f660039afd0ce72c0762b577d668e53e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507700723",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T07:11:09Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1c2000d10a63fd5e09066ba5d707958ac6c3f5f9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507704207",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-17T07:11:51Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/909c3a71f4d7408538b0002702cb4fea99772eaf",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4507707085",
+            "body": "@andrei.zubov Only duo left to make happy :sweat_smile:",
+            "createdAt": "2026-12-17T07:12:23Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4508359592",
+            "body": "@mltheuser.gitlab updated! :sweat_smile:",
+            "createdAt": "2026-12-17T08:43:41Z",
+            "system": false,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9cea956b85253b136a8b3172f753e6f384ba6bc2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508335486",
+            "body": "mentioned in commit b1b163b28b07c252b3e2f2c9a52a10c0bc939934",
+            "createdAt": "2026-12-17T08:40:31Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/54a7939033cb795fe3f9a1e28ff913eb87419d55",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508335524",
+            "body": "mentioned in commit b59682ce3ecc75bd3910a20c4c7ca4d7b1690183",
+            "createdAt": "2026-12-17T08:40:31Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1bcc9616680b16f6a1eda3b57e80d24d05894a73",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508335766",
+            "body": "added 82 commits\n\n<ul><li>47f77e3d8ca3e15c188d25b667d523c5dbe1de91...ea87997618109629fcb9efa9a21b10854019ca9f - 76 commits from branch <code>main</code></li><li>1f20ff77e84d0676a5546199a15c09258d7fe8f5 - fix(cli): stop streamed updates from costing more as the session grows</li><li>1a4d435d1dc6812e24b4d17a6349f164361428d0 - fix(cli): keep the incremental mapper in step with the executor&#39;s log</li><li>b1b163b28b07c252b3e2f2c9a52a10c0bc939934 - perf(cli): skip the log search for a tool call that already settled</li><li>b59682ce3ecc75bd3910a20c4c7ca4d7b1690183 - fix(cli): report the new prompt after a rollback behind a streaming message</li><li>b8799ec2680bd06e7f95927015feccae81cbbaec - fix(tui): leave fragment line numbers out of the diff card&#39;s hunk headers</li><li>6d938ede91d5f790cfd9b8b8efe654d54d54306f - fix(cli): show changes to lines that start with -- or ++ in a diff card</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5214/diffs?diff_id=2285797009&start_sha=47f77e3d8ca3e15c188d25b667d523c5dbe1de91)",
+            "createdAt": "2026-12-17T08:40:34Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/96e8d3a72707a4ae409cad9d04884ab07dbbf3ff",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508336429",
+            "body": "started [review session 13588486](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13588486) and will let you know when it&#39;s finished",
+            "createdAt": "2026-12-17T08:40:40Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/04a80fb967e71c6e52ff9b8d00fa1b97ed4cdda8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508338357",
+            "body": "started session [13588507](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13588507) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T08:40:53Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/79662aeb12e1b42c9d0b3396f3e3fb6ebf092313",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508338862",
+            "body": "reset approvals from @mltheuser.gitlab by pushing to the branch",
+            "createdAt": "2026-12-17T08:40:57Z",
+            "system": true,
+            "author": {
+              "username": "andrei.zubov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/44f4f4ed6f7cf4de0616f7740e63adadd6c02b91",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508390103",
+            "body": "completed session [13588507](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13588507)",
+            "createdAt": "2026-12-17T08:46:42Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/197c7afb48eac8136593327aec80db54b811f59b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508928952",
+            "body": ":warning: Something went wrong and the review request was stopped. Please request a new review.",
+            "createdAt": "2026-12-17T09:40:58Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/de6987e92c7c59a230b31441ecf7012759321c2c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522720970",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T16:16:58Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6613f9491246dd702631922cc6a21833f7367580",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522726940",
+            "body": "bypassed reviews on this merge request",
+            "createdAt": "2026-12-18T16:17:24Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/937fc81f2ea627da78aa0e5775df1400495f98ae",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522727820",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
+            "createdAt": "2026-12-18T16:17:26Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/11fd277d71c6372ca3a24c995a6ee82c632d9006",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522869811",
+            "body": "removed this merge request from the merge train because the pipeline did not succeed. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+            "createdAt": "2026-12-18T16:33:24Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/53023d7537e6832ecaf43e39bb0aa209b4959680",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523931955",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
+            "createdAt": "2026-12-18T18:45:41Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/babf7c0ba7ae4dc966e1edd741dd6442291b0cf2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4524054210",
+            "body": "mentioned in commit ddd57a2a078400600a9b4ae21be6585d8e57d3de",
+            "createdAt": "2026-12-18T19:00:27Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

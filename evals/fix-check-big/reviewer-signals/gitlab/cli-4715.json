@@ -1,0 +1,2429 @@
+{
+  "project": "gitlab-org/cli",
+  "iid": "4715",
+  "title": "fix(dependency-firewall): limit the job proxy's effect on non-package traffic",
+  "description": "## What does this MR do and why?\n\nStage 1 of https://gitlab.com/gitlab-org/gitlab/-/work_items/646328 (see [the plan](https://gitlab.com/gitlab-org/gitlab/-/work_items/646328#note_4446839486)).\n\n`glab dependency-firewall job-proxy` sets its variables for the whole job, so a project's own code and tests see them too. On `gitlab-org/gitlab`, about 150 RSpec jobs failed when the job proxy was turned on. One of the four failure types came from something the proxy can change without checking fewer packages: a gRPC readiness check to `0.0.0.0:50053` went through the proxy. The proxy treated every `CONNECT` tunnel as HTTPS and started a TLS handshake, so the plaintext gRPC call never reached the service.\n\nThis MR makes two changes:\n\n1. **Reach `0.0.0.0` directly.** It's added to `NO_PROXY` next to `localhost`, `127.0.0.1` and `::1`.\n2. **Pass traffic that isn't HTTPS through the proxy.** After `200 Connection Established`, the proxy peeks at the client's first bytes:\n   - A TLS handshake that can carry HTTP/1.1 is intercepted and checked, as before.\n   - Plain HTTP/1.x is checked without TLS. Yarn 2 and later send plain-HTTP requests through a tunnel.\n   - Anything else is relayed to the target unchanged: h2c, a TLS ClientHello that offers ALPN protocols but not `http/1.1` (gRPC offers only `h2`), and other protocols. The relay uses the outbound proxy that a registry request to the same host would use (`http`, `https`, `socks5`), and logs the tunnel in debug output.\n   - A client that sends nothing within 5 seconds is waited on further, with a connection open to the target. If the target speaks first, as in a protocol with a server banner, the tunnel is relayed. If the client speaks first, it is a slow package manager: the proxy closes that connection and handles the client's bytes as above, so its downloads are still checked.\n   - A request line split across writes is still read as HTTP, even when the rest of the method arrives after the 5-second wait.\n\n   No supported package manager sends what the proxy relays, so nothing it checked before goes unchecked. A client's half-close reaches the target, including through a SOCKS5 proxy. A tunnel joins the group that `Stop` drains before the proxy hijacks its connection: the peek at the first bytes had widened the window in which `Stop` could start draining before the tunnel was counted.\n\nThe other failure types on `gitlab-org/gitlab` came from variables the job's own code reads: `ee/spec/lib/search/elastic/indexer_spec.rb` asserts that `SSL_CERT_FILE` is OpenSSL's default, and code such as `Gitlab::HTTP` changes behavior when `HTTP(S)_PROXY` is set at all. This MR doesn't address those. !4716 (stage 3) keeps those variables out of the job's shell by default. Stage 2 (a restore script and docs) is in the issue.\n\n## How to set up and validate locally\n\n```shell\ngo test ./internal/dependencyfirewall/... ./internal/commands/df/...\n```\n\n- The `TestTunnel*` tests cover each kind of traffic. They also cover relaying through `http`, `https` and SOCKS5 outbound proxies, a client's half-close, and a refusing proxy, where the tunnel closes instead of going direct.\n- Each rule fails its tests when broken: treating every tunnel as TLS, dropping the ALPN rule, relaying plain HTTP unchecked, not relaying when the server speaks first, relaying a client that speaks late, missing a request line split across writes, and relaying one whose method ends after the wait.\n\n<details><summary>End to end in a <code>ruby:3.3</code> container</summary>\n\nA Linux build, with a fake policy that blocks `rake`, and `start` run as the native bootstrap runs it:\n\n| | `main` | This branch |\n|---|---|---|\n| `gem fetch rake` | blocked | blocked |\n| `bundle install`, `curl https://rubygems.org/...` | work | work |\n| Plain HTTP inside `CONNECT` to the container's IP address | `Empty reply from server` | 200 |\n| h2c preface inside `CONNECT` | `Error in the HTTP2 framing layer` | relayed unchanged |\n| TLS offering only `h2` to `example.com` | proxy's certificate, no ALPN | the real certificate, `h2` |\n| TLS offering `h2` and `http/1.1` | proxy's certificate | proxy's certificate |\n\n</details>\n\n## MR acceptance checklist\n\n- [x] Docs regenerated with `make gen-docs`.\n- [x] `lefthook run pre-push` passes.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+  "createdAt": "2026-12-10T11:20:43Z",
+  "mergedAt": "2026-12-12T08:24:07Z",
+  "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4715",
+  "author": {
+    "username": "ryaanwells"
+  },
+  "diffRefs": {
+    "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+    "headSha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+    "startSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784"
+  },
+  "diffStatsSummary": {
+    "additions": 997,
+    "deletions": 18,
+    "fileCount": 7
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "bala.kumar"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+        "committedDate": "2026-12-11T21:07:04+00:00",
+        "authoredDate": "2026-12-11T21:07:04+00:00"
+      },
+      {
+        "sha": "5d2dc6be46084157c69aae00d5dfddc08087a4c9",
+        "committedDate": "2026-12-11T15:44:12+00:00",
+        "authoredDate": "2026-12-11T15:44:12+00:00"
+      },
+      {
+        "sha": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0",
+        "committedDate": "2026-12-11T13:42:35+00:00",
+        "authoredDate": "2026-12-11T13:42:35+00:00"
+      },
+      {
+        "sha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+        "committedDate": "2026-12-11T12:03:50+00:00",
+        "authoredDate": "2026-12-11T12:03:50+00:00"
+      },
+      {
+        "sha": "0b3858e93f6c6bfd7035481ab92f0418d70b712e",
+        "committedDate": "2026-12-10T21:45:35+00:00",
+        "authoredDate": "2026-12-10T21:45:35+00:00"
+      },
+      {
+        "sha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+        "committedDate": "2026-12-10T14:01:23+00:00",
+        "authoredDate": "2026-12-10T14:01:23+00:00"
+      },
+      {
+        "sha": "a0c730325a23dae80fac6e2617c48a795ac3414e",
+        "committedDate": "2026-12-10T13:29:20+00:00",
+        "authoredDate": "2026-12-10T13:29:20+00:00"
+      },
+      {
+        "sha": "7f772333498ce3eee8e106da05c006ffeff56c36",
+        "committedDate": "2026-12-10T13:29:18+00:00",
+        "authoredDate": "2026-12-10T13:29:18+00:00"
+      },
+      {
+        "sha": "568e2e09b9fe6142ed167dc4eac8d8996c062ae7",
+        "committedDate": "2026-12-10T13:29:16+00:00",
+        "authoredDate": "2026-12-10T13:29:16+00:00"
+      },
+      {
+        "sha": "b2c51be445523fb9ec327dc8b77c60080c4a7a44",
+        "committedDate": "2026-12-10T11:14:02+00:00",
+        "authoredDate": "2026-12-10T11:14:02+00:00"
+      },
+      {
+        "sha": "44266eaff1a725d4ca17d2e78f87efd67effe670",
+        "committedDate": "2026-12-10T10:42:29+00:00",
+        "authoredDate": "2026-12-10T10:42:29+00:00"
+      },
+      {
+        "sha": "db356ce39403c7c63eacf4d82d4f5389ccfd9a96",
+        "committedDate": "2026-12-10T10:40:58+00:00",
+        "authoredDate": "2026-12-10T10:40:34+00:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/b412ac5a74efff1b5bdcd2643cd26ff12c1a5665",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447321581",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-10T11:20:43Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1aa52687d12ace74b577dcafa4db9e0b97fc28b6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447321594",
+            "body": "assigned to @ryaanwells",
+            "createdAt": "2026-12-10T11:20:43Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ce483b8ce970a84ba6eaf24786c7c3e68c35443c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447322039",
+            "body": "started session [13099493](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13099493) triggered by @ryaanwells",
+            "createdAt": "2026-12-10T11:20:46Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/24037709602515f7f355c572b890569b100fc06e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447322355",
+            "body": "started session [13099502](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13099502) triggered by @gitlab-bot",
+            "createdAt": "2026-12-10T11:20:49Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b547ad31a816b44bb134dfc52126a5a18c07f2e7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447323535",
+            "body": "completed session [13099493](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13099493)",
+            "createdAt": "2026-12-10T11:20:57Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7589363dceeefc631968f64a659fbbbb5143e9d9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447333761",
+            "body": "completed session [13099502](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13099502)",
+            "createdAt": "2026-12-10T11:22:01Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/97fa43235a3569e6b7e1e8c8525415671557cd48",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447738283",
+            "body": "My comments cover dropping trust variables from the session env in `env.go`, a missing build tag on the new tunnel test file, and how the tunnel relay handles half-close through a SOCKS5 outbound proxy.",
+            "createdAt": "2026-12-10T12:02:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fed98f016c8a76b82caa51a61b77ef14aa5c1614",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-10T14:11:57Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4447738040",
+            "body": "Through a SOCKS5 outbound proxy, the relay drops the server's reply after the client half-closes. `x/net/proxy` returns its own `socks.Conn` type, which embeds `net.Conn` and hides `CloseWrite`. So `closeWrite(target)` falls back to `Close`, and the other `io.Copy` stops reading the response. A client that sends a request, half-closes, then reads (a netcat-style exchange) loses the reply. Direct and HTTP CONNECT relays don't have this problem. You could wrap the SOCKS conn so `CloseWrite` reaches the underlying TCP conn.",
+            "createdAt": "2026-12-10T12:02:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 246,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "b2c51be445523fb9ec327dc8b77c60080c4a7a44",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4449047669",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2270170490&start_sha=b2c51be445523fb9ec327dc8b77c60080c4a7a44#72dd70e3afa60e6f78c67e0b06671c96a7db1b35_246_254)",
+            "createdAt": "2026-12-10T14:06:57Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 246,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "b2c51be445523fb9ec327dc8b77c60080c4a7a44",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4449100133",
+            "body": "Thanks, confirmed. `x/net/proxy` returns its own `socks.Conn`, which embeds `net.Conn` and hides `CloseWrite`, and the new `TestTunnelRelayPassesOnAHalfClose/socks5` reproduced the lost reply. Since 568e2e09b, the relay uses the TCP connection the SOCKS5 dialer opened, which carries the tunnel unchanged once the handshake is done. The test also covers the direct relay.",
+            "createdAt": "2026-12-10T14:11:55Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 246,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "b2c51be445523fb9ec327dc8b77c60080c4a7a44",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bedd9ecef081e95c11f6baefbaf40b7855248852",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-10T14:12:02Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4447738084",
+            "body": "This file has no `//go:build !integration` tag, but every other test file in this package has one. It uses `stubMatcher` and `stubChecker` from `proxy_test.go` and `startCorporateProxy` and `startTLSCorporateProxy` from `outbound_test.go`, which are all tagged. With `-tags=integration`, for example `make integration-test-race TEST_PKGS=./...`, this file compiles on its own and the package's tests fail to build.\n```suggestion:-0+0\n//go:build !integration\n\npackage proxy\n```",
+            "createdAt": "2026-12-10T12:02:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 3,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+                "startSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4449100973",
+            "body": "Added in 568e2e09b. The package now builds with `-tags=integration`.",
+            "createdAt": "2026-12-10T14:12:00Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 3,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+                "startSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fe45aa20bda55c957611dac21641c51acca29f48",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-10T14:12:13Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4447738126",
+            "body": "Dropping `SSL_CERT_FILE` breaks HTTPS clients that honor it but don't read the system store. Python's `httpx` is the common one: with `trust_env` on, it uses `SSL_CERT_FILE` if set and otherwise falls back to `certifi`. It also follows `HTTPS_PROXY`, so its traffic reaches the proxy and is intercepted. Before this MR, `SSL_CERT_FILE` pointed it at the merged bundle. Now it checks the proxy's leaf against certifi and fails. That hits tools built on httpx (for example hatch) and any test suite that calls real HTTPS services with httpx or SDKs built on it. `REQUESTS_CA_BUNDLE` doesn't help, because httpx never reads it. The comment above also says these are tools that read the system store \"by default\", which isn't true for httpx. Was httpx considered? Should `SSL_CERT_FILE` stay set, with only `CURL_CA_BUNDLE` dropped?",
+            "createdAt": "2026-12-10T12:02:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 124,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "b2c51be445523fb9ec327dc8b77c60080c4a7a44",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4449047722",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2270170490&start_sha=b2c51be445523fb9ec327dc8b77c60080c4a7a44#47d63c0f0db045cf1c9706649e7080174f20825c_124_123)",
+            "createdAt": "2026-12-10T14:06:58Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 124,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "b2c51be445523fb9ec327dc8b77c60080c4a7a44",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4449102765",
+            "body": "Good catch, confirmed. In a `python:3.12` container, httpx 0.29 through the proxy failed with `CERTIFICATE_VERIFY_FAILED` once `SSL_CERT_FILE` was dropped, while requests and urllib worked, and setting `SSL_CERT_FILE` fixed it. ed2bc47f4 keeps `SSL_CERT_FILE` and drops only `CURL_CA_BUNDLE`, and the comment no longer counts httpx among the clients that read the system store.\n\nWith `SSL_CERT_FILE` kept, the package managers behaved the same as before in a root job: pip, uv, pdm (which uses `truststore`), bundle and gem fetched allowed packages and were blocked on blocked ones, and curl and Ruby's `Net::HTTP` still trusted the proxy. The `indexer_spec.rb` assertion that this change was for is handled by !4716 instead, which keeps `SSL_CERT_FILE` out of the job's shell by default and gives it only to the package managers that need it.",
+            "createdAt": "2026-12-10T14:12:10Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 124,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "b2c51be445523fb9ec327dc8b77c60080c4a7a44",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0be763ff57ffffbec068571247ca372fa7737eec",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-10T14:12:08Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4447738183",
+            "body": "According to custom instructions in 'Go idioms (Go 1.26+)': `drop` is only used as a set, so the project's Go idioms ask for `map[string]struct{}` instead of `map[string]bool`.\n```suggestion:-0+11\n\tdrop := map[string]struct{}{}\n\tfor _, k := range systemStoreTrustVars {\n\t\tdrop[k] = struct{}{}\n\t}\n\tfor _, e := range callerEnv {\n\t\tk, _, _ := strings.Cut(e, \"=\")\n\t\tdelete(drop, k)\n\t}\n\treturn slices.DeleteFunc(slices.Clone(env), func(e string) bool {\n\t\tk, _, _ := strings.Cut(e, \"=\")\n\t\t_, ok := drop[k]\n\t\treturn ok\n\t})\n```",
+            "createdAt": "2026-12-10T12:02:57Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 133,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "b2c51be445523fb9ec327dc8b77c60080c4a7a44",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4449047749",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2270170490&start_sha=b2c51be445523fb9ec327dc8b77c60080c4a7a44#47d63c0f0db045cf1c9706649e7080174f20825c_133_134)",
+            "createdAt": "2026-12-10T14:06:58Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 133,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "b2c51be445523fb9ec327dc8b77c60080c4a7a44",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4449101886",
+            "body": "Applied in a0c730325.",
+            "createdAt": "2026-12-10T14:12:05Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 133,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "b2c51be445523fb9ec327dc8b77c60080c4a7a44",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f038fc31f9cc2d43c8cf392db4f472c2923c476e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4447738314",
+            "body": "requested changes",
+            "createdAt": "2026-12-10T12:02:58Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/45e357c27904e591eda33943e02c9c8a6b349d9a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4448387101",
+            "body": "mentioned in merge request !4716",
+            "createdAt": "2026-12-10T13:04:47Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1b7050af442c72e26317902d0a8159345c242b90",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449047857",
+            "body": "added 4 commits\n\n<ul><li>568e2e09b9fe6142ed167dc4eac8d8996c062ae7 - fix(dependency-firewall): pass a half-close through a SOCKS5 relay</li><li>7f772333498ce3eee8e106da05c006ffeff56c36 - fix(dependency-firewall): track a job proxy tunnel before hijacking it</li><li>a0c730325a23dae80fac6e2617c48a795ac3414e - refactor(dependency-firewall): use a set for the dropped trust variables</li><li>ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb - fix(dependency-firewall): keep SSL_CERT_FILE for clients that skip the system store</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2270170490&start_sha=b2c51be445523fb9ec327dc8b77c60080c4a7a44)",
+            "createdAt": "2026-12-10T14:06:58Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5a770b511a476ab535f3af5eec40162477308b0e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449048593",
+            "body": "started session [13114755](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13114755) triggered by @gitlab-bot",
+            "createdAt": "2026-12-10T14:07:02Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/48f1ac5a092ea72c737f57a12fd1dff5eafe983d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449062447",
+            "body": "completed session [13114755](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13114755)",
+            "createdAt": "2026-12-10T14:08:23Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8793798bb8a88ba50620ab9a6331fe4f6fe56bc4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449103183",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-10T14:12:13Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b5ed19b9db80deed69cbc0b08e2e3b46d55507ef",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449106100",
+            "body": "changed the description",
+            "createdAt": "2026-12-10T14:12:31Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bba0f0f843c22c3b734f378b349c1375d87fce80",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449203571",
+            "body": "My comments are about how the MR description and the job proxy help text explain the change to `CURL_CA_BUNDLE` and `SSL_CERT_FILE`. Since my last review, you fixed all four earlier threads: the SOCKS5 half-close, the build tag on `tunnel_test.go`, keeping `SSL_CERT_FILE` set for httpx, and the `drop` set. None of them are still open.",
+            "createdAt": "2026-12-10T14:21:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4054076475efb23a11977bc59a3c20628b52d35a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T10:23:27Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4449203444",
+            "body": "The help text says curl reads the system store once `CURL_CA_BUNDLE` is unset. As far as I know, the curl command reads `SSL_CERT_FILE` next (and `SSL_CERT_DIR`) before its built-in default. The job still exports `SSL_CERT_FILE` pointing at the merged bundle, so curl uses that bundle, not the system store. The result is the same, because curl still trusts the proxy, but the reason given is wrong. The same sentence appears in `docs/source/dependency-firewall/job-proxy/_index.md` line 29, which `make gen-docs` produces from this text. Should the sentence say curl falls back to `SSL_CERT_FILE`?",
+            "createdAt": "2026-12-10T14:21:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 35,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/jobproxy.go",
+              "oldPath": "internal/commands/df/jobproxy/jobproxy.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457429706",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2272494443&start_sha=ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb#8e06f645951fbfe6573d6145435c2e1521fec4f8_35_34)",
+            "createdAt": "2026-12-11T10:21:51Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 35,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/jobproxy.go",
+              "oldPath": "internal/commands/df/jobproxy/jobproxy.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457444873",
+            "body": "You're right. In a `ruby:3.3` container, `SSL_CERT_FILE=/nonexistent curl https://rubygems.org/` fails with \"error setting certificate file\" when `CURL_CA_BUNDLE` is unset. With `SSL_CERT_FILE` kept, dropping `CURL_CA_BUNDLE` changed nothing curl trusts, so 0b3858e93 removes that change: the job proxy sets `CURL_CA_BUNDLE` again, as `main` does, and the help paragraph is gone.",
+            "createdAt": "2026-12-11T10:23:25Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 35,
+              "oldLine": null,
+              "newPath": "internal/commands/df/jobproxy/jobproxy.go",
+              "oldPath": "internal/commands/df/jobproxy/jobproxy.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c433c526adb2a22353cc88b758116cc7954d9dcc",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T10:23:31Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4449203492",
+            "body": "Now that `SSL_CERT_FILE` stays set, this MR no longer fixes the `ee/spec/lib/search/elastic/indexer_spec.rb` failure the description cites. That spec checks `SSL_CERT_FILE`, and the job still exports it pointing at the merged bundle. The description still says both `SSL_CERT_FILE` and `CURL_CA_BUNDLE` are left unset and that `TestWithoutSystemStoreTrust` covers both. Its end-to-end table also still shows `SSL_CERT_FILE` unset. Dropping `CURL_CA_BUNDLE` alone barely changes behavior: the curl command falls back to `SSL_CERT_FILE` when `CURL_CA_BUNDLE` is unset, and requests already reads `REQUESTS_CA_BUNDLE` first. Can you update the description to match? Is the indexer_spec failure now left for stage 2 or 3?",
+            "createdAt": "2026-12-10T14:21:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 125,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457429727",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2272494443&start_sha=ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb#47d63c0f0db045cf1c9706649e7080174f20825c_125_120)",
+            "createdAt": "2026-12-11T10:21:51Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 125,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4457445715",
+            "body": "The description was updated after this review: change 1 and the table now describe `SSL_CERT_FILE` as kept, and the `indexer_spec.rb` failure is listed as handled by !4716 (stage 3), which keeps `SSL_CERT_FILE` out of the job's shell by default. Since dropping `CURL_CA_BUNDLE` alone did almost nothing, 0b3858e93 removes it, and I've updated the description to match.",
+            "createdAt": "2026-12-11T10:23:29Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 125,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb",
+                "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f1b12326a63aa93f6447be182b61f8f8da25dbac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4449203602",
+            "body": "requested changes",
+            "createdAt": "2026-12-10T14:21:57Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/58b70819763f3ff38f6d0cf95141a75edf48e9b3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457429799",
+            "body": "added 1 commit\n\n<ul><li>0b3858e93f6c6bfd7035481ab92f0418d70b712e - refactor(dependency-firewall): stop dropping CURL_CA_BUNDLE from the job proxy&#39;s variables</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2272494443&start_sha=ed2bc47f480e9ae7ddcf2626dbefb981d7346bbb)",
+            "createdAt": "2026-12-11T10:21:52Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/13a2c3ae8e68ecbbd9b94ac8e187a7c4db9864d2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457430108",
+            "body": "started session [13197719](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13197719) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T10:21:54Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/54086fb05b53960f8ba8c2cc16541ccca6c91e39",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457441706",
+            "body": "changed the description",
+            "createdAt": "2026-12-11T10:23:04Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2ca9636d5dde7044575e799cdc121de1565ff57b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457441898",
+            "body": "completed session [13197719](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13197719)",
+            "createdAt": "2026-12-11T10:23:05Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3c0225d89abc9b461a5b49f0072258149fe67f54",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457446139",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-11T10:23:31Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eb912c83d5fdcc2805f6ef25b6574beb7b422420",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457897478",
+            "body": "My comment this round is about how `serveTunnel` handles plain-HTTP requests inside a CONNECT tunnel in `proxy.go`.\n\nSince my last review, the SOCKS5 half-close, the build tag on `tunnel_test.go`, `SSL_CERT_FILE` trust and the curl help text are all sorted out. The MR description still says `CURL_CA_BUNDLE` is dropped, even though 0b3858e9 reverted that.\n\n**Previous findings**\n- **Fixed:** `internal/commands/df/jobproxy/jobproxy.go`: 0b3858e9 removed the misleading sentence about curl reading the system store from both the help text and the generated docs.\n- **Partially fixed:** `internal/dependencyfirewall/session/env.go`: Reverting the `CURL_CA_BUNDLE` drop settles the behavior point, and the description now leaves indexer_spec to !4716. But the description still claims change 1 drops `CURL_CA_BUNDLE`, cites `TestWithoutSystemStoreTrust`, and shows it unset in the table, and 0b3858e9 removed all of that.\n\n3 resolved threads are not listed.",
+            "createdAt": "2026-12-11T11:14:26Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/817a30791c3d3cc7743367b39beeed898ccf3f58",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T12:14:37Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4457897403",
+            "body": "A plain-HTTP protocol upgrade through a tunnel now hangs. gorilla/websocket and Python `websockets` both open `ws://` with CONNECT through `HTTP_PROXY`. Their `GET` with `Upgrade: websocket` is classified as `tunnelHTTP`, and `serveTunnel` passes the header on to `upstream.RoundTrip`. On a 101, net/http hands back the raw connection as `resp.Body`. `isStreamable` rejects status 101, so `io.ReadAll(resp.Body)` blocks until the server closes, and the client never gets the 101. A curl `Upgrade: h2c` offer inside a tunnel goes the same way. Before this MR these tunnels failed at once on the TLS handshake, so a fast failure becomes a hang. `handlePlain` already drops `Upgrade` and refuses a 101 for this reason. You could do the same in `serveTunnel`. Or, after an admitted 101, write the response head and relay bytes between the client and `resp.Body`. Should an upgraded connection be relayed once its first request passes the check?",
+            "createdAt": "2026-12-11T11:14:26Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 618,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/proxy.go",
+              "oldPath": "internal/dependencyfirewall/proxy/proxy.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+                "startSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4458530446",
+            "body": "Confirmed: on a 101, `io.ReadAll` read the switched connection and never returned. 8765ca8a1 relays a WebSocket once its opening request passes the check: the proxy writes the 101 head and copies bytes both ways until either side closes. Any other upgrade offer, such as libcurl's h2c, is dropped, as `handlePlain` does, so the requests that follow stay HTTP/1.1 and are still checked. This also fixes a `wss://` connection inside an intercepted TLS tunnel, which hung the same way before this MR. `TestTunnelRelaysAWebSocketAfterItsRequestIsChecked` times out without the fix, and `TestTunnelDropsOtherUpgradeOffers` covers h2c.",
+            "createdAt": "2026-12-11T12:14:34Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 618,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/proxy.go",
+              "oldPath": "internal/dependencyfirewall/proxy/proxy.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+                "startSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c709ea0ebdbade734af5b3cef3f4c7e694a681a4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4457897544",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T11:14:27Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d623b5251ecc91fb6e31c0e42295f290ba68711a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458510765",
+            "body": "added 1 commit\n\n<ul><li>8765ca8a11d1950b0f2d0571e662ac0b506ebfdb - fix(dependency-firewall): relay WebSockets through a tunnel and drop other upgrades</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2272768686&start_sha=0b3858e93f6c6bfd7035481ab92f0418d70b712e)",
+            "createdAt": "2026-12-11T12:12:14Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/aa3482cc1c2f0952faabd11f1d68c1109711ce7b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458511153",
+            "body": "started session [13206017](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13206017) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T12:12:17Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/14a551e3338f516996b90dc30ed7e0796e26233c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458521051",
+            "body": "completed session [13206017](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13206017)",
+            "createdAt": "2026-12-11T12:13:29Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/15cfbcdbad37bac57329c0301d7aa37410cc67a9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458530872",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-11T12:14:37Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/df2f814a02afd8ce72d9e204e995f8524ce5c877",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458623863",
+            "body": "requested review from @bala.kumar",
+            "createdAt": "2026-12-11T12:25:16Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c2830caf1ad40cccbd35aff3d873e3b0d9f5b625",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458635550",
+            "body": "My comment is about the WebSocket tunnel test in `tunnel_test.go` and the policy check it is named after.\n\nSince my last review, the tunnel relays a WebSocket after an admitted 101, drops other `Upgrade` offers, and closes the tunnel on any other 101 instead of hanging. `dialSOCKS5` now returns the raw TCP connection, so half-close gets passed on. `tunnel_test.go` now has the `!integration` build tag. None of the earlier threads are still open.",
+            "createdAt": "2026-12-11T12:26:31Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/67eba18aa0072d36b675990be1702bf23c8af1cc",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T08:09:06Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4458635478",
+            "body": "According to custom instructions in 'Test discipline': The test name says the policy checks the request before the relay, but no check runs. `stubMatcher` matches only GETs whose path ends in `.tgz`, so `/cable` goes through `admit` unmatched. No test shows that a blocked WebSocket opening request gets a 403 and no relay. That ordering is the guarantee the new comment in `serveTunnel` relies on. You could add a case with a `.tgz` path, `Upgrade: websocket` and a Blocked `stubChecker`. It should assert a 403 and one Blocked verdict. Or rename this test.",
+            "createdAt": "2026-12-11T12:26:31Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 306,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+                "startSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4458739143",
+            "body": "**Suggestion** (non-blocking)\n\n@ryaanwells Duo's point is valid and cheap to close: the behaviour is right, only the test is missing. On [`8765ca8a`](https://gitlab.com/gitlab-org/cli/-/commit/8765ca8a11d1950b0f2d0571e662ac0b506ebfdb) a blocked WebSocket opening request gets the 403 and one Blocked verdict, with no relay. A case next to [`tunnel_test.go:219`](https://gitlab.com/gitlab-org/cli/-/blob/8765ca8a11d1950b0f2d0571e662ac0b506ebfdb/internal/dependencyfirewall/proxy/tunnel_test.go#L219-236) would pin it:\n\n```diff\n--- a/internal/dependencyfirewall/proxy/tunnel_test.go\n+++ b/internal/dependencyfirewall/proxy/tunnel_test.go\n@@ -237,0 +238,17 @@\n+func TestTunnelChecksAWebSocketRequestBeforeRelayingIt(t *testing.T) {\n+\tt.Parallel()\n+\tauthority := serveUpgrade(t)\n+\tp := startTunnelProxy(t, stubChecker{result: policy.Result{Verdict: verdict.Blocked, Reason: \"nope\"}})\n+\n+\tconn := connectVia(t, p.Addr(), authority)\n+\t_, err := fmt.Fprintf(conn, \"GET /left-pad-1.3.0.tgz HTTP/1.1\\r\\nHost: %s\\r\\nConnection: Upgrade\\r\\nUpgrade: websocket\\r\\n\\r\\n\", authority)\n+\trequire.NoError(t, err)\n+\tresp, err := http.ReadResponse(bufio.NewReader(conn), nil)\n+\trequire.NoError(t, err)\n+\trequire.NoError(t, resp.Body.Close())\n+\n+\tassert.Equal(t, http.StatusForbidden, resp.StatusCode)\n+\tverdicts := p.Verdicts()\n+\trequire.Len(t, verdicts, 1)\n+\tassert.Equal(t, verdict.Blocked, verdicts[0].Verdict)\n+}\n```",
+            "createdAt": "2026-12-11T12:38:42Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 306,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+                "startSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459521743",
+            "body": "Added in 644611fec as `TestTunnelBlocksAWebSocketWhoseRequestIsBlocked`, as Bala sketched: a `.tgz` request with `Upgrade: websocket` and a Blocked checker gets a 403 and one Blocked verdict.",
+            "createdAt": "2026-12-11T14:05:02Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 306,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+                "startSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d58276b7f44225c6416a3fd80714de95a3338d89",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458635577",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T12:26:32Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/46b2a88e78209abdde86f6be7d566e5579d9c149",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T08:09:07Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4458737899",
+            "body": "**Blocking**\n\nCould we relay a silent tunnel only once the target speaks first? As written, a package manager that starts its TLS handshake more than 5 seconds after `CONNECT` is relayed unchecked, and a blocked package downloads with no verdict recorded. On `main` the same client gets the 403.\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\nReproduced with the default matchers, a fake policy that blocks `rake`, and a client that sends `CONNECT rubygems.org:443`, waits 6 seconds, then does a normal `http/1.1` TLS handshake and `GET /gems/rake-13.2.1.gem`:\n\n| Build | Result |\n|---|---|\n| `main` ([`c9ce3974`](https://gitlab.com/gitlab-org/cli/-/commit/c9ce3974ef8265b255edd764618aeed4a42a64f0)) | `403 Blocked by GitLab Dependency Firewall` |\n| This branch ([`8765ca8a`](https://gitlab.com/gitlab-org/cli/-/commit/8765ca8a11d1950b0f2d0571e662ac0b506ebfdb)) | `200 OK`, no policy check, no verdict |\n\nA 5-second gap is rare, but a CPU-starved runner or a blocked Node event loop can produce it, and the proxy fails closed everywhere else. The job proxy doesn't set `ALL_PROXY`, so few clients send a server-first protocol through it. Dropping the silence rule would also work.\n\nSomething like this in [`tunnel.go:73-93`](https://gitlab.com/gitlab-org/cli/-/blob/8765ca8a11d1950b0f2d0571e662ac0b506ebfdb/internal/dependencyfirewall/proxy/tunnel.go#L73-93) and [`proxy.go:605-612`](https://gitlab.com/gitlab-org/cli/-/blob/8765ca8a11d1950b0f2d0571e662ac0b506ebfdb/internal/dependencyfirewall/proxy/proxy.go#L605-612). With it the late client's tunnel closes, `TestTunnelRelaysWhenTheServerSpeaksFirst` and the other `TestTunnel*` tests pass under `-race`:\n\n```diff\n--- a/internal/dependencyfirewall/proxy/proxy.go\n+++ b/internal/dependencyfirewall/proxy/proxy.go\n@@ -606,6 +606,9 @@\n \tcase tunnelRelay:\n \t\tp.relay(p.ctx, clientConn, br, authority, upstream)\n \t\treturn\n+\tcase tunnelSilent:\n+\t\tp.relayServerFirst(p.ctx, clientConn, br, authority, upstream)\n+\t\treturn\n--- a/internal/dependencyfirewall/proxy/tunnel.go\n+++ b/internal/dependencyfirewall/proxy/tunnel.go\n@@ -34,7 +34,10 @@\n \t// tunnelRelay is passed to the target unchanged. No package manager\n \t// sends it: h2c, as gRPC uses, TLS that cannot carry HTTP/1.1, other\n-\t// protocols, and protocols whose server speaks first.\n+\t// protocols.\n \ttunnelRelay\n+\t// tunnelSilent is a tunnel whose client sent nothing in time. It is\n+\t// relayed only once the target speaks first.\n+\ttunnelSilent\n )\n@@ -79,1 +82,1 @@\n-\t\treturn tunnelRelay, errors.As(err, &netErr) && netErr.Timeout()\n+\t\treturn tunnelSilent, errors.As(err, &netErr) && netErr.Timeout()\n@@ -182,0 +190,43 @@\n+// relayServerFirst relays a tunnel whose client sent nothing in time, but only\n+// once the target speaks first. A client that speaks before the target is a\n+// late package manager, not a server-first protocol, so its tunnel is closed\n+// instead of relayed unchecked.\n+func (p *Proxy) relayServerFirst(ctx context.Context, client net.Conn, from *bufio.Reader, authority string, upstream *http.Transport) {\n+\tdialCtx, cancel := context.WithTimeout(ctx, relayDialTimeout)\n+\ttarget, err := dialTunnel(dialCtx, upstream, authority)\n+\tcancel()\n+\tif err != nil {\n+\t\tdbg.Debugf(\"dependency firewall proxy: relaying a tunnel to %s failed: %v\", authority, err)\n+\t\treturn\n+\t}\n+\tcloseBoth := func() {\n+\t\t_ = client.Close()\n+\t\t_ = target.Close()\n+\t}\n+\tdefer closeBoth()\n+\tdefer context.AfterFunc(ctx, closeBoth)()\n+\n+\tvar serverSpoke atomic.Bool\n+\tdone := make(chan struct{}, 2)\n+\tgo func() {\n+\t\tdefer func() { done <- struct{}{} }()\n+\t\tif _, err := from.Peek(1); err != nil || !serverSpoke.Load() {\n+\t\t\tcloseBoth()\n+\t\t\treturn\n+\t\t}\n+\t\t_, _ = io.Copy(target, from)\n+\t\tcloseWrite(target)\n+\t}()\n+\tgo func() {\n+\t\tdefer func() { done <- struct{}{} }()\n+\t\tfromTarget := bufio.NewReader(target)\n+\t\tif _, err := fromTarget.Peek(1); err == nil {\n+\t\t\tserverSpoke.Store(true)\n+\t\t\t_, _ = io.Copy(client, fromTarget)\n+\t\t}\n+\t\tcloseWrite(client)\n+\t}()\n+\t<-done\n+\t<-done\n+}\n```\n\nA test for it: connect, wait past `clientFirstWait`, send a `.tgz` request with a Blocked checker, and assert the tunnel closes with no `200`.\n\n</details>",
+            "createdAt": "2026-12-11T12:38:32Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 79,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "startSha": "238da1b028d689e0befe9b71f9d32a65a34117dc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459498228",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2273051223&start_sha=8765ca8a11d1950b0f2d0571e662ac0b506ebfdb#72dd70e3afa60e6f78c67e0b06671c96a7db1b35_79_82)",
+            "createdAt": "2026-12-11T14:02:22Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 79,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "startSha": "238da1b028d689e0befe9b71f9d32a65a34117dc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459520376",
+            "body": "Agreed, thanks for the reproduction. 644611fec does what you suggested for the server-first case, but a client that speaks first isn't closed: the proxy classifies its tunnel again and checks it, as `main` does. That way a slow runner's allowed packages still download, and blocked ones still get the 403 and a verdict.\n\nThe silent tunnel is now `tunnelSilent`. `relayServerFirst` dials the target and waits for whichever side speaks first:\n\n- If the target speaks first, the tunnel is relayed. The client's pending read finishes before the relay copies from it.\n- If the client speaks first, the target connection is closed and `handleConnect` runs `classifyTunnel` again.\n- If the target hangs up without speaking, the proxy waits for the client and classifies it the same way.\n\n`TestTunnelChecksAClientThatSpeaksLate` and `TestTunnelChecksAClientThatSpeaksLateAfterTheTargetHangsUp` both send a blocked `.tgz` after the wait and assert a 403 and one verdict. The first fails on 8765ca8a. `TestTunnelRelaysWhenTheServerSpeaksFirst` still passes.",
+            "createdAt": "2026-12-11T14:04:53Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 79,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "startSha": "238da1b028d689e0befe9b71f9d32a65a34117dc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460894351",
+            "body": "Nice, I tried a TLS client that waits past the 5 s before its handshake: allowed tarballs still go through the check and blocked ones get the 403, same as on `main`. Servers that send a banner first still work too 👍",
+            "createdAt": "2026-12-11T16:35:54Z",
+            "system": false,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 79,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "startSha": "238da1b028d689e0befe9b71f9d32a65a34117dc"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/49321d638f33bb52ddc678bcdb9b9dd001cef038",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T08:09:09Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4458738345",
+            "body": "**Suggestion** (non-blocking)\n\nCould `startsWithMethod` read on until the method ends? It only looks at the bytes already buffered, so a request line that arrives in two writes (`GE`, then `T /pkg.tgz ...`) has no space yet and the tunnel is relayed unchecked. No package manager I know splits its first write this way, so fine as-is if you'd rather keep it simple.\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\nOn [`8765ca8a`](https://gitlab.com/gitlab-org/cli/-/commit/8765ca8a11d1950b0f2d0571e662ac0b506ebfdb), with a Blocked checker: one write gives 403 and one verdict; `GE`, 50 ms, then the rest gives 200 with the upstream body and no verdict. With the change below both give 403:\n\n```diff\n--- a/internal/dependencyfirewall/proxy/tunnel.go\n+++ b/internal/dependencyfirewall/proxy/tunnel.go\n@@ -88,21 +88,24 @@\n-\thead, _ := br.Peek(br.Buffered())\n-\tif bytes.HasPrefix(head, []byte(\"PRI \")) || !startsWithMethod(head) {\n+\tif !startsWithMethod(br) {\n \t\treturn tunnelRelay, true\n \t}\n \treturn tunnelHTTP, true\n }\n \n-// startsWithMethod reports whether b starts with an HTTP/1.x request method,\n-// such as \"GET \", in the uppercase form clients send.\n-func startsWithMethod(b []byte) bool {\n-\tmethod, _, ok := bytes.Cut(b, []byte(\" \"))\n-\tif !ok || len(method) == 0 || len(method) > 16 {\n-\t\treturn false\n-\t}\n-\tfor _, c := range method {\n-\t\tif c < 'A' || c > 'Z' {\n+// startsWithMethod reports whether br starts with an HTTP/1.x request method,\n+// such as \"GET \", in the uppercase form clients send. It reads on until the\n+// method ends, so a request line split across writes is still recognized.\n+func startsWithMethod(br *bufio.Reader) bool {\n+\tfor n := 1; n <= 17; n++ {\n+\t\thead, err := br.Peek(n)\n+\t\tif err != nil {\n+\t\t\treturn false\n+\t\t}\n+\t\tswitch c := head[n-1]; {\n+\t\tcase c == ' ':\n+\t\t\treturn n > 1 && string(head) != \"PRI \" // the HTTP/2 preface\n+\t\tcase c < 'A' || c > 'Z':\n \t\t\treturn false\n \t\t}\n \t}\n-\treturn true\n+\treturn false\n }\n```\n\n</details>",
+            "createdAt": "2026-12-11T12:38:36Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 88,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "startSha": "238da1b028d689e0befe9b71f9d32a65a34117dc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459498254",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2273051223&start_sha=8765ca8a11d1950b0f2d0571e662ac0b506ebfdb#72dd70e3afa60e6f78c67e0b06671c96a7db1b35_88_91)",
+            "createdAt": "2026-12-11T14:02:22Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 88,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "startSha": "238da1b028d689e0befe9b71f9d32a65a34117dc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459520865",
+            "body": "Done in 644611fec, with your `startsWithMethod`. It also covers the HTTP/2 preface, so the separate `PRI ` check is gone. `TestTunnelChecksARequestLineSplitAcrossWrites` sends `GE` and then the rest, and fails on 8765ca8a.",
+            "createdAt": "2026-12-11T14:04:56Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 88,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+                "startSha": "238da1b028d689e0befe9b71f9d32a65a34117dc"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/48098eb225601620512dce1896fb962fba36258a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T08:09:11Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4458738686",
+            "body": "**Suggestion** (non-blocking)\n\nCould we log each relayed tunnel in debug output? A relay leaves no trace today, so \"why wasn't this download checked?\" can't be answered from a job's logs.\n\n```suggestion:-0+0\n\tcase tunnelRelay:\n\t\tdbg.Debugf(\"dependency firewall proxy: relaying the tunnel to %s without checking it\", authority)\n```",
+            "createdAt": "2026-12-11T12:38:39Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 614,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/proxy.go",
+              "oldPath": "internal/dependencyfirewall/proxy/proxy.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+                "startSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4459521263",
+            "body": "Done in 644611fec. `relay` logs \"relaying the tunnel to X without checking it\", and a tunnel relayed because its server spoke first says so in the same line.",
+            "createdAt": "2026-12-11T14:04:59Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 614,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/proxy.go",
+              "oldPath": "internal/dependencyfirewall/proxy/proxy.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+                "startSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a7a48b299cc5440529fdab19e9ed2e4e962b803a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T08:09:12Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4458739489",
+            "body": "**Verification**\n\nVerified locally on [`8765ca8a`](https://gitlab.com/gitlab-org/cli/-/commit/8765ca8a11d1950b0f2d0571e662ac0b506ebfdb) against `main` at [`c9ce3974`](https://gitlab.com/gitlab-org/cli/-/commit/c9ce3974ef8265b255edd764618aeed4a42a64f0): 7 of 8 steps behave as described; step 8 found a blocked package relayed unchecked.\nRan the description's end-to-end cases with fixes: a macOS harness around the proxy instead of the `ruby:3.3` container, plus a server-first case and a late client.\n\n| # | Step | `main` | This branch | Why this is fine |\n|---|------|--------|-------------|------------------|\n| 1 | `curl` a blocked gem over HTTPS | 403 | ✅ 403 | Unchanged: HTTPS that can carry HTTP/1.1 is still intercepted and checked. |\n| 2 | `curl` an allowed gem over HTTPS | 200 | ✅ 200 | Unchanged: an allowed package still downloads. |\n| 3 | Blocked gem as plain HTTP inside `CONNECT` | `Empty reply from server` | ✅ 403 | Stricter than `main`: the request is now read and checked instead of failing the TLS handshake. |\n| 4 | h2c inside `CONNECT` to a local h2c server | `Error in the HTTP2 framing layer` | ✅ 200, server saw `HTTP/2.0` | Relayed unchecked by design: the proxy can only check HTTP/1.1, and no supported package manager downloads over h2c. This is the gRPC readiness check the MR fixes. |\n| 5 | TLS offering only `h2` to `gitlab.com` | proxy's certificate, no ALPN | ✅ the real certificate, `h2` | Relayed unchecked by design: an h2-only client could not use the intercepted tunnel on `main` either, and the supported package managers also offer `http/1.1` (step 6). |\n| 6 | TLS offering `h2` and `http/1.1` | proxy's certificate | ✅ proxy's certificate | Unchanged: a client that can fall back to HTTP/1.1 is still intercepted and checked. |\n| 7 | Server speaks first (`220 ready`) | times out | ✅ banner after 5.0 s | A protocol whose server speaks first carries no package request, and it now works after the 5-second wait. |\n| 8 | Blocked gem, TLS handshake 6 s after `CONNECT` | 403 | ❌ 200, unchecked | Not fine: a normal package manager that is only slow is relayed unchecked, see [thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4715#note_4458737899). |\n\n<details>\n<summary><small>🤖 Reproducible steps</small></summary>\n\n1. Check out `rw/df-job-proxy-limit-impact` at `8765ca8a11d1950b0f2d0571e662ac0b506ebfdb`.\n2. Add a `main` package under `internal/dependencyfirewall/` that calls `proxy.New(proxy.DefaultMatchers(), checker, \"group/proj\")` with a checker that blocks the coordinate named `rake`, starts it, writes `CACertificate()` to `ca.pem`, and prints `Addr()`. In the same process start an h2c server (`http.Server` with `Protocols.SetUnencryptedHTTP2(true)`) and a listener that writes `220 ready\\r\\n` and closes.\n3. Unset `NO_PROXY`, `HTTP_PROXY` and `HTTPS_PROXY`, then with `$PROXY` as the printed address:\n   - 1, 2: `curl -x http://$PROXY --cacert ca.pem https://rubygems.org/gems/rake-13.2.1.gem` (and `rack-3.1.8.gem`).\n   - 3: `curl --proxytunnel -x http://$PROXY http://rubygems.org/gems/rake-13.2.1.gem`.\n   - 4: `curl --proxytunnel -x http://$PROXY --http2-prior-knowledge http://$H2C/`.\n   - 5, 6: `openssl s_client -proxy $PROXY -connect gitlab.com:443 -alpn h2` (and `-alpn h2,http/1.1`); read `issuer=`.\n   - 7: send `CONNECT $BANNER` on a raw socket and read until `220`.\n   - 8: send `CONNECT rubygems.org:443` on a raw socket, sleep 6 s, wrap it in TLS with ALPN `http/1.1`, send `GET /gems/rake-13.2.1.gem`, and read the status line.\n4. Repeat on `main` at `c9ce3974ef8265b255edd764618aeed4a42a64f0`.\n\n</details>\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\n- Not run: the `0.0.0.0` entry in `NO_PROXY` through a real `job-proxy start`, which needs a CI job. `env_test.go` covers it in the green pipeline.\n- Not run: the WebSocket relay with a real client. The MR's `TestTunnelRelaysAWebSocketAfterItsRequestIsChecked` covers it.\n- The policy checker logged one check for `rack` and three for `rake` on both builds; step 8 on this branch logged none.\n\n</details>",
+            "createdAt": "2026-12-11T12:38:45Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4465314109",
+            "body": "**Verification update**\n\nRe-verified locally on [`52196a34`](https://gitlab.com/gitlab-org/cli/-/commit/52196a343f9a047a73f102adb7ae7ef97708c9da), covering [`644611fe`](https://gitlab.com/gitlab-org/cli/-/commit/644611fecef6a46314b96d2d1cc3e5c72a9aaba0), [`5d2dc6be`](https://gitlab.com/gitlab-org/cli/-/commit/5d2dc6be46084157c69aae00d5dfddc08087a4c9) and `52196a34`: all 9 steps behave as described. Same steps as above, plus step 9.\n\n| # | Step | Result |\n|---|------|--------|\n| 1 | `curl` a blocked gem over HTTPS | ✅ 403 |\n| 2 | `curl` an allowed gem over HTTPS | ✅ 200 |\n| 3 | Blocked gem as plain HTTP inside `CONNECT` | ✅ 403 |\n| 4 | h2c inside `CONNECT` to a local h2c server | ✅ 200, server saw `HTTP/2.0` |\n| 5 | TLS offering only `h2` to `gitlab.com` | ✅ the real certificate, `h2` |\n| 6 | TLS offering `h2` and `http/1.1` | ✅ proxy's certificate |\n| 7 | Server speaks first (`220 ready`) | ✅ banner after 5.0 s |\n| 8 | Blocked gem, TLS handshake 6 s after `CONNECT` | ✅ `403 Blocked by GitLab Dependency Firewall` (was 200) |\n| 9 | Allowed gem, TLS handshake 6 s after `CONNECT` (new) | ✅ 200 |",
+            "createdAt": "2026-12-12T08:08:43Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ba5248220fec80feb2040b9d7d4c5d57d369c268",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T08:09:13Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4458741286",
+            "body": "**Review summary**\n\n@ryaanwells one change before I approve, plus three optional ones:\n\n- **Required:** relay a silent tunnel only once the target speaks first, so a late package manager isn't relayed unchecked ([thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4715#note_4458737899)).\n- **Optional:** recognize a request line split across writes ([thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4715#note_4458738345)), log each relayed tunnel in debug output ([thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4715#note_4458738686)), and add the blocked-WebSocket test Duo asked for ([thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4715#note_4458635478)).\n- **Verified:** locally on [`8765ca8a`](https://gitlab.com/gitlab-org/cli/-/commit/8765ca8a11d1950b0f2d0571e662ac0b506ebfdb), 7 of 8 steps behave as described and the eighth is the required change ([verification](https://gitlab.com/gitlab-org/cli/-/merge_requests/4715#note_4458739489)).\n- **Credit:** the ALPN rule, the outbound-proxy relay and the half-close handling all held up with real clients.\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\nScope: all 7 files at `8765ca8a`. The pipeline is green. The description matches the code after the `CURL_CA_BUNDLE` revert.\n\n</details>",
+            "createdAt": "2026-12-11T12:38:55Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4460543830",
+            "body": "Thanks @bala.kumar. All four are in 644611fec, with a reply on each thread:\n\n- **Required:** a silent tunnel is relayed only once the target speaks first. If the client speaks first, the proxy drops the connection to the target and checks the client's request. Your step 8 now gets a 403.\n- A request line split across writes is recognized. 5d2dc6be4 also covers a method whose second half arrives after the wait, which Duo raised since.\n- Each relayed tunnel is logged in debug output.\n- `TestTunnelBlocksAWebSocketWhoseRequestIsBlocked` is added.\n\n## !4716",
+            "createdAt": "2026-12-11T15:54:30Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4465315101",
+            "body": "**Update**\n\n@ryaanwells thanks, all four are addressed on [`52196a34`](https://gitlab.com/gitlab-org/cli/-/commit/52196a343f9a047a73f102adb7ae7ef97708c9da) and I have nothing further. Classifying the late client again instead of closing it is better than what I suggested: a slow runner's allowed packages still download.\n\n- **Done:** resolved my threads, Duo's test thread and @hbakergitlab's two threads, which `52196a34` addresses.\n- **Verified:** locally on `52196a34`, all 9 steps behave as described, including the late client ([verification update](https://gitlab.com/gitlab-org/cli/-/merge_requests/4715#note_4465314109)).\n\nApproving and adding to the merge train.",
+            "createdAt": "2026-12-12T08:09:04Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b1498d41feec0f76df145cc3031c5b1d4d3e60ea",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4458742206",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T12:39:03Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/64c844f06aa7d3fbe69d9ecefff74682cefdae21",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459498386",
+            "body": "added 1 commit\n\n<ul><li>644611fecef6a46314b96d2d1cc3e5c72a9aaba0 - fix(dependency-firewall): check a tunnel whose client speaks late</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2273051223&start_sha=8765ca8a11d1950b0f2d0571e662ac0b506ebfdb)",
+            "createdAt": "2026-12-11T14:02:23Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/be705af9cf4fd63f31d9f8edb798c1d150049d0d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459498898",
+            "body": "started session [13214646](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13214646) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T14:02:27Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3d551a0b69f8aea1564ef9ba781076355625ea5f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459510008",
+            "body": "completed session [13214646](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13214646)",
+            "createdAt": "2026-12-11T14:03:46Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a8e94ef8f1872efdbd9c4746dca4d8d29a8cb222",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459518801",
+            "body": "changed the description",
+            "createdAt": "2026-12-11T14:04:42Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5aa596165e426df10545f4eab00de79078d08cef",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459680740",
+            "body": "My comment is about how `classifyTunnel` handles a plain-HTTP request line that arrives in pieces in `tunnel.go`.\n\nSince my last review, all four earlier threads are fixed: the blocked-WebSocket test, the SOCKS5 half-close, the `//go:build !integration` tag, and the `Upgrade` hang in `serveTunnel`. None of them are still open.",
+            "createdAt": "2026-12-11T14:23:10Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/269d4be299e391268bdda231b5b2c392b4f21ce1",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T15:54:27Z",
+      "resolvedBy": {
+        "username": "ryaanwells"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4459680687",
+            "body": "A plain-HTTP request whose method arrives in pieces skips the policy check if the rest of the method lands after the read deadline. `classifyTunnel` sets one deadline before `Peek(1)`, and `startsWithMethod` reads the later bytes under that same deadline. When `Peek(n)` times out partway through the method, this returns false and the tunnel becomes `tunnelRelay`, so the request goes to the target unchecked. The TLS branch fails closed in the same case: a failed `clientHelloProtocols` leads to interception. In practice this is rare, because clients usually write the request line in one segment. But `TestTunnelChecksARequestLineSplitAcrossWrites` takes this path with a 200ms deadline and a 50ms sleep. A slow CI runner could get a 200 instead of a 403 there. Treating a timeout after at least one uppercase byte as HTTP keeps the check fail-closed. A split h2c preface would then be read as HTTP, which also fails closed. If you change this, update the godoc to match.\n```suggestion:-0+2\n\t\tif err != nil {\n\t\t\tvar netErr net.Error\n\t\t\treturn n > 1 && errors.As(err, &netErr) && netErr.Timeout()\n\t\t}\n```",
+            "createdAt": "2026-12-11T14:23:10Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 108,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+                "startSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460542976",
+            "body": "Good catch. Fixed in 5d2dc6be4, as you suggested: a timeout after at least one uppercase byte now counts as a method, so the request is read and checked rather than relayed. A split h2c preface is read as HTTP too, which fails closed. The godoc says so. New `TestTunnelChecksARequestLineWhoseMethodEndsAfterTheWait` waits twice the classify deadline between `GE` and `T /…`. It got a 200 before the fix and gets a 403 now. `TestTunnelChecksARequestLineSplitAcrossWrites` keeps its 50ms gap but no longer depends on landing inside the deadline.",
+            "createdAt": "2026-12-11T15:54:25Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 108,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+                "startSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7d537a8b228bdd4cea3dd5a0b700fc480bf674b0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4459680769",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T14:23:11Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fddfd693106216cc976b0b240ba6c73356bcf3ba",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460427372",
+            "body": "mentioned in merge request !4732",
+            "createdAt": "2026-12-11T15:42:04Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/db23ba343e1bec887b671d0147c5e6db13883cbb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460517796",
+            "body": "added 1 commit\n\n<ul><li>5d2dc6be46084157c69aae00d5dfddc08087a4c9 - fix(dependency-firewall): check a request whose method arrives after the wait</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2273347242&start_sha=644611fecef6a46314b96d2d1cc3e5c72a9aaba0)",
+            "createdAt": "2026-12-11T15:51:55Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/81634976394158a9bddbaa5ab0537bfecf674f06",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460518530",
+            "body": "started session [13224096](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13224096) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T15:52:00Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7cfff853bb44be63910567b7005da03ad106f4bb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460532381",
+            "body": "completed session [13224096](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13224096)",
+            "createdAt": "2026-12-11T15:53:20Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0f6152d0ec95f1e4990c6ff3c7c588771b7a391b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460541125",
+            "body": "changed the description",
+            "createdAt": "2026-12-11T15:54:13Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e0f36804d74db73a11e560e9a6103883c36d8c9b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460572146",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- A timeout after the first byte now sends the tunnel to the HTTP check, not the unchecked relay.\n- After the timeout, the bufio reader and connection still work, so `serveTunnel` gets the full request.\n- The new test's 400ms gap is longer than the 200ms wait, so it really takes the timeout path.",
+            "createdAt": "2026-12-11T15:57:31Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/12d0dde011a96efa50a2effbdf4c802f23f8409c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460572211",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-11T15:57:32Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/67cb6b3e4149ae1de2428957282790413727de0a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T08:09:15Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4460894388",
+            "body": "Hi @ryaanwells 👋 Using `crypto/tls` itself to read the ALPN list was a great idea! I pointed real gRPC and WebSocket clients at the proxy and all four broke on `main` but worked here, and a slow client gets checked like it did before. Apart from the test timing I mentioned, it looks good to me.\n\n<details><summary>What I ran</summary>\n\n| Through the proxy | `main` | this branch |\n|---|---|---|\n| grpc-go health check, h2c to `0.0.0.0` | `error reading server preface: EOF` | `SERVING` |\n| grpc-go health check, TLS with only `h2` | gets the proxy's certificate | `SERVING` |\n| gorilla/websocket `ws://` | `unexpected EOF` | echoes |\n| gorilla/websocket `wss://` | hangs | echoes |\n\n</details>",
+            "createdAt": "2026-12-11T16:35:54Z",
+            "system": false,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4462944558",
+            "body": "Thanks @hbakergitlab, especially for trying it with real gRPC and WebSocket clients. The test timing is fixed in 52196a343. Details are in your thread.\n\n## !4716",
+            "createdAt": "2026-12-11T21:17:15Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/40d5e8c945a396e7cc71529ae7325fc284542ff2",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-12T08:09:16Z",
+      "resolvedBy": {
+        "username": "bala.kumar"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4460894423",
+            "body": "**suggestion (non-blocking):** I ran these on one core (`-race -cpu 1 -count=100`) and the three outbound-proxy relay tests flaked 7 to 22 times out of 100. If the test client misses the 200 ms, the proxy has already dialed the target once, so the relay dials twice. Could the tests that aren't about the wait get a longer one, so they don't flake on a busy runner?\n\n<details><summary>What fixed it for me (0 of 100)</summary>\n\n```diff\n--- a/internal/dependencyfirewall/proxy/tunnel_test.go\n+++ b/internal/dependencyfirewall/proxy/tunnel_test.go\n@@ -67,10 +67,15 @@ func connectVia(t *testing.T, addr, authority string) net.Conn {\n }\n \n func startTunnelProxy(t *testing.T, checker policy.Checker, opts ...Option) *Proxy {\n+\tt.Helper()\n+\treturn startTunnelProxyWaiting(t, 2*time.Second, checker, opts...)\n+}\n+\n+func startTunnelProxyWaiting(t *testing.T, wait time.Duration, checker policy.Checker, opts ...Option) *Proxy {\n \tt.Helper()\n \tp, err := New(stubMatcher{}, checker, \"group/proj\", opts...)\n \trequire.NoError(t, err)\n-\tp.clientFirstWait = 200 * time.Millisecond\n+\tp.clientFirstWait = wait\n \trequire.NoError(t, p.Start())\n \tt.Cleanup(p.Stop)\n \treturn p\n@@ -105,7 +110,7 @@ func TestTunnelRelaysOtherProtocolsUnchanged(t *testing.T) {\n func TestTunnelRelaysWhenTheServerSpeaksFirst(t *testing.T) {\n \tt.Parallel()\n \ttarget := serveTCP(t, func(conn net.Conn) { _, _ = io.WriteString(conn, \"220 ready\\r\\n\") })\n-\tp := startTunnelProxy(t, stubChecker{})\n+\tp := startTunnelProxyWaiting(t, 200*time.Millisecond, stubChecker{})\n \n \tline, err := bufio.NewReader(connectVia(t, p.Addr(), target)).ReadString('\\n')\n \trequire.NoError(t, err)\n@@ -138,7 +143,7 @@ func TestTunnelChecksAClientThatSpeaksLate(t *testing.T) {\n \t}))\n \tt.Cleanup(upstream.Close)\n \tauthority := upstream.Listener.Addr().String()\n-\tp := startTunnelProxy(t, stubChecker{result: policy.Result{Verdict: verdict.Blocked, Reason: \"nope\"}})\n+\tp := startTunnelProxyWaiting(t, 200*time.Millisecond, stubChecker{result: policy.Result{Verdict: verdict.Blocked, Reason: \"nope\"}})\n \n \tconn := connectVia(t, p.Addr(), authority)\n \ttime.Sleep(2 * p.clientFirstWait)\n@@ -152,7 +157,7 @@ func TestTunnelChecksAClientThatSpeaksLate(t *testing.T) {\n func TestTunnelChecksAClientThatSpeaksLateAfterTheTargetHangsUp(t *testing.T) {\n \tt.Parallel()\n \tauthority := serveTCP(t, func(net.Conn) {})\n-\tp := startTunnelProxy(t, stubChecker{result: policy.Result{Verdict: verdict.Blocked, Reason: \"nope\"}})\n+\tp := startTunnelProxyWaiting(t, 200*time.Millisecond, stubChecker{result: policy.Result{Verdict: verdict.Blocked, Reason: \"nope\"}})\n \n \tconn := connectVia(t, p.Addr(), authority)\n \ttime.Sleep(2 * p.clientFirstWait)\n@@ -183,7 +188,7 @@ func TestTunnelChecksARequestLineWhoseMethodEndsAfterTheWait(t *testing.T) {\n \t}))\n \tt.Cleanup(upstream.Close)\n \tauthority := upstream.Listener.Addr().String()\n-\tp := startTunnelProxy(t, stubChecker{result: policy.Result{Verdict: verdict.Blocked, Reason: \"nope\"}})\n+\tp := startTunnelProxyWaiting(t, 200*time.Millisecond, stubChecker{result: policy.Result{Verdict: verdict.Blocked, Reason: \"nope\"}})\n \n \tconn := connectVia(t, p.Addr(), authority)\n \n```\n\n</details>",
+            "createdAt": "2026-12-11T16:35:54Z",
+            "system": false,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 73,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "5d2dc6be46084157c69aae00d5dfddc08087a4c9",
+                "startSha": "127512fa9951d065f39aa830c0347bd55f19bd0b"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4462934732",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2274029542&start_sha=5d2dc6be46084157c69aae00d5dfddc08087a4c9#48f3f02db42c82f948d2141f469559955ff6b17b_73_81)",
+            "createdAt": "2026-12-11T21:15:44Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 73,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "5d2dc6be46084157c69aae00d5dfddc08087a4c9",
+                "startSha": "127512fa9951d065f39aa830c0347bd55f19bd0b"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4462944185",
+            "body": "Thanks for running it that hard, and for the diff. Applied in 52196a343. `startTunnelProxy` now waits 2s, and the four tests about what happens after the wait use `startTunnelProxyWaiting` with 200ms: the server speaking first, the two late-client tests, and a method that ends after the wait. `-race -cpu 1 -count=30` on all the `TestTunnel*` tests passes.",
+            "createdAt": "2026-12-11T21:17:12Z",
+            "system": false,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 73,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "5d2dc6be46084157c69aae00d5dfddc08087a4c9",
+                "startSha": "127512fa9951d065f39aa830c0347bd55f19bd0b"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4465314307",
+            "body": "**Note**\n\nResolving this and the overall note: [`52196a34`](https://gitlab.com/gitlab-org/cli/-/commit/52196a343f9a047a73f102adb7ae7ef97708c9da) applies the diff above. `startTunnelProxy` now waits 2 s, and only the four tests about what happens after the wait use `startTunnelProxyWaiting` with 200 ms. Thanks @hbakergitlab for the one-core runs and the real gRPC and WebSocket clients.",
+            "createdAt": "2026-12-12T08:08:48Z",
+            "system": false,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 73,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "oldPath": "internal/dependencyfirewall/proxy/tunnel_test.go",
+              "diffRefs": {
+                "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+                "headSha": "5d2dc6be46084157c69aae00d5dfddc08087a4c9",
+                "startSha": "127512fa9951d065f39aa830c0347bd55f19bd0b"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/97593072aca4e14b3455c4c70b0ecc95c5f98639",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460894473",
+            "body": "requested review from @hbakergitlab",
+            "createdAt": "2026-12-11T16:35:55Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5f6117bf748c9e805fd6a9ae54f5968d742cb9ce",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460894480",
+            "body": "left review comments",
+            "createdAt": "2026-12-11T16:35:55Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/671b9533424d8c864127d74af404e5d9771642d7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4462934793",
+            "body": "added 1 commit\n\n<ul><li>52196a343f9a047a73f102adb7ae7ef97708c9da - test(dependency-firewall): give tunnel tests a wait a busy runner can meet</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4715/diffs?diff_id=2274029542&start_sha=5d2dc6be46084157c69aae00d5dfddc08087a4c9)",
+            "createdAt": "2026-12-11T21:15:45Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/084f87b74e947f55a846fce048b0a1a4f48072e7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4462934997",
+            "body": "started session [13246704](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13246704) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T21:15:47Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/73b7c033b6f30559110558f65e4db9f551f72602",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4462942469",
+            "body": "completed session [13246704](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13246704)",
+            "createdAt": "2026-12-11T21:16:59Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f15c1eb91eba3a4cc21edfc973f0c397f306d20a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4462993932",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- The new timeout rule in `startsWithMethod` leaves `br` readable, so `serveTunnel` gets the whole slow request line.\n- `relayServerFirst` reads all of the client's data before returning false, so the second `classifyTunnel` reads `br` alone.\n- The new after-wait tests still expect a 403 if the first read times out on a slow runner.",
+            "createdAt": "2026-12-11T21:24:07Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5a5e7bc9323366755a9685da047362957bea654d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4462993983",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-11T21:24:07Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2a307beedd0e96023e4b7f5fad44a2846b15aaba",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4465316531",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-12T08:09:16Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c7f7f63fe8ccd28be2afe37d85c40b2fabb0cb81",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4465316614",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-12T08:09:19Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8b16424c2f6122c3af4273d88817091f09d1360a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4465318228",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+            "createdAt": "2026-12-12T08:09:28Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9f9c62c05ffe351aa3f4e26bfbc431cb34026f30",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4465371058",
+            "body": "mentioned in commit 1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+            "createdAt": "2026-12-12T08:24:07Z",
+            "system": true,
+            "author": {
+              "username": "bala.kumar",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9f78a99c6b5e751b3c2331daec71bc87b366cb86",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4475929244",
+            "body": "mentioned in merge request !4748",
+            "createdAt": "2026-12-14T10:59:01Z",
+            "system": true,
+            "author": {
+              "username": "ryaanwells",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

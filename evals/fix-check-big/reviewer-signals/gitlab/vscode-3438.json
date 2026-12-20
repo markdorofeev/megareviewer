@@ -1,0 +1,304 @@
+{
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3438",
+  "title": "chore(deps): update dependency ovsx to ^1.3.0",
+  "description": "This MR contains the following updates:\n\n| Package | Type | Update | Change |\n|---|---|---|---|\n| [ovsx](https://open-vsx.org) ([source](https://github.com/eclipse-openvsx/openvsx/tree/HEAD/cli)) | devDependencies | minor | [`^1.2.0` → `^1.3.0`](https://renovatebot.com/diffs/npm/ovsx/1.2.0/1.3.0) |\n\nMR created with the help of [gitlab-org/frontend/renovate-gitlab-bot](https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot)\n\n---\n\n### Release Notes\n\n<details>\n<summary>eclipse-openvsx/openvsx (ovsx)</summary>\n\n### [`v1.3.0`](https://github.com/eclipse-openvsx/openvsx/blob/HEAD/cli/CHANGELOG.md#130---2026-10-16)\n\n[Compare Source](https://github.com/eclipse-openvsx/openvsx/compare/v1.2.0...v1.3.0)\n\n##### Changed\n\n- `publish` checks a package against the size limit that applies to its own namespace, which a size override can raise above the registry default, and refuses an oversized upload before sending it. Against a registry older than 1.3.0, which cannot report that limit, it warns against the default and publishes anyway; if a registry that should be able to report it does not answer, it says the check did not happen rather than passing silently ([#&#8203;2129](https://github.com/eclipse-openvsx/openvsx/issues/2129))\n\n##### Fixed\n\n- `--version` reads the version from `package.json` at runtime instead of a generated `src/version.ts`, so it can no longer report a stale version ([#&#8203;2295](https://github.com/eclipse-openvsx/openvsx/issues/2295))\n- `publish` now deletes the `.vsix` it packages into the temp directory once publishing finishes or fails, instead of leaving one behind per package and target ([#&#8203;2286](https://github.com/eclipse-openvsx/openvsx/issues/2286))\n- Drop the `X-OpenVSX-Token` header, which carries the personal access token when `--username`/`--password` are set, on a redirect to another origin, as is done for `Authorization` ([#&#8203;2309](https://github.com/eclipse-openvsx/openvsx/issues/2309))\n- A request with a body that is redirected with 301/302/303 now fails with an error naming the redirect target, instead of being resent as a GET without its body ([#&#8203;2309](https://github.com/eclipse-openvsx/openvsx/issues/2309))\n- Trusted publishing's OIDC ID token request now uses the registry client's request handling: it follows redirects (dropping the runner token on a redirect to another origin) and reports the token service's error message instead of only its status ([#&#8203;2322](https://github.com/eclipse-openvsx/openvsx/issues/2322))\n- An HTML page in a successful response (any `<!doctype html>` casing, or a `text/html` Content-Type) now fails with an error naming the status, instead of printing the raw HTML or a JSON `SyntaxError` ([#&#8203;2326](https://github.com/eclipse-openvsx/openvsx/issues/2326))\n- An error response whose JSON body starts with whitespace now reports the server's message instead of only its status ([#&#8203;2326](https://github.com/eclipse-openvsx/openvsx/issues/2326))\n\n##### Dependencies\n\n- Bump commander from 6.2.1 to 14.0.3; a command given more arguments than it takes now fails instead of ignoring the extras ([#&#8203;2294](https://github.com/eclipse-openvsx/openvsx/issues/2294))\n- Bump [@&#8203;vscode/vsce](https://github.com/vscode/vsce) from 3.7.1 to 4.0.0 ([#&#8203;2288](https://github.com/eclipse-openvsx/openvsx/issues/2288))\n- Bump vitest from 4.1.11 to 5.0.3, adding `vite` as a direct dev dependency - vitest 5 no longer bundles it, only requires it as a peer ([#&#8203;2291](https://github.com/eclipse-openvsx/openvsx/issues/2291))\n- Remove `leven`; the command-suggestion distance check now uses a vendored Levenshtein implementation, the same way `@vscode/vsce` itself replaced its own `leven` dependency in 4.0.0 ([#&#8203;2290](https://github.com/eclipse-openvsx/openvsx/issues/2290))\n- Remove `tmp`; temporary file names are now generated with `crypto.randomUUID` ([#&#8203;2284](https://github.com/eclipse-openvsx/openvsx/issues/2284))\n- Remove `follow-redirects`; requests use `node:http`/`node:https` and the registry client follows redirects itself ([#&#8203;2309](https://github.com/eclipse-openvsx/openvsx/issues/2309))\n- Bump ip-address from 10.4.0 to 10.7.2 ([#&#8203;2264](https://github.com/eclipse-openvsx/openvsx/issues/2264))\n- Bump brace-expansion to 1.1.21, 2.1.7, 5.0.12\n- Bump markdown-it from 14.2.0 to 14.3.2 ([#&#8203;2281](https://github.com/eclipse-openvsx/openvsx/issues/2281))\n\n</details>\n\n---\n\n### Configuration\n\n📅 **Schedule**: (UTC)\n\n- Branch creation\n  - At any time (no schedule defined)\n- Automerge\n  - At any time (no schedule defined)\n\n🚦 **Automerge**: Disabled by config. Please merge this manually once you are satisfied.\n\n♻ **Rebasing**: Whenever MR becomes conflicted, or you tick the rebase/retry checkbox.\n\n🔕 **Ignore**: Close this MR and you won't be reminded about this update again.\n\n---\n\n - [ ] <!-- rebase-check -->If you want to rebase/retry this MR, check this box\n\n---\n\nThis MR has been generated by [Mend Renovate CLI](https://github.com/renovatebot/renovate).\n<!--renovate-debug:eyJjcmVhdGVkSW5WZXIiOiI0NC4xMDEuMC1naXRsYWIiLCJ1cGRhdGVkSW5WZXIiOiI0NC4xMDEuMC1naXRsYWIiLCJ0YXJnZXRCcmFuY2giOiJtYWluIiwibGFiZWxzIjpbImF1dG9tYXRpb246Ym90LWF1dGhvcmVkIiwiZGV2b3BzOjpjcmVhdGUiLCJncm91cDo6ZWRpdG9yIGV4dGVuc2lvbnMiLCJtYWludGVuYW5jZTo6ZGVwZW5kZW5jeSIsInNlY3Rpb246OmRldiIsInR5cGU6Om1haW50ZW5hbmNlIl19-->",
+  "createdAt": "2026-10-23T16:09:48Z",
+  "mergedAt": "2026-11-04T12:31:16Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3438",
+  "author": {
+    "username": "gitlab-dependency-update-bot"
+  },
+  "diffRefs": {
+    "baseSha": "0bf44448f6e03ec863a425777bb0055376922d1f",
+    "headSha": "c4e0912df9be4821871bad25a90355c2deb71c42",
+    "startSha": "0bf44448f6e03ec863a425777bb0055376922d1f"
+  },
+  "diffStatsSummary": {
+    "additions": 501,
+    "deletions": 143,
+    "fileCount": 2
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "ealcantara"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "c4e0912df9be4821871bad25a90355c2deb71c42",
+        "committedDate": "2026-11-02T19:09:09+00:00",
+        "authoredDate": "2026-11-02T19:09:09+00:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/f9e57f70b0f85a13d157b0396be905c36577cb16",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4077939105",
+            "body": "### Renovate Comment\n\n\n## What are the next steps?\n\nIf you have been assigned as a reviewer to this Merge Request,\nplease review this Merge Request with the same scrutiny as any community contribution:\n\n1.  Ensure that the dependencies updated meet our standards:\n    - _Security_: Dependencies do not contain malicious code\n    - _Performance_: Dependencies do not bloat the application code or prolong CI times unnecessarily\n    - _Stability_: Pipelines are passing\n\n2.  Review the changes introduced by the version upgrade. Consider using https://my.diffend.io to compare the two versions in case the updated dependency is either a Ruby Gem or a Node.js package, for example to [compare `pg_query` `2.1.0` and `2.1.4`](https://my.diffend.io/gems/pg_query/2.1.0/2.1.4).\n\n3.  Review the upstream changelog or release notes for behavior changes, such as changed status codes, changed defaults, and deprecations. Do this even on patch bumps.\n    - If a change qualifies as a [breaking change](https://docs.gitlab.com/development/api_styleguide/#what-is-a-breaking-change), mark this MR as draft and complete the [breaking-change approval process](https://docs.gitlab.com/development/deprecation_guidelines/#how-do-i-get-approval-to-move-forward-with-a-breaking-change) before merging.\n    - Once approved, or for behavior changes that are [not breaking changes](https://docs.gitlab.com/development/api_styleguide/#what-is-not-a-breaking-change), add a `Changelog: changed` trailer to the commit, consider notifying support, and have a rollback plan before merging.\n\n4.  Check if `bundle install` works locally, in the context of GDK.\n\n5.  If tests are passing and you've reviewed the updated dependencies, execute pipelines in the [context of the main project][main_context]\n\n    This MR is created from a fork, therefore not _all_ jobs (e.g. Danger) might have been executed.\n    Instead of hitting MWPS right away, you might want to wait until the pipeline you've just triggered finished.\n\n    _Note_: This might not be available in projects, in that case merging right away is an option\n\n6.  Assign the current milestone to the MR\n\n7.  Merge away!\n\n## Troubleshooting\n\nWe have assembled some [FAQs] to help reviewers of these kind of merge requests.\n\n<small>\n\n[Improve this message][message_source] – The JSON comment below is for [automation purposes][process].\n\n</small>\n\n[renovate-gitlab-bot]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot\n[main_context]: https://docs.gitlab.com/ee/ci/pipelines/merge_request_pipelines.html#run-pipelines-in-the-parent-project\n[message_source]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/renovate/comment_templates/default.md\n[process]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/process.md\n[FAQs]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/faq.md\n\n\n```json\n{\"labels\":[\"maintenance::dependency\",\"type::maintenance\",\"automation:bot-authored\",\"group::editor extensions\",\"devops::create\",\"section::dev\"],\"assignees\":[\"gitlab-dependency-update-bot\"],\"reviewers\":[\"andrei.zubov\",\"ealcantara\",\"erran\"]}\n```",
+            "createdAt": "2026-10-23T16:09:49Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fc04df72d2b4e71b52cd73fe8aa479aadb3ac70f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4077951045",
+            "body": "mentioned in issue #593",
+            "createdAt": "2026-10-23T16:11:15Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3ba43e98a53efef65a82cad073876425d5a176a6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4077951494",
+            "body": "requested review from @ealcantara",
+            "createdAt": "2026-10-23T16:11:19Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2824b661db98f41b610ed38b535b322bc65539e4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4077951497",
+            "body": "assigned to @gitlab-dependency-update-bot",
+            "createdAt": "2026-10-23T16:11:19Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a8b9534c0b4fbc4ca7bf1463057c4549db67dd52",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4122782890",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@peterhegman` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/peterhegman) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/peterhegman.png){width=12} (UTC-7) | `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-7) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/17600209319) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-10-30T07:35:41Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4e103ff02435f08ba7c48957596c3f7d46bdab0b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4143791277",
+            "body": "added 52 commits\n\n<ul><li>875c4a28fa92f7632516da41eae8f373abfd96b0...0bf44448f6e03ec863a425777bb0055376922d1f - 51 commits from branch <code>gitlab-org:main</code></li><li>c4e0912df9be4821871bad25a90355c2deb71c42 - chore(deps): update dependency ovsx to ^1.3.0</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3438/diffs?diff_id=2162411853&start_sha=875c4a28fa92f7632516da41eae8f373abfd96b0)",
+            "createdAt": "2026-11-02T19:09:12Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f7bc69463ba544ea31378c06ac27fde04c0aa5bd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4158891519",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-04T11:11:56Z",
+            "system": true,
+            "author": {
+              "username": "ealcantara",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eefbccc51c4cf2af2dc2f5cbe1ff8a4c35733066",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4158892525",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-11-04T11:12:04Z",
+            "system": true,
+            "author": {
+              "username": "ealcantara",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0fb41d613c6fb3a47304db5991c7473d05a6a977",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4158900054",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-8) | `@dmishunov` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dmishunov) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dmishunov.png){width=12} (UTC+1) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/17733465024) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-11-04T11:13:00Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9575490c7cbc498881c77980e1624acfd4f8b03f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4159155197",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-11-04T11:47:42Z",
+            "system": true,
+            "author": {
+              "username": "ealcantara",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2750a01b1c5e22fc036552fb61300acda483bbce",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4159483923",
+            "body": "mentioned in commit a357d20bc5adf65545a88465dac4923411db04ee",
+            "createdAt": "2026-11-04T12:31:14Z",
+            "system": true,
+            "author": {
+              "username": "ealcantara",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8f8df233e356214128de419e55b210bcfd9131a2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4165000399",
+            "body": ":tada: This MR is included in version 7.4.3 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.4.3).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-11-05T01:40:36Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,2929 @@
+{
+  "project": "gitlab-org/editor-extensions/gitlab-lsp",
+  "iid": "5059",
+  "title": "fix(workflow-executor): parse grep paths with --null instead of a regex",
+  "description": "## Description\n\nMakes the workflow executor's grep action report every match under the file, line and text it really has, for these cases that are wrong on `main`:\n\n- A matched line with a Windows line ending (CRLF), or one containing U+2028 or U+2029, is missing from the results.\n- A file whose name contains a line feed followed by an absolute path is reported under that other path. A folder named `src/x⏎<root>/src` holding `ok.ts` comes back as `src/ok.ts`.\n- Because of that, the sensitive-file denylist judges the wrong path. With simulated `rg` output, a denied file with such a name had its match shown under an allowed path.\n- A user's own `rg` config, named in `RIPGREP_CONFIG_PATH`, changes the results. With `--context=1` the lines around a match are reported as matches, and with `--hidden` the file listing includes hidden files.\n\nThe `-<digits>-` symptom from the issue is already fixed on `main` by its `--null` change. This MR adds the tests for it and fixes what was left.\n\nHow it works:\n\n- `grep()` now passes `--heading` with `--null`, so `rg` prints each path once, ended by a NUL byte, then that file's lines, then an empty line.\n- `linesPrintedUnderEachFile` walks that output from NUL to NUL instead of splitting it at line feeds. Only the path can contain a line feed, so the path is exact whatever its name holds.\n- `rg` writes remarks about a file to the same output, for example that it stopped at binary data. They start with the file's path, so they are skipped and the following files keep their own names.\n- The preview loses only the one CR of a CRLF ending. U+2028 and U+2029 stay, as part of the text.\n- Both `rg` calls, the search and the file listing, pass `--no-config`. Only a `<line>:` line counts as a match.\n- The grep action leaves out a file whose path holds a line feed or a carriage return, and logs it at debug level. Its response puts each snippet under a `<path>:<start>_<end>` header line, and the Duo Workflow Service finds those headers by splitting the response at line feeds. A name such as `notes:1_99⏎x.md` would read as a header for 99 lines and hide the following snippets from the project's file exclusion check.\n\nKnown limits and decisions:\n\n- The grep tool does not return matches in a file whose path contains a line break. `DefaultRipgrepService` still reports them under their exact path.\n- The parser of the Duo Workflow Service is not affected by a carriage return in a path. I left such files out as well, as the review asked.\n- This replaces the earlier version of this MR. `parseGrepRecord` is gone, so review threads about it no longer apply.\n- I did not run this on Windows. The property tests, the line-feed tests and the `rg` config tests are skipped there.\n- I did not test through a client; the checks below call `DefaultRipgrepService` and `GrepActionHandler` directly.\n\n## Related Issues\n\nCloses https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3526\n\n## How has this been tested?\n\n1. Run the tests that drive real `rg`:\n\n   ```shell\n   mise exec -- bun run test:file packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts\n   ```\n\n   Expected: all tests pass.\n\n1. Put the service from `main` under the same tests:\n\n   ```shell\n   git checkout origin/main -- packages/core/workflow_executor/src/node/services/ripgrep_service.ts\n   ```\n\n   ```shell\n   mise exec -- bun run test:file packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts\n   ```\n\n   Expected: five tests fail. Three are under `when file names, the workspace root or matched lines contain digits, dashes and colons`, and two under `when the user has their own rg config`.\n\n1. Restore the service:\n\n   ```shell\n   git checkout HEAD -- packages/core/workflow_executor/src/node/services/ripgrep_service.ts\n   ```\n\n1. Run the grep action tests:\n\n   ```shell\n   mise exec -- bun run test:file packages/core/workflow_executor/src/node/executors/actions/grep.test.ts\n   ```\n\n   Expected: all tests pass, including the two under `when a matching file has a line break in its path`.\n\nTwo things in the tests are out of the ordinary:\n\n- `ripgrep_service.property.test.ts` uses fast-check, a library that generates many random inputs and checks that a rule holds for all of them. It replaces `rg` with a stand-in that prints generated files and matches the way `rg` does for the flags it receives, then checks that the service reports exactly those matches and never one from a denied file. It runs 200 cases from a fixed seed; `PROPERTY_TEST_RUNS` raises that.\n- The `rg` config tests run real `rg` through a small shell script that sets `RIPGREP_CONFIG_PATH`, because a child process does not see what a Jest test sets in `process.env`.\n\nThis MR does not include a GitLab Duo UI update.\n\n### What CHANGELOG entry will this MR create?\n\n- [x] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feature: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes",
+  "createdAt": "2026-12-03T22:06:16Z",
+  "mergedAt": "2026-12-15T18:55:25Z",
+  "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5059",
+  "author": {
+    "username": "ametke-jimenez"
+  },
+  "diffRefs": {
+    "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+    "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+    "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+  },
+  "diffStatsSummary": {
+    "additions": 1045,
+    "deletions": 34,
+    "fileCount": 5
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "mbenayoun"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+        "committedDate": "2026-12-15T14:35:46+00:00",
+        "authoredDate": "2026-12-15T14:35:46+00:00"
+      },
+      {
+        "sha": "4c767238d1fefb9e159292bf7e6c29be66f30e51",
+        "committedDate": "2026-12-15T09:08:48-05:00",
+        "authoredDate": "2026-12-15T09:08:48-05:00"
+      },
+      {
+        "sha": "c6504d156ed05a312c01c98a5bbce80259f0ebf7",
+        "committedDate": "2026-12-15T01:17:44+00:00",
+        "authoredDate": "2026-12-15T01:17:44+00:00"
+      },
+      {
+        "sha": "0c30b3261e16e8d5231e6cd3cd29c1c887e21072",
+        "committedDate": "2026-12-14T17:27:20-05:00",
+        "authoredDate": "2026-12-14T17:27:20-05:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/2db26aa1bbcb9c7e37185fe55fc3b8896b398f76",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391386541",
+            "body": "started session [12670325](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670325) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-03T22:06:19Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/01c0e09bad410a6ff30eafe1308ad8df15b7b5b8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391386603",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670327\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-03T22:06:19Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5091236f1d603381c3201daa825d51d0c0d15af1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391386638",
+            "body": "assigned to @ametke-jimenez",
+            "createdAt": "2026-12-03T22:06:19Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d3f34078c93dfb151f76eda3ee57cf45c9222d71",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391386643",
+            "body": "started session [12670327](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670327) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-03T22:06:19Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2cae59e0b8bec639fb3fb95456c65df579bb24ad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391386789",
+            "body": "mentioned in issue #3526",
+            "createdAt": "2026-12-03T22:06:21Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/51f95b82c3413cb3a66f6723e89d889ddd18205f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391387342",
+            "body": "completed session [12670325](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670325)",
+            "createdAt": "2026-12-03T22:06:27Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/97f788d5e0bb0fc92ae1fab5985b664193a2b4e3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391390470",
+            "body": "## Duo CLI /whatsnew commit message\n\n`/whatsnew` is a Duo CLI command. It shows CLI users the `feat` and `fix` entries of each release, as written ([rules](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/blob/main/docs/developer/commits.md#scopes-for-user-facing-duo-cli-changes)). This is a suggestion only; nothing is blocked.\n\n**Change the MR title to:**\n\n```plaintext\nfix(workflow-executor): correct grep paths in dirs like app-2-api\n```\n\nWhy: the scope is listed, but the subject describes how the code changed (`--null`, a regex) and not what the user sees, which is wrong paths, line numbers and previews in grep results when a path contains `-<digits>-`.\n\n- Checked: `fix(workflow-executor): parse grep paths with --null instead of a regex`\n\nChanged the message? Mention `@ai-duo-cli-whatsnew-commit-message-gitlab-org` in a comment to check it again.",
+            "createdAt": "2026-12-03T22:06:58Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7ddcb5c6e37fc6df018b34fe0bf23846fba44360",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391390783",
+            "body": "completed session [12670327](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670327)",
+            "createdAt": "2026-12-03T22:07:01Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/20e68c99b0cf37dd9c50a0140e197bf45bf47a36",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391398345",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@andrei.zubov` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/andrei.zubov) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/andrei.zubov.png){width=12} (UTC+1, 6 hours ahead of author) | `@mltheuser.gitlab` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mltheuser.gitlab) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mltheuser.gitlab.png){width=12} (UTC+1, 6 hours ahead of author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-03T22:07:51Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/34898e86693a16de86eb2b4400fe13655f4b9043",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391407616",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-03T22:09:09Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5bed8abbdee5acdde99f3ff062aed0cf7c3e6ac5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391407678",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-03T22:09:10Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/19fb6946391497bd24b303dac4210b0e68db384c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391407726",
+            "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670505\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-03T22:09:10Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f682d328eee204e942aea2dd4ef5b935a0ad9106",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391407875",
+            "body": "started session [12670505](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670505) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-03T22:09:11Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/761501697010a109c6d5de9321db5a072f4e231e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391408133",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670508\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-03T22:09:14Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/39b15f94fdc50f8f7112c1ac9171f384ba6b7909",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391408183",
+            "body": "started session [12670508](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670508) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-03T22:09:15Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e92beaf5ec31ffe58c868101bde9014f69021f4e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391408513",
+            "body": "started session [12670514](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670514) triggered by @gitlab-bot",
+            "createdAt": "2026-12-03T22:09:18Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/07ecfdea55cce53eef4732908512c71d7a114556",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391410550",
+            "body": "completed session [12670508](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670508)",
+            "createdAt": "2026-12-03T22:09:37Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6a991bbf7ca4d05a6ae62724003537842e5e9250",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391434270",
+            "body": "completed session [12670514](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670514)",
+            "createdAt": "2026-12-03T22:13:17Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c8a4cc7a2c86093d64a34103a8a1c874eeefc729",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391436265",
+            "body": "failed Architecture review flow session [12670505](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670505) · The CI job for the session failed",
+            "createdAt": "2026-12-03T22:13:37Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0ed2137de3679742cc60cb99dbfa43e0f39655b7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391453126",
+            "body": "I left a comment on the test file `ripgrep_service.test.ts`, about where a new `describe` block sits next to an existing regression comment.",
+            "createdAt": "2026-12-03T22:16:11Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c92e41a564cc08461c5361d2c9689d24a51ff2c3",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T14:35:47Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4391453090",
+            "body": "The new `describe` block sits between the `// Regression: --max-columns-preview ...` comment (lines 243-251) and the `describe('when a match falls past column 5000 ...')` block it documents. The comment now reads as if it describes the `-<digits>-` tests, and the long-line describe has lost its explanation. Move the new block above that comment, so the comment stays attached to the long-line describe.",
+            "createdAt": "2026-12-03T22:16:12Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 251,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4",
+                "headSha": "90c6676208496c5ac2a31be5f35f7018cb80371b",
+                "startSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4391491830",
+            "body": "Agreed. I moved the `-<digits>-` describe block above the `--max-columns-preview` regression comment, so the comment sits directly above the long-line describe it documents again. The move changes no test code. I ran `ripgrep_service.test.ts`: 26 passed, 3 skipped.",
+            "createdAt": "2026-12-03T22:21:47Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 251,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4",
+                "headSha": "90c6676208496c5ac2a31be5f35f7018cb80371b",
+                "startSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4402944832",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5059/diffs?diff_id=2258414524&start_sha=90c6676208496c5ac2a31be5f35f7018cb80371b#277047a4d9b73d4eec6038348efa61fdbc77f98d_251_251)",
+            "createdAt": "2026-12-05T09:22:25Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 251,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4",
+                "headSha": "90c6676208496c5ac2a31be5f35f7018cb80371b",
+                "startSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4484523121",
+            "body": "No change needed. This thread is about the earlier version of the MR. The `-<digits>-` describe block it points at has since been rewritten. The tests now sit in one describe block, and the `--max-columns-preview` comment is back directly above the long-line describe it documents.",
+            "createdAt": "2026-12-15T01:18:11Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 251,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4",
+                "headSha": "90c6676208496c5ac2a31be5f35f7018cb80371b",
+                "startSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/60239ddbcc39df2b8513118a43330dc7d3508137",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391453149",
+            "body": "requested changes",
+            "createdAt": "2026-12-03T22:16:12Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5e7b07e909ee0f9150d22289797c49b253ff20a8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391453262",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670997\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-03T22:16:14Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/27305b4638e794c8197d2b526337ec950e0a1886",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391453399",
+            "body": "started session [12670997](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670997) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-03T22:16:15Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f7c67179f60ff718a6113c0263ba1277f29faeb1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391491831",
+            "body": "added 1 commit\n\n<ul><li>04555832307181b6feafcb1aedd0d647e80a46c1 - test(workflow-executor): keep regression comment attached to long-line describe</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5059/diffs?diff_id=2255209367&start_sha=c6f6f4ede5b41d084ea6470562d21c360a01e523)",
+            "createdAt": "2026-12-03T22:21:47Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/062c25cbc82d736462ddffe1b8825775f0db3f28",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391491986",
+            "body": "started session [12671316](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12671316) triggered by @gitlab-bot",
+            "createdAt": "2026-12-03T22:21:48Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d63682896af0531830daab1e5a79c69f7eced03c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391492422",
+            "body": "completed session [12670997](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670997)",
+            "createdAt": "2026-12-03T22:21:53Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/886296acbcb6c422de9d87add808d28da36fcc4c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391519460",
+            "body": "completed session [12671316](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12671316)",
+            "createdAt": "2026-12-03T22:26:01Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b609d00cdb20c4697e88fb65ca72892abf99fa48",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391537454",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked that `--null` ends the path with a NUL, so `parseGrepRecord` splits on the first NUL and finds the path exactly.\n- I checked that `#parseOutput` is the only consumer of the changed output format, and other tests only mock `--version` or file lists.\n- I checked that the new tests use real temp directories, clean up in `afterAll`, and cover `-<digits>-` in root and file names.",
+            "createdAt": "2026-12-03T22:28:55Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a5101137696c36eaa7f17b6f958e52159b1d4846",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391537494",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-03T22:28:56Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/41e91f921859d03d37b415b5ae5ecc2994965f00",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391537628",
+            "body": "@ametke-jimenez `GitLabDuo` approved this merge request after 1 fix run. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3150921787) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-03T22:28:57Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b23892f18c23a5c1bec34936cbcefa1a55c623b0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391675052",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12673168\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-03T22:54:13Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/066ec2555df98232279d5011cf28e61be276ee6f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391675089",
+            "body": "started session [12673168](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12673168) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-03T22:54:13Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/19b32ec91e141ebe7d01b311d3213a792fe710ad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391675220",
+            "body": "`GitLabDuo` approved this merge request, and [the pipeline](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3150921787) failed. Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-03T22:54:15Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e4b218d43957b595b418c7e178084e69d079c477",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T14:35:41Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4391702554",
+            "body": "Pipeline https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3150921787 has one failed job, and this merge request does not cause it. I made no change and pushed nothing.\n\nThe failed job is `integration-persistent-storage` (https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/jobs/18629373716). The test is `Multi-process file locking › should handle concurrent writes from multiple processes`. A worker process hit `ELOCKED` and then `ENOENT` on `.gitlab/storage.json` in a temp directory, so `Process 2 exited with code 1`.\n\n- This merge request only changes `ripgrep_service.ts` and its test in `packages/core/workflow_executor`. Neither the persistent storage code nor that test imports them.\n- The other suite in that job passed (9 of 10 tests passed).\n- It looks like a race between lock files in the multi-process test. I did not reproduce or investigate it further.\n\nAll other jobs in the pipeline passed, including `unit-tests`, `lint` and the TypeScript compile jobs. A rerun of `integration-persistent-storage` should tell whether the failure repeats.",
+            "createdAt": "2026-12-03T22:59:29Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b22c332bc10b6f4b88f6f4e1afc06d0db7d542ab",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391702890",
+            "body": "completed session [12673168](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12673168)",
+            "createdAt": "2026-12-03T22:59:34Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c155c3a1e9bcf8b35d293e56008f11a295f771d9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391703048",
+            "body": "@ametke-jimenez [The fix run](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12673168) for the failed pipeline finished without a push. A fix run fixes only the failures that this merge request causes, and explains the other failures in a note. The merge request is ready for the final review.",
+            "createdAt": "2026-12-03T22:59:36Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9b9fd8b73a70724b8c3aad2363e596fec6185575",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402881627",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12768739\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-05T08:57:58Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4a54c8f01eaab53c4170bd34ae6a9606cb8703f9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402881701",
+            "body": "started session [12768739](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12768739) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-05T08:57:59Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0fed884056cd51d5cf86b7ddcd9aab3b93a8f5af",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402895658",
+            "body": "added 32 commits\n\n<ul><li>04555832307181b6feafcb1aedd0d647e80a46c1...03af5257b6c42ad78e3f2e66786fd2f96c1216d4 - 31 commits from branch <code>main</code></li><li>90c6676208496c5ac2a31be5f35f7018cb80371b - Merge branch &#39;main&#39; into duo/fix/3526-ripgrep-grep-path-parsing</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5059/diffs?diff_id=2258401139&start_sha=04555832307181b6feafcb1aedd0d647e80a46c1)",
+            "createdAt": "2026-12-05T09:02:15Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dc9cd956cb331d9e9ad390dae28e8018b0fb853d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402895787",
+            "body": "started session [12768768](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12768768) triggered by @gitlab-bot",
+            "createdAt": "2026-12-05T09:02:17Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8f4e0ee03681c63c349b61b7aae17cc6feb04e30",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T14:35:34Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4402896204",
+            "body": "Merged `main` into the source branch (no rebase, no force push) to resolve the conflicts in `ripgrep_service.ts`. There were two conflicts:\n\n- **`--null` comment in `grep()`:** `main` had also added `--null` for the new sensitive-file denylist work. I kept this MR's comment, which explains why the path boundary can't be inferred from text. The flag itself is identical.\n- **`#parseOutput`:** I kept this MR's `parseGrepRecord` call, so the regex and the context-line branch stay removed. I also kept `main`'s denylist filter (`!this.#isDenied(filePath)`) and the empty-path guard on each parsed record.\n\nThe diff against `main` is the same as before: this MR's `ripgrep_service.ts` and `ripgrep_service.test.ts` changes only. The `ripgrep_service.test.ts` suite passes locally (38 passed, 3 skipped). GitLab now reports `has_conflicts: false`.",
+            "createdAt": "2026-12-05T09:02:24Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a1c28932268f09cd6731a8cc1be49136d1f2c105",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402896479",
+            "body": "completed session [12768739](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12768739)",
+            "createdAt": "2026-12-05T09:02:29Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/26bed5b1e264cf7be5999451a55b23af527ff63b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402907370",
+            "body": "completed session [12768768](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12768768)",
+            "createdAt": "2026-12-05T09:06:49Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/484e61c8bd51f0707dd8629a70b2390825d560f4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402921371",
+            "body": "My comment is about the new tests in `ripgrep_service.test.ts` and how they line up with what `main` already does since the merge.\n\nSince my last review, the misplaced `--max-columns-preview` regression comment is fixed. It sits on the long-line describe again, and nothing else from that review is still open.",
+            "createdAt": "2026-12-05T09:12:19Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fb18427fa3cc459f22f6d791c4aba5b5b90abe6f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T14:35:25Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4402921358",
+            "body": "According to custom instructions in 'Tests fail without the change': Three of the four new tests pass even if this MR's production change is reverted. After the merge from `main` (commit `a1d1a9b2`), `main` already passes `--null` and parses with `/^([^\\0]+)\\0(\\d+)[:-](.*)$/`. That regex already handles the `_posts/2024-01-15-x.md` name, the `app-2-api` root and the `a:b-12-c` preview (lines 268, 289, 306). Together they mostly repeat the existing `keeps paths containing -<digits>- intact` test. Only the CRLF test (line 321) fails on `main`, because the old `(.*)$` cannot match a trailing `\\r`. The description's claim that the three path/preview cases fail on `main` is now out of date. What this MR changes against `main` is: CRLF previews, rejecting the `-` context separator, and moving the parsing into `parseGrepRecord`. Could you drop or merge the redundant tests? Could you also add one that pins the dropped `-` separator, for example a `<path>\\0<n>-<text>` record that must be skipped?",
+            "createdAt": "2026-12-05T09:12:19Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 268,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4",
+                "headSha": "90c6676208496c5ac2a31be5f35f7018cb80371b",
+                "startSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4402944838",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5059/diffs?diff_id=2258414524&start_sha=90c6676208496c5ac2a31be5f35f7018cb80371b#277047a4d9b73d4eec6038348efa61fdbc77f98d_268_254)",
+            "createdAt": "2026-12-05T09:22:25Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 268,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4",
+                "headSha": "90c6676208496c5ac2a31be5f35f7018cb80371b",
+                "startSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4402945141",
+            "body": "Agreed, and thanks for checking against the merged `main`. I changed the tests in `ripgrep_service.test.ts` and the MR description.\n\n- **Dropped the three redundant `grep` tests.** The `_posts/2024-01-15-x.md` file, the `app-2-api` root and the `a:b-12-c` preview all pass on `main` already. The existing `keeps paths containing -<digits>- intact` test covers the same ground.\n- **Kept the CRLF test.** It runs real `rg` through `grep` and is the one that fails on `main`.\n- **Exported `parseGrepRecord` and added unit tests for it.** They cover a normal record and a preview containing `:` and `-12-`. They also cover a record with no NUL and one with a non-numeric line number. The new test you asked for feeds it `<path>\\0<n>-<text>`, which must be skipped, so it pins the dropped `-` separator.\n- **Updated the \"How has this been tested?\" section.** It no longer claims that the three path/preview cases fail on `main`.\n\nI ran `ripgrep_service.test.ts` locally: 40 passed, 3 skipped. Lint and format are clean.",
+            "createdAt": "2026-12-05T09:22:33Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 268,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4",
+                "headSha": "90c6676208496c5ac2a31be5f35f7018cb80371b",
+                "startSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4484523247",
+            "body": "No change needed. `parseGrepRecord` is gone, and the three redundant path/preview tests were merged into a single test, `reports each match under its exact file, line and text`. That test and the line-feed test fail against the service from `main`. A `<path>\\0<n>-<text>` record can no longer reach a parser, because the output is now read per file with `--heading`. The `-` separator is still accepted for context lines, which `grep()` never requests, so there is nothing to pin.",
+            "createdAt": "2026-12-15T01:18:12Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 268,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4",
+                "headSha": "90c6676208496c5ac2a31be5f35f7018cb80371b",
+                "startSha": "03af5257b6c42ad78e3f2e66786fd2f96c1216d4"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3f9c07714a3909801eba0046f680fde9ef723842",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402921375",
+            "body": "requested changes",
+            "createdAt": "2026-12-05T09:12:20Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2fb22bc92e0a83178d89f081bf37ff23994d6bc1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402923957",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12768931\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-05T09:13:28Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/134f23f5dd70aa92aed1c42a5b65217e65e47b28",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402926154",
+            "body": "started session [12768931](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12768931) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-05T09:14:23Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/359107ae04dfd8d0d97b7e829526fcd82bd15be9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402944873",
+            "body": "added 1 commit\n\n<ul><li>eae28d309aca20c8371a7ea45e9b59fa6c70a979 - test(ls): replace redundant grep path tests with parseGrepRecord unit tests</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5059/diffs?diff_id=2258414524&start_sha=90c6676208496c5ac2a31be5f35f7018cb80371b)",
+            "createdAt": "2026-12-05T09:22:25Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cc80c18428ed329b333a187e36fe7b1b6f3aac37",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402944913",
+            "body": "changed the description",
+            "createdAt": "2026-12-05T09:22:26Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8fbcd62c1bf80669d14b871ec6f597b8f8b9c707",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402945399",
+            "body": "completed session [12768931](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12768931)",
+            "createdAt": "2026-12-05T09:22:41Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/354ef0bfa0b368894a0237eb6c8646f0266886d9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402952197",
+            "body": "started session [12769074](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12769074) triggered by @gitlab-bot",
+            "createdAt": "2026-12-05T09:25:52Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0bddb776dc16a69fa7976306bbefc45876f05992",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402962924",
+            "body": "completed session [12769074](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12769074)",
+            "createdAt": "2026-12-05T09:30:53Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d569602f64f89de3eb44dac9f9ce12c00e4235aa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402977805",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, both earlier threads are fixed. The `--max-columns-preview` comment sits right above its describe block again. The tests that already passed on `main` are gone, and the CRLF and separator tests now cover what changed.\n\n- `parseGrepRecord` splits at the first NUL, which a file path can't contain.\n- `#parseOutput` still runs `#isDenied` on the repo-relative path before adding any result.\n- The CRLF test fails on `main`, where the old `(.*)$` regex rejects a trailing carriage return.",
+            "createdAt": "2026-12-05T09:38:02Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/965a659961e91b9665ce1ad07f6c19e4b64233d0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402987241",
+            "body": "@ametke-jimenez `GitLabDuo` approved this merge request after 2 fix runs. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3157257351) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-05T09:42:25Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ca19066e805fee8266d876813d7c837baa0dd094",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4402987835",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-05T09:42:34Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a10af10d3eb4cd7e5a8acd35ba1e7c87d2c904ad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483537670",
+            "body": "added 190 commits\n\n<ul><li>eae28d309aca20c8371a7ea45e9b59fa6c70a979...f4269557f59a54f9ce84a86a7e6619b414ae2bfd - 189 commits from branch <code>main</code></li><li>0c30b3261e16e8d5231e6cd3cd29c1c887e21072 - fix(workflow-executor): read grep output per file so matches keep their own path and line</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5059/diffs?diff_id=2278989771&start_sha=eae28d309aca20c8371a7ea45e9b59fa6c70a979)",
+            "createdAt": "2026-12-14T22:28:16Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/23e1d54b2b409f4e0f60f6d9aa0204b0f5442f4c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483538603",
+            "body": "started session [13373375](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13373375) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T22:28:21Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/71b5e111ea667a0f76af1ebdd0ef60319c62b2a3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483546159",
+            "body": "changed the description",
+            "createdAt": "2026-12-14T22:29:32Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4024c6d82b6977698ed93899bb6d8ce9161ef795",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483568183",
+            "body": "completed session [13373375](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13373375)",
+            "createdAt": "2026-12-14T22:32:32Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1f366174ddccaff05615b1da9f836ee8f6bffe7a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483916325",
+            "body": ":warning: Something went wrong and the review request was stopped. Please request a new review.",
+            "createdAt": "2026-12-14T23:28:19Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/980a6cd40adaae6bf91a33a8a5b08eacb90a822a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484273290",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-15T00:29:02Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b9aa202869a04034b27332cc431af32086a63484",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484484371",
+            "body": "My comments cover the switch to `--heading` in the ripgrep service and the new tests in `ripgrep_service.test.ts` and `ripgrep_service.property.test.ts`.\n\nSince my last review, the describe blocks are back in the right order. The `--max-columns-preview` comment is back above its long-line describe, so that thread is fixed.",
+            "createdAt": "2026-12-15T01:10:12Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b2d13f6adf980706c8fc8150f7a9ae9396922576",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T14:35:15Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4484484229",
+            "body": "According to custom instructions in 'Tests fail without the change': This new `describe.skip` has no comment saying where the suite does run, or why Windows is left out. The reason is that the fake rg builds POSIX paths, and the generated names contain line feeds, which Windows does not allow. Without a comment, a reader cannot tell whether the skip is meant to be permanent.\n```suggestion:-0+0\n// The fake rg builds POSIX paths and file names holding line feeds, which Windows cannot have.\n// These run on Linux and macOS.\nconst describeOnPosix = process.platform === 'win32' ? describe.skip : describe;\n```",
+            "createdAt": "2026-12-15T01:10:13Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 485,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.property.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.property.test.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4484523354",
+            "body": "Done. I added a comment above `describeOnPosix`. It says the fake rg builds POSIX paths and file names with line feeds, which Windows cannot have, and that the suite runs on Linux and macOS.",
+            "createdAt": "2026-12-15T01:18:14Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 485,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.property.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.property.test.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6675f2561120900e1e8e1439fa989bd994dada99",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T14:35:09Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4484484262",
+            "body": "According to custom instructions in 'Tests fail without the change': This test passes whatever the parser does, because rg never opens the file. `denyGlobs()` turns `.gitlab/duo` into `--iglob !**/.gitlab/duo`, so rg skips the whole folder. `#isDenied` never sees `x-1-y.md`, and the test passes on `main` too. To test the result filter, the denied name has to show up in rg's output. The fake-rg case `a denied file with dashes in its name` already does that. Could you build this service with a policy whose `denyGlobs()` returns `[]`? You can use the `Object.assign(new DefaultFileAccessPolicy(), { ... })` trick the line-feed test already uses. Then rg prints the file and the result filter has to drop it.",
+            "createdAt": "2026-12-15T01:10:13Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 710,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4484523476",
+            "body": "Done. The test now builds its service with `denyGlobs: () => []`, so rg prints the denied `.gitlab/duo/x-1-y.md` and only the result filter can drop it. To check, I removed the `#isDenied` check from `#parseOutput`. The test then failed. Without that change it passes.",
+            "createdAt": "2026-12-15T01:18:15Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 710,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/30104bd04298bc7b7521923660406bcbdb0778fc",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T14:34:57Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4484484278",
+            "body": "According to custom instructions in 'Tests fail without the change': This test passes on `main`. It also passes if the `isRemarkAboutFile` branch is deleted. The warning line starts with `/`, so `/^(\\d+)[:-]/` already rejects it, and the path has no line feed to split it. The branch only matters when a file name has a line feed followed by `<digits>:`, such as `x\\n12:y`. Without the branch, the warning about that file would show up as a fake match at line 12. Right now only the random fake-rg inputs can cover that case. Could you give the late-NUL file a name like that, on POSIX only, so real rg tests the branch?",
+            "createdAt": "2026-12-15T01:10:13Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 204,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4484523571",
+            "body": "Done. On POSIX the late-NUL file is now named `src/late\\n12:nul.dat`. On Windows, where a name cannot hold a line feed, it keeps the plain name. Real rg now covers the `isRemarkAboutFile` branch. With the branch disabled, the test fails. Without that change it passes.",
+            "createdAt": "2026-12-15T01:18:17Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 204,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/20addab754198109366e37b973967bb4b1587809",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T14:35:03Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4484484287",
+            "body": "With `--heading`, the test `when the match output is larger than the default 1 MiB exec buffer` in `ripgrep_service.test.ts` no longer goes over 1 MiB. It now passes even without `LARGE_OUTPUT_MAX_BUFFER`. rg prints each path once now, not once per match. The fixture has 4 files × 2000 lines of 117 characters, plus `N:` and a line feed on each line. That is about 980,000 bytes, below Node's default limit of 1,048,576. The test's own size check still adds up `${filePath}:${lineNumber}:${matchLine}\\n` for every match. It computes about 1.3 MB, so it does not catch the drop. The comment above that block also still says grep prints `<path>:<line number>:<matched text>` per match. Could you make the fixture bigger for the heading format, for example with more matches per file or longer lines? The size check should then count `path\\0` once per file plus `N:line\\n` per match.",
+            "createdAt": "2026-12-15T01:10:13Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 257,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4484523665",
+            "body": "Agreed. The fixture now has 3000 matches per file, and its size check counts `<path>\\0` once per file plus `<n>:<line>\\n` per match, which is about 1.4 MB. The comment above it describes the heading format. To check, I removed `maxBuffer` from the `grep` call. The test then failed with the buffer error.",
+            "createdAt": "2026-12-15T01:18:18Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 257,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/987e2e1a594eb3f3ff678d95aaee8b452948ae47",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484484384",
+            "body": "requested changes",
+            "createdAt": "2026-12-15T01:10:14Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e52ac3db9aab5e8b70dddc575496481489065d58",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484484951",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13380374\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-15T01:10:22Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/26468ef5ad46a8a350a8a51a0d3ede5422ba695e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484485862",
+            "body": "started session [13380374](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13380374) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-15T01:10:33Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/310628832f5971f306ab4a39b00afcb1b08efd2f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484522320",
+            "body": "added 1 commit\n\n<ul><li>c6504d156ed05a312c01c98a5bbce80259f0ebf7 - test(workflow-executor): make grep tests fail without the change they cover</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5059/diffs?diff_id=2279261019&start_sha=0c30b3261e16e8d5231e6cd3cd29c1c887e21072)",
+            "createdAt": "2026-12-15T01:18:01Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2dc6ed9039496b7843d267f23863e478060c3018",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484522497",
+            "body": "started session [13380633](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13380633) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T01:18:03Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e11625ac090e5b9751c56a1e4072b325dbf79a68",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484524713",
+            "body": "completed session [13380374](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13380374)",
+            "createdAt": "2026-12-15T01:18:30Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2bc6399470959cf79a979608b10974a82ede054f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484540973",
+            "body": "completed session [13380633](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13380633)",
+            "createdAt": "2026-12-15T01:21:43Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8c7916450bdcbe867d379a108cb88b063499a897",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484580171",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, five threads are fixed: test order, the Windows skip comment, `denyGlobs`, the late-NUL file name and the 1 MiB fixture. The `parseGrepRecord` path-test thread is still open because you disputed it.\n\n- rg prints the binary warning as `<path>: WARNING…` with no NUL, so the remark skip catches it.\n- The new 1 MiB fixture has 4 files of 3000 117-character lines. That is about 1.47 MB, over the limit.\n- `Object.assign` on a `DefaultFileAccessPolicy` replaces `denyGlobs` and keeps `isDenied` and its private matcher working.",
+            "createdAt": "2026-12-15T01:29:26Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1d0420ae274be9398ea9faeca61b09be0bfe8cbf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484580272",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-15T01:29:27Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8b11f744da9862fbd368239c62f007895bf3b1f9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484580291",
+            "body": "@ametke-jimenez `GitLabDuo` approved this merge request after 1 fix run. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3199594727) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-15T01:29:27Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a245b777ef202dc8fba71c9ef11d23ddc0cf828a",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4484696198",
+            "body": "@mbenayoun would you mind reviewing this MR since you created the corresponding issue?",
+            "createdAt": "2026-12-15T01:52:20Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4487642697",
+            "body": "@ametke-jimenez Thanks for picking up the issue, and for the tests against real `rg`!\\\nI'm requesting changes for one thing: a path with a line feed now breaks the grep output the service parses.\\\nThe details and a suggested fix are in the thread on `ripgrep_service.ts`.\\\nThe other comment is non-blocking.",
+            "createdAt": "2026-12-15T10:23:37Z",
+            "system": false,
+            "author": {
+              "username": "mbenayoun",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4490127345",
+            "body": "Thanks @mbenayoun for the review, and for running the service's parser on it. Both points are addressed in 4c767238d; the details are in the two threads. The description is updated: the grep tool now leaves out files whose path contains a line break.\n\nCould you take another look? :pray:",
+            "createdAt": "2026-12-15T14:37:46Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4492391411",
+            "body": "@ametke-jimenez Thanks, both are fixed, and the new tests fail without the changes they cover.\\\nApproving.",
+            "createdAt": "2026-12-15T18:06:47Z",
+            "system": false,
+            "author": {
+              "username": "mbenayoun",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4492682513",
+            "body": "@viktomas ~~would you be able to do a maintainer review? :pray:~~ Actually, never mind, looks like I don't need another review.",
+            "createdAt": "2026-12-15T18:39:17Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/04d6f678955b3aaaca949df489b81720e81bcd1c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4484696895",
+            "body": "requested review from @mbenayoun",
+            "createdAt": "2026-12-15T01:52:28Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/709afe47ca6a17699a86cef3084dd6ac4e496c67",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T14:33:16Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4487642164",
+            "body": "**issue (blocking):** A path with a line feed now reaches the grep action's output, which the Duo Workflow Service can't parse\n\nThe exact path is the point of this MR, and it is right for `result.paths`.\\\nBut `grep.ts` writes each snippet under a `<path>:<start>_<end>` header line.\\\nThe service splits the result on line feeds to find those headers, in [`search_system.py`](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/blob/main/duo_workflow_service/tools/search_system.py).\n\nOn `main`, such a path never reached `grep.ts` whole.\\\nWith this MR, its header spans two lines.\\\nI ran the service's parser on that output.\\\nWith file exclusion settings, it refuses the whole result.\\\nA file name shaped like a header makes it misread the snippets after it.\n\nCould you skip files whose path holds `\\n` or `\\r` where `grep.ts` builds the snippets?\\\nA debug log for the skipped file would help.\\\nThe line-feed test here can stay, and a `grep.ts` test can check that such a file is left out.",
+            "createdAt": "2026-12-15T10:23:34Z",
+            "system": false,
+            "author": {
+              "username": "mbenayoun",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 358,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4490077194",
+            "body": "Fixed in 4c767238d, where you suggested.\n\n- `grep.ts` now leaves out any file whose path holds `\\n` or `\\r`, and writes one debug log per file with the path JSON-escaped.\n- \"Found N matches across M files\" no longer counts the file that was left out.\n- The line-feed test on `DefaultRipgrepService` stays. `grep.test.ts` has two new tests: one checks the exact response, one checks the log.\n\nI also ran the service's parser on a name shaped like a header, `notes:1_99⏎x.md`, ranked before a file under an excluded folder. The result came back unchanged, with the excluded snippet in it and nothing logged. So it was a way past the exclusion rules, not only a misread.\n\nTwo caveats on that run: I lifted the parser's functions from `search_system.py` and used a stand-in exclusion policy, because the package would not import locally. And `\\r` did not break the parser; I left those files out anyway, as you asked.",
+            "createdAt": "2026-12-15T14:33:14Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 358,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c9601898330528a4ff6755eccecf75e5d6be6776",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T14:33:40Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4487642351",
+            "body": "**suggestion (non-blocking):** Add `--no-config`, and accept only `:` after the line number\n\n`rg` reads the file named in `RIPGREP_CONFIG_PATH` when it is set, so a user's own config adds flags here.\\\nFor example, `--context=2` prints context lines as `<n>-<text>`, and the `[:-]` pattern in `#parseOutput` turns them into matches.\\\nA config with `--color=always` would break the parsing.\\\nThis is older than this MR, so a follow-up is fine.",
+            "createdAt": "2026-12-15T10:23:35Z",
+            "system": false,
+            "author": {
+              "username": "mbenayoun",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 257,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4490081414",
+            "body": "Done in this MR (4c767238d), since both edits sit in lines it already rewrites.\n\n- Both `rg` calls pass `--no-config`: the search and the file listing. The listing was affected too: a config with `--hidden` made it return hidden files.\n- Only `<n>:` counts as a match line now.\n\nI reproduced it first. With `--context=1`, the service from `main` reported lines 2, 3 and 4 for one match on line 3. With `--color=always`, this branch before the fix returned no results and no error.\n\nThe tests run real `rg` through a small shell script that sets `RIPGREP_CONFIG_PATH`, because a child process does not see what a Jest test sets in `process.env`. They are skipped on Windows.",
+            "createdAt": "2026-12-15T14:33:38Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 257,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/99d8aa5644086d215436bada7e2447711a7ddeac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487642500",
+            "body": "requested changes",
+            "createdAt": "2026-12-15T10:23:36Z",
+            "system": true,
+            "author": {
+              "username": "mbenayoun",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9a60b896cf5d28f064cc25ba3a2dafd88291706b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4489789562",
+            "body": "added 1 commit\n\n<ul><li>4c767238d1fefb9e159292bf7e6c29be66f30e51 - fix(workflow-executor): keep line-break paths out of grep results and ignore the user&#39;s rg config</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5059/diffs?diff_id=2280741529&start_sha=c6504d156ed05a312c01c98a5bbce80259f0ebf7)",
+            "createdAt": "2026-12-15T14:09:01Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b355d3a97c00c6b4f0a4d942f701a28022cfd859",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4489789979",
+            "body": "started session [13424866](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13424866) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T14:09:04Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9e7dce3dfb7fb7c4d99a4fbfab1b22f3dd62d18d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4489790935",
+            "body": "changed the description",
+            "createdAt": "2026-12-15T14:09:06Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4910827aacf34fb0768905fdc7c950fa26bae3c4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4489841900",
+            "body": "completed session [13424866](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13424866)",
+            "createdAt": "2026-12-15T14:13:42Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e461c8cde3eedb9805995fa965725f4ef0ece9bb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490035645",
+            "body": "My comment is about the grep test for a user's own rg config in `ripgrep_service.test.ts`.\n\nAll six threads from my last review are fixed: the describe block order, the merged test that fails on `main`, the Windows skip comment, the `denyGlobs` setup, the late-NUL file name, and the 3000-match fixture. None of them are still open.",
+            "createdAt": "2026-12-15T14:29:46Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ecdc9d327aaab71e5496ac85446c8da8031e8bf4",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T14:36:19Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4490035565",
+            "body": "According to custom instructions in 'Tests fail without the change': The grep test under `when the user has their own rg config` still passes if `WITHOUT_USER_CONFIG` is removed from `grep()`'s args. Without `--no-config`, rg prints `2-two`, `3:configNeedle`, `4-four`. The new `/^(\\d+):/` rule in `#parseOutput` already drops the `-` context lines, so the result is the same. `--hidden` changes nothing for grep, because `.hidden.txt` holds no needle. Only the `listFiles` test pins `--no-config` against real rg. For grep, the flag is checked only against the fake rg in the property test. A config flag that changes the `N:` line itself, such as `--column`, makes this test fail without `--no-config`: rg would print `3:1:configNeedle`, and the preview would become `1:configNeedle`.\n```suggestion:-0+0\n      await fs.writeFile(configPath, '--context=1\\n--column\\n--hidden\\n');\n```",
+            "createdAt": "2026-12-15T14:29:46Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 827,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "4c767238d1fefb9e159292bf7e6c29be66f30e51",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4490108239",
+            "body": "changed this line in [version 8 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5059/diffs?diff_id=2280822607&start_sha=4c767238d1fefb9e159292bf7e6c29be66f30e51#277047a4d9b73d4eec6038348efa61fdbc77f98d_827_827)",
+            "createdAt": "2026-12-15T14:36:04Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 827,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "4c767238d1fefb9e159292bf7e6c29be66f30e51",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4490109160",
+            "body": "Agreed, and thanks for the concrete suggestion. I added `--column` to the config in `ripgrep_service.test.ts`, so it is now `--context=1`, `--column` and `--hidden`. Without `--no-config`, rg prints `3:1:configNeedle` and the preview becomes `1:configNeedle`.\n\nTo check, I removed `WITHOUT_USER_CONFIG` from the args in `grep()`. The grep test under `when the user has their own rg config` then failed. With the flag restored, `ripgrep_service.test.ts` passes (40 passed, 3 skipped). I pushed this in 5e5f3a8291.",
+            "createdAt": "2026-12-15T14:36:09Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 827,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/node/services/ripgrep_service.test.ts",
+              "diffRefs": {
+                "baseSha": "f4269557f59a54f9ce84a86a7e6619b414ae2bfd",
+                "headSha": "4c767238d1fefb9e159292bf7e6c29be66f30e51",
+                "startSha": "77b30923c93c721966c25ba7c68218e82e92c1bf"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/efa49b2160505cb3ef5a2cdb60e65747b42e019a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490035702",
+            "body": "requested changes",
+            "createdAt": "2026-12-15T14:29:47Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4b92946d84e1bebb8dfcf1548abf576163abcc41",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490036161",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13427384\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-15T14:29:49Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ecbfcfbe7c7ae3c9effcc433152fdb675793b4eb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490038385",
+            "body": "started session [13427384](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13427384) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-15T14:29:58Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8af58208ceda9e755902d9ed2345106761ca1b29",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490108450",
+            "body": "added 1 commit\n\n<ul><li>5e5f3a8291d0b87ce2bd1d7514b4b8575e4663a6 - test(workflow-executor): make the rg config grep test fail without --no-config</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5059/diffs?diff_id=2280822607&start_sha=4c767238d1fefb9e159292bf7e6c29be66f30e51)",
+            "createdAt": "2026-12-15T14:36:04Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6415292ddab7394e7c20c01753548308aca1bbb1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490108785",
+            "body": "started session [13428042](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13428042) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T14:36:06Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1942e7e506bc5fdff0fd120c2e6b04b33606b930",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490110361",
+            "body": "completed session [13427384](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13427384)",
+            "createdAt": "2026-12-15T14:36:17Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/35ae0041f6d6add5ae59a68b395e332f152cf78d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490162857",
+            "body": "completed session [13428042](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13428042)",
+            "createdAt": "2026-12-15T14:40:38Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e98cc4e9a87cd147e9bc6b5001954b082bcc1e36",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490276707",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, six of my earlier threads are fixed. The author pushed back on the `-` separator test thread, saying the rewrite makes it unneeded.\n\n- With `--column` in the rg config, the grep test fails if `--no-config` is removed. The preview becomes `1:configNeedle`.\n- `linesPrintedUnderEachFile` skips rg's binary `WARNING` remark, so later files keep their exact names.\n- Duo Workflow Service splits grep responses only at line feeds, so leaving out paths with line breaks keeps headers intact.",
+            "createdAt": "2026-12-15T14:49:47Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/da17d40c45020415d403f688025c394e9409f658",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490276928",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-15T14:49:49Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f073f80c842e41a8b3a18705e67757a965cc3adb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4490277431",
+            "body": "@ametke-jimenez `GitLabDuo` approved this merge request after 1 fix run. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3202640973) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-15T14:49:52Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6bb515e30797b0500c3704bc4050e67dc61621bb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492391249",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-15T18:06:46Z",
+            "system": true,
+            "author": {
+              "username": "mbenayoun",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5f1341964cbc06fc5b4257fa3cb540d2fa0da1ad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492683919",
+            "body": "requested review from @viktomas",
+            "createdAt": "2026-12-15T18:39:27Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/26c33cabe226f50e006fd37f6de0152ed35f6393",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492686094",
+            "body": "removed review request for @viktomas",
+            "createdAt": "2026-12-15T18:39:43Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b9a65a47d913d3cc41da11fc8bb3b9b12003011c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492686922",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
+            "createdAt": "2026-12-15T18:39:49Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5b0a318da6efbca8cfb4564aec0c4da23110f808",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492822718",
+            "body": "mentioned in commit a09bdc9c7762d3212040c1993790aa50a1688682",
+            "createdAt": "2026-12-15T18:55:25Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9c6c1e54b92ccd6fe38ce716f83b625be19100b3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492823006",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13454200\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-15T18:55:27Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9398fb92b40a41c0b2fef945cbd49917a373ede9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492823093",
+            "body": "started session [13454200](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13454200) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-15T18:55:28Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dc12cfa38a5c6e6b17cf40b6dc4fd9167e8e792b",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4492860466",
+            "body": "**Memory Distillation — Session Summary**\n\nMemory distillation ran automatically after this merge request was\nmerged, started by the trigger configured in this project. It\nanalyzed sessions [12669942](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12669942), [13427384](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13427384), [13380374](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13380374), [12768931](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12768931), [12768739](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12768739), [12673168](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12673168) and [12670997](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12670997) and found no actionable improvements, so it opened no merge request.\n\nKey findings:\n- No missing binaries, broken hooks or misleading instructions: every tool call in all seven traces exited 0, and `mise exec -- bun run test:file`, `bun scripts/dev/fix-changed.ts`, the lefthook pre-commit hook and `git push -u origin HEAD` worked first time.\n- [12673168](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12673168): the `integration-persistent-storage` job failed with `ELOCKED`/`ENOENT` in the multi-process lock test, which this MR does not touch. This looks like a flaky test. It happened once, so I did not route it to a harness change.\n- [12768739](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12768739): merging `main` into the branch produced a conflict in `ripgrep_service.ts`. The agent resolved it with no trial and error, so there is nothing to document.\n\nFeedback or issues with memory distillation? Comment on\nhttps://gitlab.com/gitlab-org/gitlab/-/work_items/613978",
+            "createdAt": "2026-12-15T18:59:50Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eea38d3fbc57073cee3ad17bedbaa8a6393a564c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492861317",
+            "body": "completed session [13454200](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13454200)",
+            "createdAt": "2026-12-15T18:59:56Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f02956f6f55ace481ee63187ad07d8ee6eec52fc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4521439620",
+            "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-12-18T13:59:13Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

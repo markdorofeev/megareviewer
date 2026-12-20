@@ -1,0 +1,295 @@
+{
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3342",
+  "title": "chore: convert npm lockfiles to 3",
+  "description": "## Description\n\nUpdates the lockfiles to v3.\n\nStarting in npm version 9, the default lockfile format for a fresh regeneration is v3. This version removes some duplication at the top-level so the lockfile changes should be smaller, with a lower chance of merge conflicts.\n\nAny manual regeneration (e.g. in the case of a git conflict) could cause the lockfile format to change to v3, leading to a large diff for an unrelated change. Updating the format early avoids this occurring unexpectedly.\n\nIn addition, we already had mixed versions across different lockfiles, this MR unifies them.\n\nPrevious lockfile versions (all updated to v3 now):\n\n```\n   package-lock.json                    → v2\n   webviews/vue2/package-lock.json      → v2\n   webviews/vue3/package-lock.json      → v2\n   scripts/commit-lint/package-lock.json → v3\n   test/e2e/package-lock.json           → v3\n```\n\n## Related Issues\n\nIssue: https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/2330+\n\nThis was discovered and fixed while investigating the pipeline failure on !3312+.\n\n## How has this been tested?\n\n<!--- Please describe in detail how you tested your changes. -->\n<!--- Include details of your testing environment, and the tests you ran to -->\n<!--- see how your change affects other areas of the code, etc. -->\n\n- [ ] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide)\n- [ ] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\n## Screenshots (if appropriate)\n\n### What CHANGELOG entry will this MR create?\n\n<!--- What types of changes does your code introduce? Put an `x` in all the boxes that apply: -->\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feature: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] None - other non-user-facing changes",
+  "createdAt": "2026-09-10T04:54:19Z",
+  "mergedAt": "2026-09-10T22:49:57Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3342",
+  "author": {
+    "username": "tristan.read"
+  },
+  "diffRefs": {
+    "baseSha": "47db202e73fbe70fadddfc4259e6fcda852e7307",
+    "headSha": "6a5c0d2e614dae1301b738a73ee65060f9fb91b9",
+    "startSha": "47db202e73fbe70fadddfc4259e6fcda852e7307"
+  },
+  "diffStatsSummary": {
+    "additions": 3,
+    "deletions": 29188,
+    "fileCount": 3
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "juhee.lee"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "6a5c0d2e614dae1301b738a73ee65060f9fb91b9",
+        "committedDate": "2026-09-10T16:39:10+12:00",
+        "authoredDate": "2026-09-10T16:39:10+12:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/cb662ea301f76e1d241412835f5460a181cccd6a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3812987797",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-09-10T04:54:20Z",
+            "system": true,
+            "author": {
+              "username": "tristan.read",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/52c4eac8c49dd0c6fe46063300bca0fbb6057e97",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3812987799",
+            "body": "assigned to @tristan.read",
+            "createdAt": "2026-09-10T04:54:20Z",
+            "system": true,
+            "author": {
+              "username": "tristan.read",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b604a83c9a007fc51019d9ad2bc0425be81aec41",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3812989804",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@mosumah` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mosumah) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mosumah.png){width=12} (UTC-4, 16 hours behind author) | `@andrei.zubov` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/andrei.zubov) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/andrei.zubov.png){width=12} (UTC+2, 10 hours behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/16434499246) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-09-10T04:55:24Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/35afc2e771f6bdaa31135019084b2686ea69c397",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-10T21:59:20Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/3812990071",
+            "body": "@juhee.lee would you mind giving this one a review for me? Thanks :bow:",
+            "createdAt": "2026-09-10T04:55:34Z",
+            "system": false,
+            "author": {
+              "username": "tristan.read",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3818493964",
+            "body": "Thank you for the updates :ship_it_parrot:",
+            "createdAt": "2026-09-10T21:59:14Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/31cd936d212f1a4ee7bff5a69416f6475326c5d0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3812990075",
+            "body": "requested review from @juhee.lee",
+            "createdAt": "2026-09-10T04:55:34Z",
+            "system": true,
+            "author": {
+              "username": "tristan.read",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8dfc07adfccf1bb1babdb63e6677fdd3d7de9da3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3812990715",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- No diff content was provided for this merge request, so I was unable to inspect any actual file changes.\n- Based on the description, this MR appears to be a mechanical lockfile format conversion (v2 → v3) across `package-lock.json`, `webviews/vue2/package-lock.json`, `webviews/vue3/package-lock.json`, `scripts/commit-lint/package-lock.json`, and `test/e2e/package-lock.json`, with no application code changes expected.\n- For this type of change, the key risks to verify manually are: that `npm install` (or the equivalent lockfile regeneration command) was run consistently for each package without accidentally bumping dependency versions, and that the `lockfileVersion` field is now `3` in every affected file.\n- It would also be worth confirming CI (including the `package-lock-integrity` job) passes cleanly on this MR, since that job is the main automated safeguard against unintended dependency drift from a lockfile regeneration.\n- Since no diff was available, I could not check for unrelated dependency version bumps or malformed lockfile entries — please ensure the actual diff is reviewed separately if this summary was generated without file content.",
+            "createdAt": "2026-09-10T04:55:54Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a379f3935fea457a742c3733c935767d4cd56dd8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3818494082",
+            "body": "approved this merge request",
+            "createdAt": "2026-09-10T21:59:17Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6fc32bb81c229ad27a21f0bf4677d90a6f3edeb2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3818494210",
+            "body": "resolved all threads",
+            "createdAt": "2026-09-10T21:59:21Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9ca8cc4d6796900b621923661a4600da8128cd16",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3818494312",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-09-10T21:59:24Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a2763b03bef61645a1b1770f550ef0d0f8d8016e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3818634566",
+            "body": "mentioned in commit 89545d3ae4b6297c14a10df5e4329e7fd9f6caa3",
+            "createdAt": "2026-09-10T22:49:57Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b50e36237a30c203d096eb7a13a20e369ec556d5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3823521225",
+            "body": ":tada: This MR is included in version 6.90.3 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v6.90.3).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-09-11T20:20:46Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,722 @@
+{
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3270",
+  "title": "chore(deps): update dependency ovsx to ^1.2.0",
+  "description": "This MR contains the following updates:\n\n| Package | Type | Update | Change |\n|---|---|---|---|\n| [ovsx](https://open-vsx.org) ([source](https://github.com/eclipse-openvsx/openvsx/tree/HEAD/cli)) | devDependencies | minor | [`^1.0.1` → `^1.2.0`](https://renovatebot.com/diffs/npm/ovsx/1.0.1/1.2.0) |\n\nMR created with the help of [gitlab-org/frontend/renovate-gitlab-bot](https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot)\n\n---\n\n### Release Notes\n\n<details>\n<summary>eclipse-openvsx/openvsx (ovsx)</summary>\n\n### [`v1.2.0`](https://github.com/eclipse-openvsx/openvsx/blob/HEAD/cli/CHANGELOG.md#v120-10092026)\n\n[Compare Source](https://github.com/eclipse-openvsx/openvsx/compare/v1.1.1...v1.2.0)\n\n##### Added\n\n- Add `--follow-symlinks` to `publish`, forwarding `vsce`'s option of the same name so that the file walk recurses into symlinked directories instead of packing each symlink as a file. Needed for a `node_modules` assembled out of symlinks, as pnpm's is ([#&#8203;368](https://github.com/eclipse-openvsx/openvsx/issues/368))\n- Add `search` command to search the registry for extensions, mirroring the web UI's search: `--category`, `--target`, `--sort-by` and `--sort-order` narrow the query, `--size` and `--offset` page through the results, and `--json` prints the registry's raw response ([#&#8203;2154](https://github.com/eclipse-openvsx/openvsx/pull/2154))\n- Add `list` command to print the extensions a namespace holds, sorted by name so the output stays stable across registries, with `--json` for the raw namespace metadata ([#&#8203;2154](https://github.com/eclipse-openvsx/openvsx/pull/2154))\n- Add `show` command to print an extension's metadata, mirroring `vsce show`: identity, publisher, rating, notices and a version history listing each version's target platforms ([#&#8203;2149](https://github.com/eclipse-openvsx/openvsx/issues/2149)). `namespace.extension@version` reports a single version, `--target` scopes the report to one target platform, `--all-versions` lists every published version instead of the most recent few, and `--json` prints the registry's raw metadata\n- Add `unpublish` command to delete an extension or some of its versions, mirroring `vsce unpublish` ([#&#8203;1958](https://github.com/eclipse-openvsx/openvsx/issues/1958)); requires a registry running version 1.2.0 or later, which `unpublish` checks for before deleting\n- `publish` checks the packaged extension's size against the limit reported by the registry's `/api/version` endpoint before uploading, instead of failing only after the upload completes ([#&#8203;1953](https://github.com/eclipse-openvsx/openvsx/issues/1953))\n- Add `verify` command to check a downloaded `.vsix` package's signature against the registry's public key, mirroring `vsce verify-signature` ([#&#8203;993](https://github.com/eclipse-openvsx/openvsx/issues/993))\n- Add `verify-signature` command, verifying an already-extracted package/manifest/signature file trio entirely offline (no registry involved), matching `vsce verify-signature`'s own command shape ([#&#8203;993](https://github.com/eclipse-openvsx/openvsx/issues/993))\n\n##### Fixed\n\n- Error messages naming a URL no longer include its query string, which for `createNamespace`, `verifyPat`, `publish` and `delete` carried the personal access token straight to stderr and into CI logs ([#&#8203;2186](https://github.com/eclipse-openvsx/openvsx/pull/2186))\n\n- A connection lost after a JSON response has started no longer leaves the command waiting on a body that is not coming: the response's own error is now what settles the request, so it fails with the reset rather than hanging ([#&#8203;2186](https://github.com/eclipse-openvsx/openvsx/pull/2186))\n\n- Requests now give up after 30 seconds without progress instead of hanging indefinitely when a server accepts a connection and then says nothing. `OVSX_TIMEOUT` overrides the duration in milliseconds and `OVSX_TIMEOUT=0` disables it; it measures inactivity, so a large extension downloading slowly is unaffected, and it covers the trusted-publishing ID token request as well as the registry's own ([#&#8203;2186](https://github.com/eclipse-openvsx/openvsx/pull/2186))\n\n- Fix downloads that could be read before they were written. `download` resolved when the response ended rather than when the file was closed, and a write stream opens and flushes asynchronously, so a caller reading the path immediately afterwards could find the file empty or absent - which `verify` did, intermittently failing to read the public key it had just fetched. A failed download no longer touches the target path: the body is written beside it and renamed into place only once it has arrived whole, so a 404 or a dropped connection leaves what was there alone. A connection dropped mid-download now rejects rather than leaving the caller waiting forever ([#&#8203;2185](https://github.com/eclipse-openvsx/openvsx/pull/2185))\n\n##### Changed\n\n- `createNamespace`, `verifyPat`, `publish` and `delete` now send the personal access token primarily via an `Authorization: Bearer` header (or, when `OVSX_USERNAME`/`OVSX_PASSWORD` are set, an `X-OpenVSX-Token` header, since `Authorization` is then already in use for Basic auth to a fronting proxy), moving away from a `token` query parameter that gets recorded in server and reverse-proxy access logs. The CLI checks the registry's reported version (`/api/version`) and only still sends the token as a query parameter, alongside the header, when talking to a registry older than 1.3.0, i.e. one that predates header support - including one whose version can't be determined at all, which is treated as too old rather than assumed to be caught up; on 1.3.0 and later the header is all it sends ([#&#8203;1344](https://github.com/eclipse-openvsx/openvsx/issues/1344))\n- `publish --trusted-publishing` retries the token exchange when the registry answers that it could not verify the ID token (502, 503, 504), rather than failing the build on a blip reaching the identity provider. A refusal is never retried\n- `publish --trusted-publishing` requests a new token and retries once when the registry refuses the one it was publishing with. The issued token is short-lived and shared by every target platform of a release, so publishing a wide fan-out of large packages could outlive it and fail partway through. Targets that are refused together share one new token, and a token supplied with `--pat` is never retried\n- Bump minimum supported Node.js version to 22, matching the webui component\n\n### [`v1.1.1`](https://github.com/eclipse-openvsx/openvsx/blob/HEAD/cli/CHANGELOG.md#v111-09082026)\n\n[Compare Source](https://github.com/eclipse-openvsx/openvsx/compare/v1.1.0...v1.1.1)\n\n### [`v1.1.0`](https://github.com/eclipse-openvsx/openvsx/blob/HEAD/cli/CHANGELOG.md#v110-02082026)\n\n[Compare Source](https://github.com/eclipse-openvsx/openvsx/compare/v1.0.2...v1.1.0)\n\n##### Added\n\n- Add an encrypted filestore as fallback to the system keychain if it cant be accessed ([#&#8203;1950](https://github.com/eclipse/openvsx/pull/1950))\n- Add `--allow-missing-repository` option to the `publish` command, passed on to `vsce` to package an extension whose `package.json` has no `repository` field without asking for confirmation ([#&#8203;1735](https://github.com/eclipse-openvsx/openvsx/issues/1735))\n- Support trusted publishing: `publish` can exchange an OIDC ID token for a short-lived publishing token, via `--trusted-publishing`, `--idToken` and `--oidcAudience`\n\n##### Changed\n\n- Replace `keytar` with `cross-keychain` to store credentials in the system keychain ([#&#8203;1950](https://github.com/eclipse/openvsx/pull/1950))\n- Mask token input when using `login` command ([#&#8203;1966](https://github.com/eclipse-openvsx/openvsx/pull/1966)\n\n##### Dependencies\n\n- Bump js-yaml from `4.2.0` to `4.3.0` ([#&#8203;1976](https://github.com/eclipse/openvsx/pull/1976))\n- Bump tar from `7.5.16` to `7.5.21` ([#&#8203;1987](https://github.com/eclipse/openvsx/pull/1987))\n- Bump brace-expansion from `1.1.16` to `1.1.18` ([#&#8203;2031](https://github.com/eclipse/openvsx/pull/2031))\n\n### [`v1.0.2`](https://github.com/eclipse-openvsx/openvsx/blob/HEAD/cli/CHANGELOG.md#v102-23062026)\n\n[Compare Source](https://github.com/eclipse-openvsx/openvsx/compare/v1.0.1...v1.0.2)\n\n##### Dependencies\n\n- Bump tmp from `0.2.6` to `0.2.7` ([#&#8203;1903](https://github.com/eclipse/openvsx/pull/1903))\n- Bump tar from `7.5.11` to `7.5.16` ([#&#8203;1911](https://github.com/eclipse/openvsx/pull/1911))\n- Bump form-data from `4.0.4` to `4.0.6` ([#&#8203;1910](https://github.com/eclipse/openvsx/pull/1910))\n- Bump js-yaml from `4.1.1` to `4.2.0` ([#&#8203;1912](https://github.com/eclipse/openvsx/pull/1912))\n- Bump markdown-it from `14.1.1` to `14.2.0` ([#&#8203;1913](https://github.com/eclipse/openvsx/pull/1913))\n\n</details>\n\n---\n\n### Configuration\n\n📅 **Schedule**: (UTC)\n\n- Branch creation\n  - At any time (no schedule defined)\n- Automerge\n  - At any time (no schedule defined)\n\n🚦 **Automerge**: Disabled by config. Please merge this manually once you are satisfied.\n\n♻ **Rebasing**: Whenever MR becomes conflicted, or you tick the rebase/retry checkbox.\n\n🔕 **Ignore**: Close this MR and you won't be reminded about this update again.\n\n---\n\n - [ ] <!-- rebase-check -->If you want to rebase/retry this MR, check this box\n\n---\n\nThis MR has been generated by [Mend Renovate CLI](https://github.com/renovatebot/renovate).\n<!--renovate-debug:eyJjcmVhdGVkSW5WZXIiOiI0MC4xMC4yLTEwLWc4ZTU5YTE2ZWMiLCJ1cGRhdGVkSW5WZXIiOiI0NC4xMDEuMC1naXRsYWIiLCJ0YXJnZXRCcmFuY2giOiJtYWluIiwibGFiZWxzIjpbImF1dG9tYXRpb246Ym90LWF1dGhvcmVkIiwiZGV2b3BzOjpjcmVhdGUiLCJncm91cDo6ZWRpdG9yIGV4dGVuc2lvbnMiLCJtYWludGVuYW5jZTo6ZGVwZW5kZW5jeSIsInNlY3Rpb246OmRldiIsInR5cGU6Om1haW50ZW5hbmNlIl19-->",
+  "createdAt": "2026-06-30T16:11:56Z",
+  "mergedAt": "2026-10-21T17:51:31Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3270",
+  "author": {
+    "username": "gitlab-dependency-update-bot"
+  },
+  "diffRefs": {
+    "baseSha": "75052908f3b437fb81b2f172c52189e98fd6a34f",
+    "headSha": "895184525f352af08d968ab42f03aafe102d4a42",
+    "startSha": "75052908f3b437fb81b2f172c52189e98fd6a34f"
+  },
+  "diffStatsSummary": {
+    "additions": 1835,
+    "deletions": 18,
+    "fileCount": 2
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "dbernardi"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "895184525f352af08d968ab42f03aafe102d4a42",
+        "committedDate": "2026-10-20T14:50:46-07:00",
+        "authoredDate": "2026-09-17T12:10:14+00:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/24165b3728a33d9cca72998402197e1e3ef7b07d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3509087496",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-06-30T16:11:56Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/62a8744bac564a572e81adfd9b4ddc03369c4466",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3509088043",
+            "body": "### Renovate Comment\n\n\n## What are the next steps?\n\nIf you have been assigned as a reviewer to this Merge Request,\nplease review this Merge Request with the same scrutiny as any community contribution:\n\n1.  Ensure that the dependencies updated meet our standards:\n    - _Security_: Dependencies do not contain malicious code\n    - _Performance_: Dependencies do not bloat the application code or prolong CI times unnecessarily\n    - _Stability_: Pipelines are passing\n\n2.  Review the changes introduced by the version upgrade. Consider using https://my.diffend.io to compare the two versions in case the updated dependency is either a Ruby Gem or a Node.js package, for example to [compare `pg_query` `2.1.0` and `2.1.4`](https://my.diffend.io/gems/pg_query/2.1.0/2.1.4).\n\n3.  Check if `bundle install` works locally, in the context of GDK.\n\n4.  If tests are passing and you've reviewed the updated dependencies, execute pipelines in the [context of the main project][main_context]\n\n    This MR is created from a fork, therefore not _all_ jobs (e.g. Danger) might have been executed.\n    Instead of hitting MWPS right away, you might want to wait until the pipeline you've just triggered finished.\n\n    _Note_: This might not be available in projects, in that case merging right away is an option\n\n5.  Assign the current milestone to the MR\n\n6.  Merge away!\n\n## Troubleshooting\n\nWe have assembled some [FAQs] to help reviewers of these kind of merge requests.\n\n<small>\n\n[Improve this message][message_source] – The JSON comment below is for [automation purposes][process].\n\n</small>\n\n[renovate-gitlab-bot]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot\n[main_context]: https://docs.gitlab.com/ee/ci/pipelines/merge_request_pipelines.html#run-pipelines-in-the-parent-project\n[message_source]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/renovate/comment_templates/default.md\n[process]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/process.md\n[FAQs]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/faq.md\n\n\n```json\n{\"labels\":[\"maintenance::dependency\",\"type::maintenance\",\"automation:bot-authored\",\"group::editor extensions\",\"devops::create\",\"section::dev\"],\"assignees\":[\"gitlab-dependency-update-bot\"],\"reviewers\":[\"andrei.zubov\",\"dbernardi\",\"erran\",\"jerasmus\",\"juhee.lee\",\"tristan.read\"]}\n```",
+            "createdAt": "2026-06-30T16:12:01Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ffb82e3b9e28f9218470c657019b5958e2f10b8d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3509088335",
+            "body": ":warning: @gitlab-dependency-update-bot, you don't have permission to create a pipeline for Code Review Flow in this project. Contact your administrator to update your permissions.\n\nError code: [DCR4003](https://gitlab.com/help/user/duo_agent_platform/flows/foundational_flows/code_review.md#error-dcr4003)",
+            "createdAt": "2026-06-30T16:12:03Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4fa3392abb2eff7b5fa485e9c54e48a7c7e8a623",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3509095952",
+            "body": "mentioned in issue #593",
+            "createdAt": "2026-06-30T16:13:27Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3707d8bb50c9ef30dfd9fd622a626bd8829c1235",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3509096185",
+            "body": "requested review from @tristan.read",
+            "createdAt": "2026-06-30T16:13:30Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b662f01838e3d16302f265ad448a7e11fd41d947",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3509096190",
+            "body": "assigned to @gitlab-dependency-update-bot",
+            "createdAt": "2026-06-30T16:13:30Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a3513c9b83e48e1adcd32a15c4d4be8f2e1c3a0e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3634644514",
+            "body": "changed the description",
+            "createdAt": "2026-08-03T00:12:25Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ee402442eb87e803b714882b7ff51a7765135582",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3668231328",
+            "body": "added 47 commits\n\n<ul><li>3ccc3f95...8a3547f5 - 46 commits from branch <code>gitlab-org:main</code></li><li>a09fe3ee - chore(deps): update dependency ovsx to ^1.1.0</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3270/diffs?diff_id=1953065695&start_sha=3ccc3f959874c756cb1a5e1094d2380edfd92e27)",
+            "createdAt": "2026-08-10T17:58:01Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9604a5159f50daf96a4ff219d5324b79240c48f8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3668231572",
+            "body": "<p>changed title from <code class=\"idiff\">chore(deps): update dependency ovsx to ^1.<span class=\"idiff left right deletion\">0.2</span></code> to <code class=\"idiff\">chore(deps): update dependency ovsx to ^1.<span class=\"idiff left right addition\">1.0</span></code></p>",
+            "createdAt": "2026-08-10T17:58:06Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/04dd56921ec8b3349b698cb1f3775d1abb92af18",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3668231575",
+            "body": "changed the description",
+            "createdAt": "2026-08-10T17:58:06Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6aeb8782dc241213624d38e7841e633c50fc9eda",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3700260302",
+            "body": "added 30 commits\n\n<ul><li>a09fe3ee...164d37cf - 29 commits from branch <code>gitlab-org:main</code></li><li>7a2048eb - chore(deps): update dependency ovsx to ^1.1.1</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3270/diffs?diff_id=1968560543&start_sha=a09fe3eefa8aa8cf99cccf5234f8d04b9c787de0)",
+            "createdAt": "2026-08-18T14:16:07Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/18223fba739b23aa06e006c9d7814b97e221f0ab",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3700260835",
+            "body": "<p>changed title from <code class=\"idiff\">chore(deps): update dependency ovsx to ^1.1.<span class=\"idiff left right deletion\">0</span></code> to <code class=\"idiff\">chore(deps): update dependency ovsx to ^1.1.<span class=\"idiff left right addition\">1</span></code></p>",
+            "createdAt": "2026-08-18T14:16:13Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a1ac7af399742764440114c728536dd90608adff",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3700260839",
+            "body": "changed the description",
+            "createdAt": "2026-08-18T14:16:13Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f3072da6702fe51169a30d193c814320fa217f65",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3716668265",
+            "body": "changed the description",
+            "createdAt": "2026-08-21T14:09:49Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5fc748e320df1808eae199c7455c47653783d529",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3724747047",
+            "body": "<!-- policy_violation_comment -->\n<!-- violated_reports: scan_finding -->\n\n\nGitLab Dependency Bot, this merge request has policy violations and errors.\n**To unblock this merge request, fix these items:**\n\n- Resolve all violations in the following merge request approval policies: Block new high/critical SCA on production apps.\nIf you think these items shouldn't be violations, ask eligible approvers of each policy to approve this merge request.\n\n**Note:** The following policies are in warn mode and can be bypassed to make approvals optional: \n- Block new high/critical SCA on production apps\n\n\n\n### :construction: **Violations from warn mode policies that users can bypass**\n\n\n\n---\n\n\n:information_source: **Comparison pipelines**\n\n- Target branch (`main`): [#2768805950](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/pipelines/2768805950)\n- Source branch (`renovate/ovsx-1.x`): [#2769520846](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/pipelines/2769520846), [#2769520949](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/pipelines/2769520949)\n\n",
+            "createdAt": "2026-08-24T10:48:53Z",
+            "system": false,
+            "author": {
+              "username": "GitLab-Security-Bot",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/620f7aa8fcefcaa311a1308b9ad42115662d4064",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3815050541",
+            "body": "changed the description",
+            "createdAt": "2026-09-10T12:11:56Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ef89087309b6243519a29df4fbf179142d5954b0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3818837825",
+            "body": "added 58 commits\n\n<ul><li>7a2048eb...89545d3a - 57 commits from branch <code>gitlab-org:main</code></li><li>6da715ce - chore(deps): update dependency ovsx to ^1.1.1</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3270/diffs?diff_id=2018925498&start_sha=7a2048ebb7f5606a99a72e5bfdf0dcb4e6c124ed)",
+            "createdAt": "2026-09-11T00:10:34Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cb05f76a1cdba5d7f074e9c7ba936017a5ba9e2a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3850069221",
+            "body": "added 10 commits\n\n<ul><li>6da715ce...e824b04c - 9 commits from branch <code>gitlab-org:main</code></li><li>e3d90b1b - chore(deps): update dependency ovsx to ^1.2.0</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3270/diffs?diff_id=2032959871&start_sha=6da715ce4569e918e4fc9f81e4732086506d15f4)",
+            "createdAt": "2026-09-17T12:10:19Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4516eb2f2b2eb0f9b4cff2a4a4a1a2c6005bae17",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3850069886",
+            "body": "<p>changed title from <code class=\"idiff\">chore(deps): update dependency ovsx to ^1.<span class=\"idiff left right deletion\">1.1</span></code> to <code class=\"idiff\">chore(deps): update dependency ovsx to ^1.<span class=\"idiff left right addition\">2.0</span></code></p>",
+            "createdAt": "2026-09-17T12:10:26Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/036cb03f79891d11ffbe8f9e284dee9d87231368",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3850069892",
+            "body": "changed the description",
+            "createdAt": "2026-09-17T12:10:26Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/78f69b1784c4087842a9e77fa130d9eb1faa892b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3891328099",
+            "body": "changed the description",
+            "createdAt": "2026-09-23T12:13:15Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bb0e6f7421b392ee216817cd22e2e9c3f923d3d9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3905715015",
+            "body": "changed the description",
+            "createdAt": "2026-09-25T16:14:33Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c8ac9015bd721ffa481d0ea4a1076d45047001da",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3979844447",
+            "body": "### Edited/Blocked Notification\n\nRenovate will not automatically rebase this MR, because it does not recognize the last commit author and assumes somebody else may have edited the MR.\n\nYou can manually request rebase by checking the rebase/retry box above.\n\n ⚠️ **Warning**: custom changes will be lost.",
+            "createdAt": "2026-10-08T18:09:46Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fee2b4680d575dc07e0afcfced74ff51605aa1b1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4054103164",
+            "body": "added 98 commits\n\n<ul><li>e3d90b1b9d7fd7df95e299c172f2812a441119e5...75052908f3b437fb81b2f172c52189e98fd6a34f - 97 commits from branch <code>gitlab-org:main</code></li><li>895184525f352af08d968ab42f03aafe102d4a42 - chore(deps): update dependency ovsx to ^1.2.0</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3270/diffs?diff_id=2121999655&start_sha=e3d90b1b9d7fd7df95e299c172f2812a441119e5)",
+            "createdAt": "2026-10-20T21:51:04Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1d90258e6e695ebfef3fdd749a02fa2b80698cbf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4054109118",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@peterhegman` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/peterhegman) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/peterhegman.png){width=12} (UTC-7) | `@jerasmus` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/jerasmus) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/jerasmus.png){width=12} (UTC+2) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/17357080590) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-10-20T21:52:25Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/54bb1b7e3991e19adfe25ffe6df966aa9aac1f7e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4060371784",
+            "body": "Just rebased the exact same content onto main to get a passing pipeline, LGTM :rocket:",
+            "createdAt": "2026-10-21T16:52:03Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e40db9d05f4c0432127371bc6bd811eb61760102",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4060372209",
+            "body": "approved this merge request",
+            "createdAt": "2026-10-21T16:52:06Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/966bd0f889538ae938576cfb4a4e7327e09cc4fd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4060372857",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-10-21T16:52:12Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7de2354b50490442d5eed10d3be997753527b3c1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4060842447",
+            "body": "mentioned in commit c605d6da12328248145c0eb87739c4a1b42232a5",
+            "createdAt": "2026-10-21T17:51:32Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/431277df69d9d39bb09c1d2f12c00d1ec591d3f9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4064014723",
+            "body": "mentioned in merge request !3430",
+            "createdAt": "2026-10-21T23:46:40Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e471166869ffe0f5a35982f2d9035ee6ba8e4c7f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4071107913",
+            "body": ":tada: This MR is included in version 7.3.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.3.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-10-22T19:55:26Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

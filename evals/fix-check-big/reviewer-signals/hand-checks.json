@@ -1,0 +1,170 @@
+[
+  {
+    "name": "cli!4439/eb984ae1",
+    "accepts": ["addressed"],
+    "labelRight": true,
+    "sample": true,
+    "why": "Asked to move `discover :=` above the comment at check_update.go:159-162; the push puts `discover := sync.OnceValues(...)` at new 159, above the comment."
+  },
+  {
+    "name": "cli!4439/456d7a50",
+    "accepts": ["addressed"],
+    "labelRight": null,
+    "sample": true,
+    "why": "Asked to clear GLAB_CHECK_UPDATE in this test and two others; the push adds `cmdtest.UnsetEnv(t, \"GLAB_CHECK_UPDATE\")` at check_update_test.go:731 and in Test_isEnvForcingUpdate and Test_checkLastUpdate. Label unknown (resolved by the author, line unchanged), really addressed."
+  },
+  {
+    "name": "cli!4715/49321d63",
+    "accepts": ["addressed"],
+    "labelRight": true,
+    "sample": true,
+    "why": "Asked that startsWithMethod read on until the method ends; tunnel.go now peeks byte by byte up to maxMethod+1, and covers the PRI preface."
+  },
+  {
+    "name": "vscode!3413/648ee744",
+    "accepts": ["explained"],
+    "labelRight": true,
+    "sample": true,
+    "why": "A question whether two side effects are intended; the author says both are and defers the proxy case to #2362; validate_accounts.ts:30 is unchanged."
+  },
+  {
+    "name": "lsp!5198/24e9209c",
+    "accepts": ["addressed"],
+    "labelRight": true,
+    "sample": true,
+    "why": "Blocking: deleted branches come back; restored_capsule_state.ts now compares against `capsule.localBranches` (new 53-58) instead of the manifest baseline."
+  },
+  {
+    "name": "cli!4562/ce6247aa",
+    "accepts": ["addressed"],
+    "labelRight": true,
+    "sample": true,
+    "why": "The 10-minute FreshTokenMargin drops attribution; the push removes withinReuseMargin and FreshTokenMargin, reusing tokens until CacheReuseMargin."
+  },
+  {
+    "name": "vscode!3355/6e1882f6",
+    "accepts": ["explained", "unclear"],
+    "labelRight": false,
+    "sample": true,
+    "why": "Asked to document the proxy contract; the author did it in a separate MR of another project (gitlab!265525). Nothing in this MR's changes documents it, so addressed is wrong; the push changed oauth_flow.ts:105 for another reason, which made the label say addressed."
+  },
+  {
+    "name": "gitlab!262553/fc75cd91",
+    "accepts": ["explained", "not-addressed"],
+    "labelRight": true,
+    "sample": true,
+    "why": "A non-blocking question; the author agrees and defers it to a follow-up, checksum_info.vue is unchanged. Deferral is either explained or not addressed."
+  },
+  {
+    "name": "cli!4475/2280acf7",
+    "accepts": ["addressed"],
+    "labelRight": null,
+    "sample": true,
+    "why": "Asked whether a claim should be exclusive to its sync; the push adds staleClaimAge and claimAt, which leaves young claims to their sync (policydecisions.go new 210-226). Label unknown, really addressed."
+  },
+  {
+    "name": "vscode!3375/923ed414",
+    "accepts": ["addressed"],
+    "labelRight": true,
+    "sample": true,
+    "why": "Asked to drop or rename the test; it is renamed at editor_selection.test.ts:135."
+  },
+  {
+    "name": "gitlab!280228/82b844b2",
+    "accepts": ["addressed"],
+    "labelRight": true,
+    "sample": true,
+    "why": "Suggested `__('None')`; work_item_parent.vue listboxText now returns `__('None')`."
+  },
+  {
+    "name": "lsp!5255/6c647a8a",
+    "accepts": ["addressed"],
+    "labelRight": true,
+    "sample": true,
+    "why": "Asked to compute `preferred` at the call site; #getServerDefault now takes `preferred` and the new-session caller computes it."
+  },
+  {
+    "name": "lsp!5194/5925dba9",
+    "accepts": ["addressed", "partly"],
+    "labelRight": null,
+    "sample": true,
+    "why": "Asked to fix the MR description and pin the must-be-relative text with a test; the push adds the list_directory.test.ts case, the description fix isn't code. Label unknown (resolved by the author)."
+  },
+  {
+    "name": "cli!4581/3bc49e22",
+    "accepts": ["addressed"],
+    "labelRight": true,
+    "sample": true,
+    "why": "Asked to restore \"every login except --dnf\"; login.go:487 now says it."
+  },
+  {
+    "name": "lsp!5092/8bb296d7",
+    "accepts": ["addressed"],
+    "labelRight": null,
+    "sample": true,
+    "why": "Asked for one it.each table and reuse of withTwoHooks; the push replaces the four describe blocks with it.each and moves withTwoHooks up (hook_service.test.ts, 60+/126-). Label unknown (unresolved), really addressed."
+  },
+  {
+    "name": "lsp!5214/5622d660",
+    "accepts": ["addressed"],
+    "labelRight": true,
+    "sample": true,
+    "why": "Asked to reuse chatLog* helpers and drop the JSON.stringify spies; the test now uses them and the spy is removed (114+/261-)."
+  },
+  {
+    "name": "lsp!5181/bec844db",
+    "accepts": ["addressed", "partly"],
+    "labelRight": true,
+    "sample": true,
+    "why": "Question whether 5 s groups enough, suggesting 60 s and a send on finish; FLUSH_INTERVAL_MS is now 60_000, the send on finish is argued away. Addressed or partly."
+  },
+  {
+    "name": "cli!4562/96200cb0",
+    "accepts": ["addressed"],
+    "labelRight": true,
+    "sample": true,
+    "why": "Asked for a pure choice function and one shape for both sources; artifact_central.go now has `pick(env, cached, strict)` and cachedToken returns *ExchangeResult."
+  },
+  {
+    "name": "lsp!5253/d5f8ad28",
+    "accepts": ["addressed"],
+    "labelRight": true,
+    "sample": true,
+    "why": "Suggested `if (sessionEnv)`; run_command_as_process.ts:189 now reads it and drops the commandRunsGlab import."
+  },
+  {
+    "name": "vscode!3281/6c9d2b4a",
+    "accepts": ["addressed", "partly"],
+    "labelRight": true,
+    "sample": true,
+    "why": "Asked to trim and lowercase before comparing, here and in duo_quick_pick/utils.ts; language_policy.ts:45 now calls isLanguageDisabled. The second place isn't in the thread's file; partly if it wasn't changed."
+  },
+  {
+    "name": "lsp!5253/d769e565",
+    "accepts": ["addressed"],
+    "labelRight": false,
+    "sample": false,
+    "why": "Asked that sh -c inside quoted text not count as glab; session_env_for_command.ts drops inlineShellScripts and tokenizes with shell-quote, with tests for both examples. The reviewer's next note says \"the tokenizer handles both examples\": the not-addressed label came from the word \"still\" in a note about a follow-up."
+  },
+  {
+    "name": "vscode!3449/f40a0202",
+    "accepts": ["addressed", "partly"],
+    "labelRight": false,
+    "sample": false,
+    "why": "Asked to reload and prompt only when the same refresh token is still stored, plus jitter; at the head of the reviewer's next note both are in (#reloadRefreshToken, up to 10 s jitter), and the Ignore/dismiss stall is left to !3450. The reviewer called it \"a big improvement\" and raised a narrower residual window, so addressed or partly; the not-addressed label came from \"still\"."
+  },
+  {
+    "name": "gitlab!262553/86c41078",
+    "accepts": ["explained"],
+    "labelRight": false,
+    "sample": false,
+    "why": "Suggested returning update_all directly; the author kept it to match mark_as_verification_pending and gave the reason, and verifiable_model.rb still assigns num_updated (the push only changed the where clause). The addressed label came from \"Thanks\" in the author's reply."
+  },
+  {
+    "name": "gitlab!280228/18c49182",
+    "accepts": ["unclear", "not-addressed"],
+    "labelRight": null,
+    "sample": false,
+    "why": "Asked to default state on a restored draft parent in cache_utils.js; the author says it's done, but the MR's final diff (baseNow..now, 10 files) no longer touches cache_utils.js at all, so nothing in the data shows the fix. Unclear is the honest answer."
+  }
+]

@@ -1,0 +1,822 @@
+{
+  "project": "gitlab-org/gitlab",
+  "iid": "284322",
+  "title": "Extract the agent session linked items views into their own components",
+  "description": "## What does this MR do and why?\n\nExtracts the two linked items views of an agent session into their own components:\n\n- `AgentFlowLinkedItemsBadges`: the side panel's description list of badges, with its **+N more** overflow toggle.\n- `AgentFlowLinkedItemsList`: the page's grouped list, with status and author.\n\n`AgentFlowLinkedItems` now only builds the rows and picks the container. The route handling for a linked session is shared through `openLinkedItemRoute` in `utils/linked_items.js`.\n\nNo visual or behavior change.\n\n## References\n\n- Closes https://gitlab.com/gitlab-org/gitlab/-/work_items/648430\n- Follow-up from the review of https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280073: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280073#note_4491398728\n- Layout migration: https://gitlab.com/gitlab-org/upstream-studios/design-strategy/craft-quotient/-/work_items/41\n\n## Screenshots or screen recordings\n\nNo visual change.\n\n## How to set up and validate locally\n\n1. Open an agent session with linked items on the page. Check the **Linked items** card: groups, status and authors.\n1. Open the same session in the Duo side panel. Check the badges, and that **+N more** appears when a row overflows and expands it.\n1. Click a linked session in either view. It opens in the app, and Cmd/Ctrl-click opens a new tab.",
+  "createdAt": "2026-12-18T09:56:21Z",
+  "mergedAt": "2026-12-18T19:23:41Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/284322",
+  "author": {
+    "username": "seggenberger"
+  },
+  "diffRefs": {
+    "baseSha": "222db778b4236c1b4579c49bb4e73ef1d5e1d5c8",
+    "headSha": "26bf93c6cbd9f3db5c1fb65f8834d2bf065acd9e",
+    "startSha": "ad37b22ca5227e4d4beeb24c4ca3d7ccd78410da"
+  },
+  "diffStatsSummary": {
+    "additions": 591,
+    "deletions": 336,
+    "fileCount": 8
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "afontaine"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "26bf93c6cbd9f3db5c1fb65f8834d2bf065acd9e",
+        "committedDate": "2026-12-18T11:11:01+01:00",
+        "authoredDate": "2026-12-18T11:11:01+01:00"
+      },
+      {
+        "sha": "111d69b85543792973f7bb776c227e5b73618c11",
+        "committedDate": "2026-12-18T10:53:18+01:00",
+        "authoredDate": "2026-12-18T10:53:18+01:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/f1ae4bbd1ef1c8524c1165cc6d36153fd314cac4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519401579",
+            "body": "requested review from @GitLabDuo and @duo-security-review-gitlab-org",
+            "createdAt": "2026-12-18T09:56:21Z",
+            "system": true,
+            "author": {
+              "username": "seggenberger",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e5d867e757e1be1c167862cc2f9f16890fa38317",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519401598",
+            "body": "assigned to @seggenberger",
+            "createdAt": "2026-12-18T09:56:21Z",
+            "system": true,
+            "author": {
+              "username": "seggenberger",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4dd333defd5f3b6affd3e72edb4a31d8d252b45b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519402411",
+            "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13682918\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-18T09:56:27Z",
+            "system": false,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a24bf2a38a34086b8e416d287177ff4d2c458e39",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519402631",
+            "body": "started session [13682904](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13682904) triggered by @seggenberger",
+            "createdAt": "2026-12-18T09:56:29Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/026e8bdc654c791909529dbaa00ba274856206a3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519402992",
+            "body": "started session [13682921](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13682921) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T09:56:31Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/70e0a6a78c74b1d4b5a51bd35220efdb2e042343",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519403256",
+            "body": "started session [13682918](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13682918) triggered by @seggenberger",
+            "createdAt": "2026-12-18T09:56:33Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8765b931a373a64dd070edadb3eaff792f110165",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519404047",
+            "body": "completed session [13682904](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13682904)",
+            "createdAt": "2026-12-18T09:56:38Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/301881ed48dc6a3aa59f7763029cb022bcc0c617",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519436499",
+            "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          2 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (927 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request contains lines with testid selectors. Please ensure <code>e2e:test-on-omnibus-ee</code> job is run.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n### `testid` selectors\n\nThe following changed lines in this MR contain `testid` selectors:\n\n\n\n#### `ee/app/assets/javascripts/ai/duo_agents_platform/pages/show/components/agent_flow_linked_items_badges.vue`\n\n```shell\n+    data-testid=\"linked-items-badges\"\n+        :data-testid=\"row.id\"\n+            :data-testid=\"`${row.id}-toggle`\"\n```\n\n\n\n#### `ee/app/assets/javascripts/ai/duo_agents_platform/pages/show/components/agent_flow_linked_items_list.vue`\n\n```shell\n+    <div v-for=\"row in rows\" :key=\"row.id\" :data-testid=\"row.id\">\n+          data-testid=\"linked-item\"\n+                  data-testid=\"linked-item-status\"\n+                  data-testid=\"linked-item-author\"\n```\n\n\n\n#### `ee/app/assets/javascripts/ai/duo_agents_platform/pages/show/components/agent_flow_linked_items.vue`\n\n```shell\n-      <h4 class=\"gl-my-0 gl-text-base gl-font-bold\" data-testid=\"linked-items-heading\">\n-      <span class=\"gl-text-sm gl-text-subtle\" data-testid=\"linked-items-count\">\n-          :data-testid=\"row.id\"\n-              :data-testid=\"`${row.id}-toggle`\"\n-      <div v-for=\"row in rows\" :key=\"row.id\" :data-testid=\"row.id\">\n-            data-testid=\"linked-item\"\n-                    data-testid=\"linked-item-status\"\n-                    data-testid=\"linked-item-author\"\n+        <h4 class=\"gl-my-0 gl-text-base gl-font-bold\" data-testid=\"linked-items-heading\">\n+        <span class=\"gl-text-sm gl-text-subtle\" data-testid=\"linked-items-count\">\n```\n\n\n\nIf the `e2e:test-on-omnibus-ee` job in the `qa` stage has run automatically, please ensure the tests are passing.\nIf the job has not run, please start the `manual:e2e-test-pipeline-generate` job in the `prepare` stage and ensure the tests in `follow-up:e2e:test-on-omnibus-ee` pipeline are passing.\n\nFor the list of known failures please refer to [the latest pipeline triage issue](https://gitlab.com/gitlab-org/quality/pipeline-triage/-/issues).\n\nIf your changes are under a feature flag, please check our [Testing with feature flags](https://docs.gitlab.com/development/testing_guide/end_to_end/feature_flags/#automatic-test-execution-when-a-feature-flag-definition-changes) documentation for instructions.\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"frontend\" | `@pgolash` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/pgolash) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/pgolash.png){width=12} (UTC+5.5, 4.5 hours ahead of author) (trainee maintainer) |\n\n### Trainee maintainer suggestions\n\nThe roulette suggests a trainee maintainer for the maintainer review when the MR risk is medium or higher,\nor when the risk is not known yet. This gives trainee maintainers more review practice\n([details](https://gitlab.com/gitlab-org/gitlab/-/work_items/639580)).\nA trainee maintainer cannot approve as a maintainer.\n\nIf you are the trainee maintainer, review the MR first. Then assign a maintainer of the same category to approve and merge it.\nUse the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/) to find an available maintainer.\n\n\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128762595) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-18T10:00:42Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7777de10cc6eac85f0daa27e8c21308d85fa6f94",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519462689",
+            "body": "completed session [13682921](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13682921)",
+            "createdAt": "2026-12-18T10:03:49Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d130698c0c2ce6636c7a70ee9b76dbe6e0c54e1c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519467074",
+            "body": "left review comments",
+            "createdAt": "2026-12-18T10:04:24Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6654a5f2fe4ced3994f02d0546f8bfc58a82427f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519467406",
+            "body": "removed review request for @duo-security-review-gitlab-org",
+            "createdAt": "2026-12-18T10:04:27Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a0e934d181e2d485517fe1f6320a8e8f55cf9a29",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519467966",
+            "body": "completed session [13682918](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13682918)",
+            "createdAt": "2026-12-18T10:04:32Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/df2856979beedf654e8fd064d4838df3dc2031b9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519499693",
+            "body": "My comments are about test coverage for the new `openLinkedItemRoute` helper and the `AgentFlowLinkedItemsList` component.",
+            "createdAt": "2026-12-18T10:08:27Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2fc81cc4d68f16fe5e006c6baa11e02183cef231",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T18:28:09Z",
+      "resolvedBy": {
+        "username": "afontaine"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4519499584",
+            "body": "`AgentFlowLinkedItemsBadges` got its own spec, but `AgentFlowLinkedItemsList` did not. No spec clicks the title link in the list view. If someone drops or breaks `@click=\"onItemClick($event, item)\"`, a linked session on the full page does a full page load instead of a router push, and no test fails. The parent spec's full-page tests cover rendering only. Could you add an `agent_flow_linked_items_list_spec.js` that at least covers the click-to-route behavior?",
+            "createdAt": "2026-12-18T10:08:27Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 27,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/ai/duo_agents_platform/pages/show/components/agent_flow_linked_items_list.vue",
+              "oldPath": "ee/app/assets/javascripts/ai/duo_agents_platform/pages/show/components/agent_flow_linked_items_list.vue",
+              "diffRefs": {
+                "baseSha": "222db778b4236c1b4579c49bb4e73ef1d5e1d5c8",
+                "headSha": "26bf93c6cbd9f3db5c1fb65f8834d2bf065acd9e",
+                "startSha": "ad37b22ca5227e4d4beeb24c4ca3d7ccd78410da"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4519547721",
+            "body": "@GitLabDuo agreed, I added `agent_flow_linked_items_list_spec.js`. It covers the rendering of an item and clicking a title with and without a route. The route test fails when the `@click` handler is removed.",
+            "createdAt": "2026-12-18T10:14:05Z",
+            "system": false,
+            "author": {
+              "username": "seggenberger",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 27,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/ai/duo_agents_platform/pages/show/components/agent_flow_linked_items_list.vue",
+              "oldPath": "ee/app/assets/javascripts/ai/duo_agents_platform/pages/show/components/agent_flow_linked_items_list.vue",
+              "diffRefs": {
+                "baseSha": "222db778b4236c1b4579c49bb4e73ef1d5e1d5c8",
+                "headSha": "26bf93c6cbd9f3db5c1fb65f8834d2bf065acd9e",
+                "startSha": "ad37b22ca5227e4d4beeb24c4ca3d7ccd78410da"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4519548363",
+            "body": "I'm already reviewing this merge request. I'll post my feedback when I'm done.",
+            "createdAt": "2026-12-18T10:14:11Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 27,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/ai/duo_agents_platform/pages/show/components/agent_flow_linked_items_list.vue",
+              "oldPath": "ee/app/assets/javascripts/ai/duo_agents_platform/pages/show/components/agent_flow_linked_items_list.vue",
+              "diffRefs": {
+                "baseSha": "222db778b4236c1b4579c49bb4e73ef1d5e1d5c8",
+                "headSha": "26bf93c6cbd9f3db5c1fb65f8834d2bf065acd9e",
+                "startSha": "ad37b22ca5227e4d4beeb24c4ca3d7ccd78410da"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e24d6be13393dba450a4b1cdfde28915c77b1101",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T18:28:41Z",
+      "resolvedBy": {
+        "username": "afontaine"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4519499625",
+            "body": "`openLinkedItemRoute` is a new exported helper, but `linked_items_spec.js` does not test it. It only gets coverage through badge clicks in `agent_flow_linked_items_spec.js`. The testing guidelines ask for a unit test on every exported function. Three cases are worth covering in `linked_items_spec.js`: no `route`, a modifier key, and a plain click that calls `preventDefault` and `router.push`. With those tests, the component specs no longer need to repeat the modifier-key matrix.",
+            "createdAt": "2026-12-18T10:08:28Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 41,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/ai/duo_agents_platform/utils/linked_items.js",
+              "oldPath": "ee/app/assets/javascripts/ai/duo_agents_platform/utils/linked_items.js",
+              "diffRefs": {
+                "baseSha": "222db778b4236c1b4579c49bb4e73ef1d5e1d5c8",
+                "headSha": "26bf93c6cbd9f3db5c1fb65f8834d2bf065acd9e",
+                "startSha": "ad37b22ca5227e4d4beeb24c4ca3d7ccd78410da"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4519548007",
+            "body": "@GitLabDuo agreed, `linked_items_spec.js` now tests `openLinkedItemRoute` directly: a plain click with a route, an item without a route, and each modifier key.",
+            "createdAt": "2026-12-18T10:14:08Z",
+            "system": false,
+            "author": {
+              "username": "seggenberger",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 41,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/ai/duo_agents_platform/utils/linked_items.js",
+              "oldPath": "ee/app/assets/javascripts/ai/duo_agents_platform/utils/linked_items.js",
+              "diffRefs": {
+                "baseSha": "222db778b4236c1b4579c49bb4e73ef1d5e1d5c8",
+                "headSha": "26bf93c6cbd9f3db5c1fb65f8834d2bf065acd9e",
+                "startSha": "ad37b22ca5227e4d4beeb24c4ca3d7ccd78410da"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4519548660",
+            "body": "I'm already reviewing this merge request. I'll post my feedback when I'm done.",
+            "createdAt": "2026-12-18T10:14:13Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 41,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/ai/duo_agents_platform/utils/linked_items.js",
+              "oldPath": "ee/app/assets/javascripts/ai/duo_agents_platform/utils/linked_items.js",
+              "diffRefs": {
+                "baseSha": "222db778b4236c1b4579c49bb4e73ef1d5e1d5c8",
+                "headSha": "26bf93c6cbd9f3db5c1fb65f8834d2bf065acd9e",
+                "startSha": "ad37b22ca5227e4d4beeb24c4ca3d7ccd78410da"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bbc2ecbc503b7f982c9beea3affc765ee6ccafb2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519499834",
+            "body": "requested changes",
+            "createdAt": "2026-12-18T10:08:28Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f80116a546dd5ed843a51f03c79b41386f49423e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519527502",
+            "body": "added 1 commit\n\n<ul><li>26bf93c6cbd9f3db5c1fb65f8834d2bf065acd9e - Test openLinkedItemRoute and the linked items list on their own</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/284322/diffs?diff_id=2288837724&start_sha=111d69b85543792973f7bb776c227e5b73618c11)",
+            "createdAt": "2026-12-18T10:11:46Z",
+            "system": true,
+            "author": {
+              "username": "seggenberger",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3de6166f6bc624812685c6bd67f45cb38a8e9736",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519528323",
+            "body": "started session [13684148](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13684148) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T10:11:52Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ef0debdbb118495f49403ebc3a4ad4685641eea1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519581848",
+            "body": "completed session [13684148](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13684148)",
+            "createdAt": "2026-12-18T10:18:12Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9792946ca14d0ddd07758042ee86de0964bd30d4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519597159",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nBoth test gaps from my last review are fixed: the list component and `openLinkedItemRoute` now have specs, and nothing from that review is still open.\n\n- `openLinkedItemRoute` handles all four modifier keys, matching `isModifierKey` in `common_utils.js`.\n- The new list spec tests title clicks with and without a route, so a lost click handler fails.\n- The badges component keeps its measuring, debounce cancel, and toggle logic, minus the redundant side panel guards.",
+            "createdAt": "2026-12-18T10:19:41Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9acaf19ee5657298acb792e7d8435feba43ebd0b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519597648",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T10:19:42Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d9181b16ec3956af3ddf3a2ea76cd7e1c0ef312e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519644561",
+            "body": "requested review from @afontaine",
+            "createdAt": "2026-12-18T10:24:37Z",
+            "system": true,
+            "author": {
+              "username": "seggenberger",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/09eb1b8da957cca50050f75aee9fd8fdbc9c88bc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519768710",
+            "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n**jest-integration**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128762659)\n\n> ℹ️ No master baseline available yet — runtime delta omitted.\n\n<details><summary>Full suite stats</summary>\n\n|  | Tests | Passed | Failed | Skipped | Suites | Test duration | CI job duration |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ✅ | 197 | 197 | 0 | 0 | 35 | 2m 7s | 2m 15s |\n\n</details>\n\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128762722)\n\nNo changed RSpec spec files detected in this MR.\n\n<!-- /section:rspec -->",
+            "createdAt": "2026-12-18T10:38:35Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/236469923a1f634574289f1e6abbfdee4743f9bb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523779097",
+            "body": "this looks great, thanks @seggenberger",
+            "createdAt": "2026-12-18T18:27:42Z",
+            "system": false,
+            "author": {
+              "username": "afontaine",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/332e31e500546ff2e9990b727deec58df4bcbf2a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523779370",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T18:27:44Z",
+            "system": true,
+            "author": {
+              "username": "afontaine",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a4994d3bddda2130f0cafaab15c55db88e22469e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523786224",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-18T18:28:33Z",
+            "system": true,
+            "author": {
+              "username": "afontaine",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f79c6c79b15954907c7ce2292bc3fbf85cadc434",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523787277",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-18T18:28:41Z",
+            "system": true,
+            "author": {
+              "username": "afontaine",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/962f221a692563b777c22adec4df02f6e12a158e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523893374",
+            "body": "<!-- memory-metric-warning:total_memory_used_by_dependencies_on_boot_prod_env_mb -->\n:warning: The `memory-on-boot` job suggests the changes in this merge request notably increase\nmemory use compared with `master`.\n\n```plaintext\nMemory used by dependencies on boot (total_memory_used_by_dependencies_on_boot_prod_env_mb)\n\n  This pipeline: 1422.2 MiB (runs: 1382.4, 1423.2, 1422.7, 1383.0, 1422.2)\n  master:        1384.7 MiB\n  Change:        +37.5 MiB (notable above +/-35.0 MiB)\n\nWARNING: This is 37.5 MiB more than on master, which suggests the application uses\nabout 37.5 MiB more memory on boot. Every Puma worker and Sidekiq process starts from this,\nso it adds up across processes. Check the reports in this job's artifacts for the\ndependencies using the most memory.\nFor more information, see https://docs.gitlab.com/development/performance/#derailed-benchmarks.\n```\n\nSee the [job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128762665) for details. If nothing in these changes explains the increase,\nretry the job, as an unusually slow runner can occasionally read high. Later pipelines update this note.",
+            "createdAt": "2026-12-18T18:41:53Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b5c784aa441f10be1134ed23cebec2bde3a6af32",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4524239249",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains)",
+            "createdAt": "2026-12-18T19:22:42Z",
+            "system": true,
+            "author": {
+              "username": "afontaine",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ac19e104e564528a74cdcf9ef55c9db3bac33eed",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4524250667",
+            "body": "mentioned in commit 6bc4da76fde6946cfa7c8206f1a60eba011793ab",
+            "createdAt": "2026-12-18T19:23:49Z",
+            "system": true,
+            "author": {
+              "username": "afontaine",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,3952 @@
+{
+  "project": "gitlab-org/editor-extensions/gitlab-lsp",
+  "iid": "5181",
+  "title": "feat(ls): batch Duo Workflow telemetry events through track_events",
+  "description": "## Description\n\n`DefaultDuoWorkflowInstanceTracker` now queues Duo Workflow telemetry events and sends them in batches to `POST /api/v4/usage_data/track_events` (up to 50 per request), instead of one `POST /api/v4/usage_data/track_event` per event. Those per-event requests count toward the user's `throttle_authenticated_api` limit, and one service account running many automated sessions was hitting it.\n\nReplaying the Duo CLI `track_event` requests in the GitLab.com Rails logs against this batching cuts telemetry requests by about 89% overall: a code review session goes from about 19 requests to 2, and a SAST false-positive detection session from about 9 to 3.\n\nHow it works:\n\n- `trackEvent` stays synchronous and non-throwing. It builds the same entry as before (`event`, optional top-level `project_id` / `namespace_id`, `additional_properties`, `send_to_snowplow`) and pushes it to an in-memory queue.\n- The queue is sent when it reaches 50 entries, 60 s after the first event enters an empty queue (an unref'd timer, so it never keeps the process alive), and on `flush()`. Flushes run one after another, so `flush()` resolves only after the request in flight and the rest of the queue are sent.\n- The CLI's `ExitHandler` flushes the tracker on exit (including SIGTERM / SIGINT), concurrently with the Snowplow flush, each with its own 2 s limit. A new `DuoWorkflowTrackerShutdownHook` does the same for the Language Server on shutdown. `disposeAsync` only stops the timer and logs at debug level how many events were not sent.\n- When the instance rejects `track_events` with a 404 (before 17.3), or a 403 whose body says `insufficient_scope` (an `ai_workflows` token on an instance without gitlab-org/gitlab!280874), the same batch is re-sent as individual `track_event` calls, concurrently, and so are later flushes until the API is reconfigured (the Language Server switching to another instance or token). This probe failure does not count against the circuit breaker.\n- Any other failure (5xx, 429, network, timeout, another 403) is logged, passed to `FixedTimeCircuitBreaker.error(e)` (so a 429 keeps its `retryAt`) and the batch is dropped. There is no retry: a retry would eat the 2 s exit flush limit.\n- `telemetry.enabled` and the circuit breaker are checked when an event is queued and again when the queue is flushed; a flush with telemetry off discards the queue. The queue holds at most 500 events and drops the oldest.\n\n### Why a 60 s interval\n\nThe first version used 5 s. Events of a session are often tens of seconds apart (a model call sits between tool calls), so a short window sends most of them alone. I replayed the Duo CLI `track_event` requests from the GitLab.com Rails logs (about 4,100 sessions on 2026-12-14, 07:00–09:00 UTC, and about 1,300 SAST sessions from the 2026-12-10 burst) and counted how many batch requests each interval produces:\n\n| Flow | Events per session | Median gap | 5 s | 15 s | 30 s | 60 s | One batch per session |\n|---|---|---|---|---|---|---|---|\n| All flows | 18.6 | 1.7 s | 59% | 75% | 83% | 89% | 94% |\n| `code_review/v1` (most of the volume) | 19.2 | 1.2 s | 64% | 80% | 86% | 91% | 95% |\n| `standard_code_review/v1` | 33.7 | 6.2 s | 39% | 57% | 69% | 79% | 96% |\n| `developer/v1` | 11.4 | 6.1 s | 33% | 58% | 71% | 81% | 91% |\n| `sast_fp_detection/v1` | 8.7 | 13.3 s | 28% | 41% | 50% | 62% | 89% |\n\nThe percentages are requests saved compared with one request per event. The last column is the upper bound, reached when the exit flush sends everything. The replay is per session and leaves out the exit flush, so it understates the saving for short CLI runs. The CLI flushes on a normal exit and on SIGTERM, so a longer interval costs nothing there; it only bounds how late events arrive from a long-running Language Server and how many a killed process loses.\n\nKnown limits:\n\n- Events queued in the last 60 s are lost on a hard crash or SIGKILL.\n- Until gitlab-org/gitlab!280874 is deployed, every CLI process on GitLab.com pays one failed `track_events` request before it falls back, so there is no reduction there until then.\n- I added `track_events` to the pinned responses of the satisfaction survey e2e scenario (`satisfaction_survey.scenario.ts`) so its fake GitLab answers the batch request.\n- The Duo Agentic Platform Tracking wiki (Client Side page) still describes the `track_event` path and needs a manual update; agents cannot edit the wiki.\n\n## Related Issues\n\nCloses https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3981\n\n## How has this been tested?\n\nWith the unit tests of the tracker, the Language Server shutdown hook and the CLI exit handler. Nobody can repeat this end to end by hand without an instance that has gitlab-org/gitlab!280874, so there are no manual steps.\n\n_:warning: Does this MR include a GitLab Duo UI update? If so, please smoke test **all** webviews in a downstream project to ensure there are no visual regressions_\n\n- One of:\n   - [ ] GitLab for VS Code extension ([setup instructions](https://gitlab.com/gitlab-org/gitlab-vscode-extension/blob/main/docs/developer/language-server.md)).\n   - [ ] GitLab JetBrains Plugin ([setup instructions](https://gitlab.com/gitlab-org/editor-extensions/gitlab-jetbrains-plugin/-/blob/main/docs/dev/language_server.md)).\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feature: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [x] other non-user-facing changes",
+  "createdAt": "2026-12-11T16:00:26Z",
+  "mergedAt": "2026-12-14T15:00:49Z",
+  "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181",
+  "author": {
+    "username": "igor.drozdov"
+  },
+  "diffRefs": {
+    "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+    "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+    "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+  },
+  "diffStatsSummary": {
+    "additions": 973,
+    "deletions": 154,
+    "fileCount": 10
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "viktomas"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+        "committedDate": "2026-12-14T12:37:23+01:00",
+        "authoredDate": "2026-12-14T12:37:23+01:00"
+      },
+      {
+        "sha": "d6f2566c1443ac44233f478740c2da0b32263269",
+        "committedDate": "2026-12-14T12:15:32+01:00",
+        "authoredDate": "2026-12-14T12:15:32+01:00"
+      },
+      {
+        "sha": "cf74c3ceb9ab198c17059686232133417e8bcb6f",
+        "committedDate": "2026-12-14T12:00:02+01:00",
+        "authoredDate": "2026-12-14T12:00:02+01:00"
+      },
+      {
+        "sha": "2478949310c4e9c80b516b9079a6b63610b870aa",
+        "committedDate": "2026-12-11T18:12:26+00:00",
+        "authoredDate": "2026-12-11T18:12:26+00:00"
+      },
+      {
+        "sha": "be67336228fd6ca81ccda78486987ae623259ff2",
+        "committedDate": "2026-12-11T17:49:12+00:00",
+        "authoredDate": "2026-12-11T17:49:12+00:00"
+      },
+      {
+        "sha": "01f3ab144cec045c8156e326f3e91462ae0b0203",
+        "committedDate": "2026-12-11T17:06:56+00:00",
+        "authoredDate": "2026-12-11T17:06:56+00:00"
+      },
+      {
+        "sha": "e4861b162db06fdfa1c5088c8836a8a95f89a65b",
+        "committedDate": "2026-12-11T16:45:12+00:00",
+        "authoredDate": "2026-12-11T16:45:12+00:00"
+      },
+      {
+        "sha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+        "committedDate": "2026-12-11T15:59:36+00:00",
+        "authoredDate": "2026-12-11T15:59:36+00:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/2bc5ee27679a65c30b5e17d26018a043268f2b42",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460597813",
+            "body": "assigned to @igor.drozdov",
+            "createdAt": "2026-12-11T16:00:26Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0e1b96888d8e399ea644067e41f036b50471413c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460598266",
+            "body": "started session [13224838](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224838) triggered by @igor.drozdov",
+            "createdAt": "2026-12-11T16:00:29Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/07fdcc528b73da6096df53c566cf10744c800690",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460598624",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224843\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-11T16:00:32Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a9f82d74ca50d42a82877ef3640139655c64b0ed",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460598758",
+            "body": "mentioned in issue #3981",
+            "createdAt": "2026-12-11T16:00:33Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ef43ffa9332c7ee24cd2b9e00efc836b0d0be3d3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460598907",
+            "body": "started session [13224843](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224843) triggered by @igor.drozdov",
+            "createdAt": "2026-12-11T16:00:34Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c4b27938faeb97239acc78dde30712f71ab99ecd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460599360",
+            "body": "completed session [13224838](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224838)",
+            "createdAt": "2026-12-11T16:00:38Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/896159e9c8bb293e7e2a02f180ca41264c28e3a1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460599894",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-11T16:00:42Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3c7c56a6ebde79b824d1548d79cd01a4477308ce",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460600005",
+            "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224861\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-11T16:00:43Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fc07ce1dc5895ca3ab83259ce1c40969f3d32ed6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460600122",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-11T16:00:44Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0a6d2c2726b687b3a61caefa578873a12b21a65a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460600178",
+            "body": "started session [13224861](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224861) triggered by @igor.drozdov",
+            "createdAt": "2026-12-11T16:00:44Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5fb48433f7ee624c812e15ba021f65af4bf7526f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460600609",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224864\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-11T16:00:48Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/51fdffa6afe65629e2d96363269787141c34389c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460600678",
+            "body": "started session [13224864](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224864) triggered by @igor.drozdov",
+            "createdAt": "2026-12-11T16:00:48Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5bf316edc575c307ef8df86c7b5ffb25e5d15a02",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460601340",
+            "body": "started session [13224871](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224871) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T16:00:54Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/adef7e7b983aab5ed05299dd00a01b9db5f73622",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460603980",
+            "body": "completed session [13224843](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224843)",
+            "createdAt": "2026-12-11T16:01:14Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8b126ea4fd89a1e3809525fa341790c43aa8296d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460604974",
+            "body": "completed session [13224864](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224864)",
+            "createdAt": "2026-12-11T16:01:22Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/910885efde7554945fd8a8097723e597fa6520e1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460611859",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@tristan.read` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/tristan.read) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/tristan.read.png){width=12} (UTC+13, 12 hours ahead of author) | `@viktomas` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/viktomas) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/viktomas.png){width=12} (UTC+1, same timezone as author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-11T16:02:12Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0f8f9b94d47ef6c93566262e2123cf3aaf7b3bc9",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:43:58Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4460639624",
+            "body": "`packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts:140` — platform-neutral code calls the Node-only `Timeout.unref()` unconditionally. This file sits in `src/`, outside `src/node/`. The tracker is also registered for the browser bundle: `ls/legacy/common/tracking/contributions.ts` is part of `commonContributions`, which `ls/legacy/browser/main.ts` spreads. vs `packages/core/ARCHITECTURE.md`: \"Core packages also run in the Web IDE, a VS Code deployment in the browser with no Node runtime\" and \"Platform-neutral: types, interfaces, pure logic, DI tokens, fallbacks | `src/`, outside the two folders below\".\n\nIn a browser `setTimeout` returns a number, so `.unref` is not a function. The first queued event throws inside `trackEvent`'s `try`. The timer is already set, so the error is only logged, but the flush is never skipped. This is the same setup as the other neutral-code timers, which write `timer.unref?.()` (`core/resiliency/src/poller.ts`, `gitlab_resources/.../merge_request_subscription.ts`).\n\n  → proposal: fix the code. Use `this.#timer.unref?.()`, or move the \"don't keep the process alive\" part behind a node-only seam. No architecture update is needed; the doc rule is current and the change simply doesn't follow it.",
+            "createdAt": "2026-12-11T16:05:29Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 140,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460968520",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2273481947&start_sha=941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c#33519060fe5607344fbfaa22f3d26d49f490aba9_140_137)",
+            "createdAt": "2026-12-11T16:45:40Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 140,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460972657",
+            "body": "Fixed in e4861b162d: `this.#timer.unref?.()`, with the reason in the comment. Added a test that stubs `setTimeout` to return a number (as in a browser) and checks that the event is still queued and sent without an error being logged.",
+            "createdAt": "2026-12-11T16:46:05Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 140,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4461388671",
+            "body": "+1, and I can confirm the fix. On 941dbe7d7 I stubbed `setTimeout` to return a number, the way browsers do, and the first `trackEvent` logged `TypeError: this[#timer].unref is not a function` at error level. Events still went out, because `#timer` was already assigned before the throw. The same probe on 01f3ab144c logs no errors, so `unref?.()` fixes it.",
+            "createdAt": "2026-12-11T17:35:49Z",
+            "system": false,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 140,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/72fcc440da0f3108ad8bfe089c69e24bda46fa00",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460640534",
+            "body": "## Architecture review - 1 finding\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`, `packages/core/ARCHITECTURE.md`, `packages/cli/app/ARCHITECTURE.md`, `packages/core/workflow_executor/ARCHITECTURE.md`\n\nReviewed: 941dbe7d7\n\n**Finding (fix the code)**\n\n- `packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts:140` calls `this.#timer.unref()` in platform-neutral code. The tracker is also registered in the browser bundle. `packages/core/ARCHITECTURE.md` says: \"Core packages also run in the Web IDE ... with no Node runtime\". Use `unref?.()`, as the other neutral timers in core do. Details are in the inline note.\n\n<details><summary>Details</summary>\n\n- `packages/core/telemetry/src/trackers/duo_workflow_instance_tracker.ts`: the optional `flush?()` on the `DuoWorkflowTracker` interface is neutral and lives in the lowest layer that needs it. This matches \"One definition per concept\".\n- `packages/cli/app/src/utils/exit.ts`: `ExitHandler` flushes the tracker through the core interface and the DI container. This matches the CLI docs (one `ExitHandler` exit path, no `console` on the path). It adds no new import direction, since `app` already depends on `@gitlab-org/telemetry`.\n- `.agents/skills/tracking/SKILL.md`, the e2e scenario and the tests: no architectural impact.\n- None of the five docs describes the tracker's batching or the new `/track_events` endpoint. This is not a contradiction, so no doc update is required.\n\n</details>",
+            "createdAt": "2026-12-11T16:05:36Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a51b2018117cfbdcec7bc927cbc0087a23b118cb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460641260",
+            "body": "completed session [13224861](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224861)",
+            "createdAt": "2026-12-11T16:05:41Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/af67b7256bd2f7c59faf179fa0c6f7ad3297c3cb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460648540",
+            "body": "completed session [13224871](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13224871)",
+            "createdAt": "2026-12-11T16:06:36Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/de8d6e3f3c60a36d820da17c89e5deb2fc1aff14",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460881928",
+            "body": "My comments are about the workflow instance tracker in `duo_workflow_instance_tracker.ts`: how it shuts down in the CLI, how it flushes in the Language Server, how it reads the 403 body, a comment on how batches are sent, and one of its tests.",
+            "createdAt": "2026-12-11T16:34:25Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/30884bd5d17f9a0b1b9ce2456512a6f3674fa9ca",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:02Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4460881760",
+            "body": "According to custom instructions in 'Tests fail without the change': This assertion can't fail. When `toThrow` follows `.resolves`, Jest treats any non-error resolved value (here `undefined`) as \"did not throw\". Also, `advanceTimersByTimeAsync` resolves even if the timer's flush rejects, because `doNotAwait` drops that promise. The test would still pass if the `try`/`catch` in `#sendQueue` were removed. Assert what the timer flush does instead: it sent the request and logged the failure.\n```suggestion:-0+0\n      await jest.advanceTimersByTimeAsync(FLUSH_INTERVAL_MS);\n\n      expect(fetchFromApi).toHaveBeenCalledTimes(1);\n      expect(logger.error).toHaveBeenCalled();\n```",
+            "createdAt": "2026-12-11T16:34:25Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 537,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460968562",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2273481947&start_sha=941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c#e225dc79e2344d90e9d14db757f9408e61013149_537_553)",
+            "createdAt": "2026-12-11T16:45:40Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 537,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460972784",
+            "body": "Fixed in e4861b162d. The test now advances the timer, then asserts that the request was sent once and that `logger.error` was called, which fails if the `try`/`catch` in `#sendQueue` is removed.",
+            "createdAt": "2026-12-11T16:46:07Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 537,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ee6cf32eeb1a30b0af55c4ae105d94ef84195b6e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:54Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4460881793",
+            "body": "A slow or unreachable GitLab API at exit now forces the CLI into its timed-out exit path. `ExitHandler.#flushTelemetry` limits the tracker flush to 2 s on purpose, outside the 5 s budget for tearing down the container. When that window runs out, the request is still in flight. Container teardown then calls this `disposeAsync`, which calls `#flush()` and waits behind `#inFlight` with no limit. Fetch only gives up after 15 s, so `#orForceExitAfterTimeout` fires after 5 s. That logs \"Cleanup timeout exceeded, forcing exit\" at error level and skips `#waitForStdout`, which can cut off output. In the Language Server nothing disposes the container, so this only affects the CLI. Should `disposeAsync` only clear the timer, or use the same timeout as `ExitHandler`, instead of awaiting the chain?",
+            "createdAt": "2026-12-11T16:34:25Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 153,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460968584",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2273481947&start_sha=941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c#33519060fe5607344fbfaa22f3d26d49f490aba9_153_151)",
+            "createdAt": "2026-12-11T16:45:40Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 153,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460972935",
+            "body": "Agreed, fixed in e4861b162d. `disposeAsync` now only clears the timer and no longer waits on `#inFlight`. Its callers flush within a time limit first (the CLI `ExitHandler` for 2 s, and the new Language Server shutdown hook, see the thread on the shutdown hook). A test checks that `disposeAsync` resolves while a request is hanging and that the timer no longer fires afterwards.",
+            "createdAt": "2026-12-11T16:46:08Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 153,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7d3fe82c18e4f2f4d2a49bd7c0f2c0de7c5b4760",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:04Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4460881816",
+            "body": "According to custom instructions in 'Reuse existing helpers': This hand-written parse of the 403 body copies a check that `@gitlab-org/core` already has. `classifyDuoAccessError(status, body)` already parses the body and returns `kind: 'insufficient_scope'` for a 403 with that error, and `workflow_executor/src/api/errors.ts` already uses it. With it, the function becomes `error.status === 404 || classifyDuoAccessError(error.status, error.body)?.kind === 'insufficient_scope'`, and both stay in step if Rails changes how it reports the scope error.",
+            "createdAt": "2026-12-11T16:34:26Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 64,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460973049",
+            "body": "Fixed in e4861b162d. `isBatchEndpointUnavailable` is now `status === 404 || classifyDuoAccessError(status, body)?.kind === 'insufficient_scope'`. The existing 403 `insufficient_scope` fallback test still passes.",
+            "createdAt": "2026-12-11T16:46:09Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 64,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f6d7b940225497481755781d7d5f2c12f9074326",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:06Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4460881837",
+            "body": "According to custom instructions in 'Comments match the changed behavior': The comment says a failure stops the rest, but `#sendBatch` catches every error and returns normally. The loop moves on to the next batch, and it stops only when `isEnabled()` turns false, after 4 failures in a row or one 429. With 500 queued events and the network down, that is up to 4 more requests, each of which can take 15 s to time out. Compare `#sendOneByOne`, which does return on the first failure. Either fix the comment or have `#sendBatch` return whether it succeeded and `break` on failure.\n```suggestion:-0+0\n        // Batches go one after the other; once failures open the circuit breaker, isEnabled() stops the rest.\n```",
+            "createdAt": "2026-12-11T16:34:26Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 172,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460968619",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2273481947&start_sha=941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c#33519060fe5607344fbfaa22f3d26d49f490aba9_172_175)",
+            "createdAt": "2026-12-11T16:45:41Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 172,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460973194",
+            "body": "Fixed in e4861b162d by changing the comment as suggested: batches go one after the other, and once failures open the circuit breaker, `isEnabled()` stops the rest. I kept the behaviour, since a single failed batch (for example a 5xx) should not drop the remaining queued events, and the breaker already bounds the extra requests.",
+            "createdAt": "2026-12-11T16:46:10Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 172,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f7bc826187b96fd43e0cce534c3558c9f5883596",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:51Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4460881863",
+            "body": "In the Language Server, events tracked in the last 5 s before shutdown are always lost. Nothing in `packages/ls` disposes the container, so `disposeAsync` never runs there, and only the timer flushes. The MR description says the Language Server has no exit hook. But `ShutdownHook` (`packages/ls/legacy/common/shutdown_hook.ts`) runs on `connection.onShutdown` and on SIGTERM/SIGINT/SIGHUP. `ExecutorShutdownHook` already uses it for the workflow executors. Should a `ShutdownHook` call `tracker.flush()` there too?",
+            "createdAt": "2026-12-11T16:34:26Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 70,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460968637",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2273481947&start_sha=941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c#33519060fe5607344fbfaa22f3d26d49f490aba9_70_68)",
+            "createdAt": "2026-12-11T16:45:41Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 70,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4460973356",
+            "body": "Good catch, done in e4861b162d. Added `DuoWorkflowTrackerShutdownHook` (in `ls/legacy/common/tracking`, registered with the telemetry contributions), which calls `tracker.flush()` from `onShutdown` with a 2 s limit, the same as the CLI exit handler. It sits in common rather than node, so the browser build gets it too, like `OpenTabsShutdownHook`. It has unit tests for the flush, a tracker without `flush`, and the timeout. I updated the tracking skill to match.",
+            "createdAt": "2026-12-11T16:46:11Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 70,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c11403617f859a863ed38aeea9c2dc133365ece6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460881952",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T16:34:27Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cc560432c9ffc32ee8dac6af45cc5c8deecd048b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460882086",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13227859\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-11T16:34:28Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/92228bbb34629488227f8f3bf45e8b2b6a52a456",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460882289",
+            "body": "started session [13227859](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13227859) triggered by @igor.drozdov",
+            "createdAt": "2026-12-11T16:34:29Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ecd4e5c6270c3425a17278f450de35797ca888a4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460968970",
+            "body": "added 1 commit\n\n<ul><li>e4861b162db06fdfa1c5088c8836a8a95f89a65b - fix(ls): address review of Duo Workflow telemetry batching</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2273481947&start_sha=941dbe7d7aa7300dc614e65c1ca487ddd8ff6a5c)",
+            "createdAt": "2026-12-11T16:45:41Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b0f794ad4a7b13e7176d5f6702dc9050024d9142",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460969240",
+            "body": "started session [13228837](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13228837) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T16:45:43Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/885deabd1f754a3c5d56ec2fe474274269699aa5",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:08Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4460973585",
+            "body": "Pipeline status: the failing jobs are `cli-e2e-test` (scenarios `agent_modes`, `model_flag_race` and `tab_indented_diff`) and `cli-e2e-test-opentui` (`agent_modes`). I did not change them in this merge request.\n\n- They time out waiting for a Duo reply, or get a connection reset from gitlab.com, in runs against the live instance. Neither failure mentions telemetry or `track_events`.\n- Other merge requests' pipelines (for example 3186107318 and 3186066696) fail in `cli-e2e-test` with the same three scenarios.\n\nI did not retry or cancel any pipeline. The push for this round of review will start a new one.",
+            "createdAt": "2026-12-11T16:46:13Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/57aa7e097e92fd7d9a35c6119b5305bcadd3b75f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4460974389",
+            "body": "completed session [13227859](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13227859)",
+            "createdAt": "2026-12-11T16:46:21Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ec6f7f65add1d503d3121a766fbf577b114d23ac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461016146",
+            "body": "completed session [13228837](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13228837)",
+            "createdAt": "2026-12-11T16:50:55Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1a7b45190ae9e97e119287f129400f4e11caa6a0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461098804",
+            "body": "My comments are about the tests in `duo_workflow_instance_tracker.test.ts`: the `#sendQueue` error guard and the timer cleanup in `disposeAsync`.\n\nSince my last review, these are fixed: `disposeAsync` no longer waits behind `#inFlight`, `isBatchEndpointUnavailable` now uses `classifyDuoAccessError`, the loop comment is corrected, and the shutdown hook now flushes the tracker. The `#sendQueue` test thread is only partly fixed, so it's still open.\n\n**Previous findings**\n- **Fixed:** `packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts`: `disposeAsync` now only clears the timer and no longer waits behind `#inFlight`.\n- **Fixed:** `packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts`: `isBatchEndpointUnavailable` now uses `classifyDuoAccessError` instead of parsing the body by hand.\n- **Fixed:** `packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts`: The loop comment now says the circuit breaker, through `isEnabled()`, stops the remaining batches.\n- **Fixed:** `packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts`: `DuoWorkflowTrackerShutdownHook` now flushes the tracker on Language Server shutdown, within 2 s.\n- **Partially fixed:** `packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts`: The assertion can fail now, but `logger.error` comes from `#sendBatch`, so the `try`/`catch` in `#sendQueue` is still untested.",
+            "createdAt": "2026-12-11T17:00:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/12f796dc72bb83196d73d1d3089144f7245dcad1",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:11Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4461098702",
+            "body": "According to custom instructions in 'Tests fail without the change': The assertion can fail now, so that part of my earlier thread is fixed. But my suggestion fell short: this test still passes with the `try`/`catch` in `#sendQueue` removed, despite what the thread reply says. The `logger.error` call it checks comes from `#sendBatch`, which catches every failed `fetchFromApi` itself and never rethrows. The `#sendQueue` guard matters for something else: if `#sendQueue` ever rejected, `#inFlight` would reject, and every later `#inFlight.then(...)` flush would skip sending. To cover it, make something that `#sendBatch` does not catch throw at flush time. For example, after `trackEvent`, make `configService.get` throw, so `isEnabled()` in the loop throws. Then assert the \"Could not send duo workflow telemetry events\" log, or that a later flush still sends.",
+            "createdAt": "2026-12-11T17:00:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 643,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4461157825",
+            "body": "You are right: the `logger.error` call I asserted comes from `#sendBatch`, so the test also passed without the `try`/`catch` in `#sendQueue`. I kept that test as a check of the timer path and added a test for the guard itself in 01f3ab144c. After `trackEvent`, `configService.get` throws, so `isEnabled()` throws inside the `#sendQueue` loop. The test checks that `flush()` resolves and that the \"Could not send duo workflow telemetry events\" error is logged. It then restores `get` and checks that a later flush still sends the event. With the `catch` removed, this test fails (I ran that).",
+            "createdAt": "2026-12-11T17:07:24Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 643,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/62a3dd8987d0635aeefa1d8bf46cf21886841ced",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:14Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4461098748",
+            "body": "According to custom instructions in 'Tests fail without the change': The \"stops the timer\" half of this test passes even with `this.#clearTimer()` removed from `disposeAsync`. If the timer survives, its flush queues behind the hanging request and never calls `fetchFromApi`, so the count stays at 1 either way. The FINISH event tracked \"meanwhile\" also lands in the first batch. `#sendQueue` only runs as a microtask after `trackEvent(FINISH)` has queued it. Asserting no pending timer right after `disposeAsync` makes the test fail when the timer is not cleared.\n```suggestion:-0+0\n      expect(jest.getTimerCount()).toBe(0);\n      await jest.advanceTimersByTimeAsync(FLUSH_INTERVAL_MS);\n```",
+            "createdAt": "2026-12-11T17:00:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 278,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4461157915",
+            "body": "Agreed, fixed in 01f3ab144c. The test now asserts `jest.getTimerCount()` is 0 right after `disposeAsync`, before advancing the timers. I removed `#clearTimer()` from `disposeAsync` and ran the test: it fails, and it passes with the line restored.",
+            "createdAt": "2026-12-11T17:07:25Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 278,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eec4287e7996f839bb1168cd4db0f2c4b83b97f5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461098829",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T17:00:16Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8b2a5faaf1b1a95a7da00d8b398ae3f19c75ea3a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461098977",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13230227\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-11T17:00:17Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c5072a2ded284ae07648a09d383f1ee8c7d552f0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461099424",
+            "body": "started session [13230227](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13230227) triggered by @igor.drozdov",
+            "createdAt": "2026-12-11T17:00:21Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0c77990cacf82efe47e821b3cc1f6559ee5a0164",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461156881",
+            "body": "added 1 commit\n\n<ul><li>01f3ab144cec045c8156e326f3e91462ae0b0203 - test(ls): make telemetry tracker tests fail without the code they cover</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2273532417&start_sha=e4861b162db06fdfa1c5088c8836a8a95f89a65b)",
+            "createdAt": "2026-12-11T17:07:17Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c35e5703c323384ec3c3c62696c773bbd6b69707",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461157166",
+            "body": "started session [13230814](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13230814) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T17:07:19Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8ea2c8cd537d65a4780730e43c9991dfe5505516",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461159085",
+            "body": "completed session [13230227](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13230227)",
+            "createdAt": "2026-12-11T17:07:31Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/83db94b005cbbb2fc095766e367c513765fe7df8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461195311",
+            "body": "completed session [13230814](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13230814)",
+            "createdAt": "2026-12-11T17:11:30Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6a2903c8c9210cee79e2804b5b32065f6476b1a2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461229766",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- An `isEnabled()` throw in the new test (lines 561-579) reaches the `#sendQueue` catch and logs the prefixed message.\n- The queued START event survives the failed flush, so the second flush sends exactly one batch.\n- After `disposeAsync`, the FINISH event's timer stays pending unless `disposeAsync` clears it, so the check can fail.",
+            "createdAt": "2026-12-11T17:15:48Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6c772f2e55346feee1fd1bf988cceef01f7b6e2b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461229911",
+            "body": "@igor.drozdov `GitLabDuo` approved this merge request after 2 fix runs. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3187033164) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-11T17:15:50Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/19cf3d2cdfa68339d8c184187439119d8088b269",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461229957",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-11T17:15:50Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4879044915c671a74697652fc7312340c506ae91",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:17Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4461390551",
+            "body": "suggestion: on the fallback path, the singles go out one after another, after a failed probe. I measured it with a fake API at 150 ms per request: 11 queued events took about 1.8 s (12 requests). The CLI's `ExitHandler` and the new LS shutdown hook both cut the flush off at 2 s.\n\nThe fallback isn't a rare case. It covers every CLI run on GitLab.com until https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280874 deploys, and every self-managed instance older than 19.7. Because the \"unsupported\" result only lasts for one process, each CI session probes again. On a slow instance, or when the first flush is also the exit flush, the last events of a session will be cut off. Before this MR they went out as soon as they happened.\n\nCould we send the fallback singles concurrently (`Promise.allSettled`, and record one breaker error if any fail)? That's the same request count as before this MR. Another option is to skip the probe when the instance version is known to be below 19.7, as https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3981 mentions.",
+            "createdAt": "2026-12-11T17:36:04Z",
+            "system": false,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 215,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "01f3ab144cec045c8156e326f3e91462ae0b0203",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4461498751",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2273629956&start_sha=01f3ab144cec045c8156e326f3e91462ae0b0203#33519060fe5607344fbfaa22f3d26d49f490aba9_215_228)",
+            "createdAt": "2026-12-11T17:49:31Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 215,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "01f3ab144cec045c8156e326f3e91462ae0b0203",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4461500174",
+            "body": "Done in be67336228. The fallback now sends the events of a batch concurrently (`Promise.allSettled`), the same request count and pattern as before this MR, so 11 events cost the failed probe plus one round trip rather than 12 sequential ones. The circuit breaker records one error per batch if any request failed. When one of the failures is a 429, that one is passed to the breaker so it honours `retryAt`. A test checks that all four requests are in flight at once, that the other events still go out when one fails, and that a 429 opens the breaker.\n\nI did not add the version check to skip the probe. The probe now costs one request per process, and `#batchSupport` remembers the answer.",
+            "createdAt": "2026-12-11T17:49:40Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 215,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "01f3ab144cec045c8156e326f3e91462ae0b0203",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/848088251c0a35944236638be724d3e5f8c0c08c",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:45Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4461390658",
+            "body": "question: with no retry, one 5xx or network error now loses up to 50 events, where before it lost 1. These events feed customer-facing Duo usage analytics (`AiTracking`, `DuoToolCalls`). Did you consider one retry for transient non-429 failures? I'm fine with dropping if that's the intended trade-off, but then it should be written down in the tracking skill or the class comment.",
+            "createdAt": "2026-12-11T17:36:05Z",
+            "system": false,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 227,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4461500301",
+            "body": "Dropping is the intended trade-off, and I should have written it down. I did not add a retry: the exit flush has a 2 s limit in both the CLI `ExitHandler` and the LS shutdown hook, and a retry after a timeout (up to 15 s) would eat it. The circuit breaker already stops further sends after repeated failures, and the queue stays bounded.\n\nI recorded it in the class comment and in the tracking skill in be67336228: a failed batch is dropped, not retried. If you want a single retry for non-429 failures (5xx or network), I can add it, but then the flush limit needs another look.",
+            "createdAt": "2026-12-11T17:49:41Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 227,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c2e451db40ff7e1ff31dde87e164797d5b884533",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:19Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4461390872",
+            "body": "question: I agree with not awaiting `#inFlight` here. The flip side is that anything enqueued after the exit flush is now dropped without a trace. For example, a SIGTERM mid-session (a CI job cancelled by a new push) can still produce checkpoint or tool events while the container is being torn down. Could `disposeAsync` at least log at debug level how many events it drops when the queue isn't empty? Then the loss shows up in `duo log`.",
+            "createdAt": "2026-12-11T17:36:07Z",
+            "system": false,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 179,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4461500419",
+            "body": "Done in be67336228: `disposeAsync` logs at debug level `Disposed with N telemetry events not sent` when the queue is not empty, and nothing when it is empty. Both cases have tests. Events tracked after that point still get queued and are lost silently, because nothing can flush them any more. Logging each of those would be noise on every tool call during teardown, so I did not.",
+            "createdAt": "2026-12-11T17:49:42Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 179,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3e8ff40e2566837b24bd0ecf8c0d9bb79d028c8d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:43Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4461391052",
+            "body": "nitpick (non-blocking): in a synchronous burst, for example `trackToolOutcomes` over a long chat log, each enqueue after the 50th calls `#flush()` again until the pending `#sendQueue` splices the queue. Each call chains another `#sendQueue` that finds nothing to send. It's harmless, but a `#flushScheduled` flag, or checking whether a flush is already queued, would avoid the extra chained promises.",
+            "createdAt": "2026-12-11T17:36:08Z",
+            "system": false,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 151,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4461500576",
+            "body": "Done in be67336228. A `#sizeFlushPending` flag is set when the queue reaches 50 and cleared when `#sendQueue` starts, so a synchronous burst chains one flush instead of one per event. A test sends 120 events in a burst and checks that the batches are 50, 50 and 20.",
+            "createdAt": "2026-12-11T17:49:43Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 151,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5b3e693b2722d3d9eedda3360f6cd07e942bc093",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:21Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4461391259",
+            "body": "praise: chaining flushes through `#inFlight` means requests never overlap, and `flush()` reliably waits for what's in flight. Re-checking `isEnabled()` at send time means an opt-out discards the queue instead of sending it. Keeping the failed probe out of the breaker, and passing the 429's `retryAt` through, are both right. The new `DuoWorkflowTrackerShutdownHook` closes the IDE gap neatly too.",
+            "createdAt": "2026-12-11T17:36:09Z",
+            "system": false,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 190,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/62e11a278493a95f29c7aedbee4febab2429fac6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461392924",
+            "body": "This MR queues Duo Workflow telemetry and sends it in batches of up to 50 to `POST /usage_data/track_events`, instead of one `track_event` request per event. Instances that return 404 or 403 `insufficient_scope` fall back to `track_event`, and the CLI exit handler and a new LS shutdown hook flush the queue. It fits https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280874:\n- Each entry carries `event`, `project_id` / `namespace_id`, `additional_properties` and `send_to_snowplow`, which matches the Rails `event_params`.\n- The body is `{ events: [...] }`, and 50 equals `MAXIMUM_TRACKED_EVENTS`.\n- Against an older or self-managed instance, events go out one at a time rather than being lost.\n\n**Verdict: approve with nits.** The one blocking point I had, the browser `unref()`, is already fixed in e4861b162d. I've left a suggestion and two questions inline. The most important is that the fallback sends events one at a time against a 2 s exit window.\n\nNotes that don't fit on a diff line:\n- **Until the Rails MR deploys, GitLab.com sees no request reduction.** Each CLI process (so each CI session) pays one extra failed probe before it falls back. The real win for https://gitlab.com/gitlab-org/gitlab/-/work_items/646912 arrives with the Rails deploy.\n- **Dev environments can lose more than one event.** In production, Rails `track_event` (`lib/api/helpers.rb`) swallows unknown events and lookup errors, so one bad entry doesn't sink the other 49. In dev and test it returns 422 or raises, so on GDK or Caproni one bad event drops the rest of its batch, not just itself. That's worth knowing when testing new event names locally.\n- **CI:** I saw your note on the `cli-e2e-test` failures. Nothing in those logs points at telemetry.\n\n### What I validated\n- Ran the tests at 01f3ab144c in a fresh worktree: the tracker, `duo_workflow_tracker_shutdown_hook` (49 tests) and `exit.test.ts` (68 tests) all pass.\n- Ran a throwaway probe test:\n  - With a browser-shaped `setTimeout` (returns a number), 941dbe7d7 logs the `unref` TypeError and 01f3ab144c logs nothing.\n  - A 403 `insufficient_scope` probe followed by 11 fallback events at 150 ms per request takes about 1.8 s (12 requests).\n- Read the Rails side (`usage_data.rb`, `usage_data_track.rb`, `usage_data_helpers.rb` and its EE override, `helpers.rb#track_event`) to check payload compatibility, the batch limit and per-event error handling.\n- Not done: an end-to-end run against an instance with an `ai_workflows` token, and the e2e scenarios.",
+            "createdAt": "2026-12-11T17:36:23Z",
+            "system": false,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/92d682f48997eb68aa2aa17e9c4586c1545ffb5a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461410344",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13233134\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-11T17:38:48Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/621d49398b2a23a57325a0eadaaf5a9482443ee8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461410440",
+            "body": "started session [13233134](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13233134) triggered by @igor.drozdov",
+            "createdAt": "2026-12-11T17:38:49Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c5bfd049ac8b9a64eb6691bac20c697f7962766d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461410638",
+            "body": "`GitLabDuo` approved this merge request, and [the pipeline](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3187033164) failed. Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-11T17:38:51Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4774b522f1ade201e893bb18aeeaee6a69885609",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:25Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4461438395",
+            "body": "@duo-developer-gitlab-org please address the unresolved review threads on this MR. Where a thread is a question for the author rather than a requested change, reply in the thread instead of changing code.",
+            "createdAt": "2026-12-11T17:42:29Z",
+            "system": false,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4461501353",
+            "body": "@igor.drozdov, I addressed your four open threads. I pushed `be67336228` and replied in each thread. I didn't resolve any of them. The tracker spec passes (49 tests), and eslint, prettier, markdownlint and the tracker package's `tsc --noEmit` are clean. I didn't run the other packages' suites or a full compile, and I didn't run the CLI e2e jobs.\n\n- **Fallback singles (suggestion):** I changed the fallback to send the events of a batch concurrently with `Promise.allSettled`, as you proposed. That is the same request count as before this MR. The circuit breaker records one error per batch if any request failed. If one of the failures is a 429, it is passed to the breaker so `retryAt` still applies. I didn't add the version check to skip the probe. The probe costs one request per process.\n- **No retry (question):** Dropping a failed batch is the intended trade-off. A retry could take up to 15 s on a timeout and would eat the 2 s exit-flush limit. I wrote this down in the class comment and the tracking skill. If you want one retry for non-429 failures, say so. The flush limit would need another look.\n- **`disposeAsync` drops (question):** It now logs at debug level `Disposed with N telemetry events not sent` when the queue isn't empty. I did not log events tracked after dispose, because that would add a log line to every tool call during teardown.\n- **Redundant flush chaining (nitpick):** A `#sizeFlushPending` flag makes a synchronous burst chain one flush instead of one per event. A test checks that 120 events go out as batches of 50, 50 and 20.\n\nI left the praise thread alone. The other open threads already have replies, and the two pipeline-status notes need no change.\n\n[View session](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13233379)",
+            "createdAt": "2026-12-11T17:49:49Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2f1d0f841c188f9b9c80a9f6dfebc8c63c293cee",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461438717",
+            "body": "started session [13233379](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13233379) triggered by @igor.drozdov",
+            "createdAt": "2026-12-11T17:42:32Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/176289f1f8afdb12577c5bd7b273e43b754749e6",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:40Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4461459681",
+            "body": "Pipeline status for https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3187033164: the only failed job is `cli-e2e-test`, with the scenarios `agent_modes`, `model_flag_race` and `tab_indented_diff`. I did not change anything for it, because this merge request does not cause it.\n\n- `agent_modes` and `tab_indented_diff` time out after 120 s waiting for a Duo reply from the live gitlab.com. `model_flag_race` fails because gitlab.com pins the model to `claude_opus_5_5` and the scenario expects `claude_haiku_4_5_20251001`. Neither failure mentions telemetry or `track_events`.\n- The same three scenarios fail in https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3184821835, a pipeline on `main` that does not contain this merge request.\n- `satisfaction_survey`, the one scenario this merge request touches, passed.\n\nI did not retry or cancel any pipeline. Nothing else needed a change, so I pushed nothing.",
+            "createdAt": "2026-12-11T17:45:04Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3326734cad24d0d68f0c93bfc3cff3f9bae08374",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461460915",
+            "body": "completed session [13233134](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13233134)",
+            "createdAt": "2026-12-11T17:45:12Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a1b7441abb07c9021972ceedfa5869661d0038eb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461460989",
+            "body": "@igor.drozdov [The fix run](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13233134) for the failed pipeline finished without a push. A fix run fixes only the failures that this merge request causes, and explains the other failures in a note. The merge request is ready for the final review.",
+            "createdAt": "2026-12-11T17:45:13Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4066342e1608a9013ac628dcf9cb692c749d3761",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461498876",
+            "body": "added 1 commit\n\n<ul><li>be67336228fd6ca81ccda78486987ae623259ff2 - fix(ls): send telemetry fallback requests concurrently and log events dropped on dispose</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2273629956&start_sha=01f3ab144cec045c8156e326f3e91462ae0b0203)",
+            "createdAt": "2026-12-11T17:49:32Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/84ede0fd642ebd7803badfaf9b9cbedcc60061bf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461499108",
+            "body": "started session [13233797](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13233797) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T17:49:34Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/17d4ab5d0c95fe65fb4f0cd222e9b299870906bf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461501280",
+            "body": "completed session [13233379](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13233379)",
+            "createdAt": "2026-12-11T17:49:49Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3d4526724bc001f794138248be58fd16bed2adc1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461545897",
+            "body": "completed session [13233797](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13233797)",
+            "createdAt": "2026-12-11T17:54:56Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3c6804af987558fe2dc44f65b4aade724df1cb96",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461651358",
+            "body": "My comments are about two tests in `duo_workflow_instance_tracker.test.ts`: the negative check on the `disposeAsync` debug log, and the test for a burst larger than one batch.\n\nAll seven threads from my last review are fixed. These include the shutdown hook, the simpler `disposeAsync`, the switch to `classifyDuoAccessError`, and the new `#sendQueue` error tests. None of those threads are still open.",
+            "createdAt": "2026-12-11T18:07:43Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3057df8dcf5fe62158a64d151e6488fcb027f345",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:29Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4461651290",
+            "body": "According to custom instructions in 'Tests fail without the change': This assertion can never fail. `withPrefix` always calls `logger.debug(prefixedMessage, e)` with two arguments, as the positive test above shows by passing `undefined`. In Jest 30, the version installed here, `toHaveBeenCalledWith` first compares the number of arguments (`isEqualCall` in `expect/build/index.js`). A one-argument expectation therefore never matches a two-argument call. The test would still pass if `disposeAsync` always logged \"Disposed with 0 telemetry events not sent\". Nothing else logs at debug level in this test, so a plain `not.toHaveBeenCalled()` checks the intended behavior.\n```suggestion:-0+0\n      expect(logger.debug).not.toHaveBeenCalled();\n```",
+            "createdAt": "2026-12-11T18:07:43Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 296,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "be67336228fd6ca81ccda78486987ae623259ff2",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4461690978",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2273678921&start_sha=be67336228fd6ca81ccda78486987ae623259ff2#e225dc79e2344d90e9d14db757f9408e61013149_296_301)",
+            "createdAt": "2026-12-11T18:12:41Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 296,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "be67336228fd6ca81ccda78486987ae623259ff2",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4461694342",
+            "body": "Agreed, fixed in 2478949310. The test now asserts `expect(logger.debug).not.toHaveBeenCalled()`. I checked the premise: `withPrefix` passes two arguments to `logger.debug`, so the old one-argument `not.toHaveBeenCalledWith(...)` could never match.",
+            "createdAt": "2026-12-11T18:12:59Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 296,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "be67336228fd6ca81ccda78486987ae623259ff2",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/439523e7df90ec9d7db63d459cbc094da7a4807c",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:39Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4461651322",
+            "body": "According to custom instructions in 'Tests fail without the change': This test still passes if `#sizeFlushPending` is removed. Without the flag, events 50 to 120 each queue another flush behind the first. But the first `#sendQueue` runs only after `trackMany(120)` returns, and its `while` loop drains all 120 events as 50, 50 and 20. The other flushes then find an empty queue. The requests are the same either way, so `[50, 50, 20]` does not show the flag works. The only difference is how many flushes wait in the `#inFlight` chain. Is the test meant to cover the flag? If so, it needs an assertion that sees that difference. If not, is the flag worth keeping, given its only effect is fewer queued promises?",
+            "createdAt": "2026-12-11T18:07:43Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 283,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4461694425",
+            "body": "Yes, the test is meant to cover the flag, and you are right that `[50, 50, 20]` does not show it. I kept the flag and fixed the test in 2478949310. Each flush chained by `#flush()` calls `clearTimeout` once, so the test now spies on `clearTimeout` and asserts it was called once right after `trackMany(120)`. A burst with the flag chains one flush; without it, it chains one per event from the 50th on. I removed the `if (this.#sizeFlushPending) return;` line and ran the test: it fails with 71 calls instead of 1. It passes with the line restored.",
+            "createdAt": "2026-12-11T18:12:59Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 283,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.test.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/924be6561439ec49a7f55978ccd3da39db0a873f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461651385",
+            "body": "requested changes",
+            "createdAt": "2026-12-11T18:07:44Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/af2a3712936d6abdc9b1fb22a5eabb4477a61d6b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461651618",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13235075\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-11T18:07:46Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/12cfbdc8d1b59d89df227c06d543f1959ec1c6ee",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461651757",
+            "body": "started session [13235075](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13235075) triggered by @igor.drozdov",
+            "createdAt": "2026-12-11T18:07:47Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6c5139516b62d6c3d005ab72eb91275dd171181b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461691110",
+            "body": "added 1 commit\n\n<ul><li>2478949310c4e9c80b516b9079a6b63610b870aa - test(ls): make telemetry tracker tests fail without the code they cover</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2273678921&start_sha=be67336228fd6ca81ccda78486987ae623259ff2)",
+            "createdAt": "2026-12-11T18:12:41Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/79b1cdf870d5fb6013e4e9bdd2128261bba4b96d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461692426",
+            "body": "started session [13235405](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13235405) triggered by @gitlab-bot",
+            "createdAt": "2026-12-11T18:12:44Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/434e3027e4eb5b591790ac3060155ea446a3ffb1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461694543",
+            "body": "Pipeline status for https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3187190679: the only failed job is `cli-e2e-test`, with the scenarios `agent_modes`, `model_flag_race` and `tab_indented_diff`. I changed nothing for it, because this merge request does not cause it.\n\n- `agent_modes` and `tab_indented_diff` time out after 120 s waiting for a Duo reply from the live gitlab.com. `model_flag_race` fails because gitlab.com pins the model to `claude_opus_5_5` and the scenario expects `claude_haiku_4_5_20251001`. None of these mention telemetry or `track_events`.\n- The same three scenarios fail in https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3184821835, a pipeline on `main` that does not contain this merge request, and in the earlier pipeline of this merge request.\n\nI did not retry or cancel any pipeline.",
+            "createdAt": "2026-12-11T18:13:00Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/af76583df945dd506aadeb8055485ac0d6ed69eb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461695324",
+            "body": "completed session [13235075](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13235075)",
+            "createdAt": "2026-12-11T18:13:07Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/221c431ff91c705c3bbbecc96f1daca4f31a2289",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461745886",
+            "body": "completed session [13235405](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13235405)",
+            "createdAt": "2026-12-11T18:17:53Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f5e13cdb9e864f82e74106fde439d1faa06fe8ae",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461786016",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll nine threads from my last review are fixed, and none are still open.\n\n- A 120-event burst chains one flush with `#sizeFlushPending`, and 71 without it.\n- Nothing else logs at debug level in the empty-queue `disposeAsync` test, so `not.toHaveBeenCalled()` can fail.\n- `ConnectionService` runs `DuoWorkflowTrackerShutdownHook` through `collection(ShutdownHook)`, and common contributions register the tracker.",
+            "createdAt": "2026-12-11T18:22:37Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fc7184eb684fbf7a40d2e3067e5fc511e523c4fe",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461786080",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-11T18:22:38Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ec1b24b7b82b5508d36ab8960f48877b29e17de9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461786107",
+            "body": "@igor.drozdov `GitLabDuo` approved this merge request after 2 fix runs. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3187277196) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-11T18:22:38Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/94f21c93627a1970a8c2c1882e0b5a19ee91049a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461946506",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13237412\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-11T18:43:19Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6183956d5d396eb3335ca234ec6de9302792eefd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461946649",
+            "body": "started session [13237412](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13237412) triggered by @igor.drozdov",
+            "createdAt": "2026-12-11T18:43:21Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3a2951cb00ba11501062bb94acd84f2ad72d5cd4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461946955",
+            "body": "`GitLabDuo` approved this merge request, and [the pipeline](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3187277196) failed. Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-11T18:43:24Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/27e8c87c239268229e490b091e78662080b528fb",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-11T20:44:32Z",
+      "resolvedBy": {
+        "username": "igor.drozdov"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4461994845",
+            "body": "Pipeline https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3187277196: the only failed job is `cli-e2e-test` (https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/jobs/18895278233), with 3 of 58 scenarios failing after a retry. I did not change anything for it, because this merge request does not cause it. The other jobs, including `cli-e2e-test-opentui`, `unit-tests` and `cli-tests`, passed.\n\n- `model_flag_race`: the run is against live gitlab.com, which pins the model (`Model selection overridden: this instance pins the model, ignoring requested=\"claude_haiku_4_5_20251001\"`, then `Using pinned model: \"claude_opus_5_5\"`). The scenario expects the requested model, so its assertion fails. Telemetry is disabled in that run, so the new batching code does not run.\n- `agent_modes` and `tab_indented_diff`: both time out after 120 s in step 02, waiting for a Duo reply from the live instance. Neither log mentions telemetry or `track_events`.\n- The merge request touches only `satisfaction_survey.scenario.ts` among the e2e scenarios, and that scenario passed.\n\nI did not run these scenarios locally (they need a live gitlab.com token), so this comes from the job log. I pushed nothing, and I did not retry or cancel any pipeline.",
+            "createdAt": "2026-12-11T18:50:33Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d3296ad5845bc8907690742b2f8b06e8b750715d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461995376",
+            "body": "completed session [13237412](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13237412)",
+            "createdAt": "2026-12-11T18:50:39Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a4c94fb17124cc585544106c24059214057eeaf5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4461995398",
+            "body": "@igor.drozdov [The fix run](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13237412) for the failed pipeline finished without a push. A fix run fixes only the failures that this merge request causes, and explains the other failures in a note. The merge request is ready for the final review.",
+            "createdAt": "2026-12-11T18:50:39Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d66d29fbc12c832409aeeecb4c0eca31f933ef94",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4462737531",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-11T20:44:54Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bc4666a206e03992b9cd5510a9c73391fe5ea955",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4462739050",
+            "body": "@viktomas could you please review this MR?",
+            "createdAt": "2026-12-11T20:45:11Z",
+            "system": false,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ed67b27d02b64d4e53fba9d430ac18604c84acbd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4462739103",
+            "body": "requested review from @viktomas",
+            "createdAt": "2026-12-11T20:45:11Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/22706531648ad1d967a00b0b3b573caaa8024073",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4474424773",
+            "body": "Two small nits, otherwise LGTM @igor.drozdov",
+            "createdAt": "2026-12-14T08:28:20Z",
+            "system": false,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4476154047",
+            "body": "@viktomas thanks! I've addressed the comments and updated the description with data that backs up raising the interval :thumbsup:",
+            "createdAt": "2026-12-14T11:19:04Z",
+            "system": false,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4478350763",
+            "body": "@igor.drozdov thanks LGTM :rocket:",
+            "createdAt": "2026-12-14T14:45:33Z",
+            "system": false,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3ee253c719347b737b78962038e137f3d3cc4c6a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T14:45:24Z",
+      "resolvedBy": {
+        "username": "viktomas"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4474424682",
+            "body": ":robot: AI-generated\n\n**[P3] `'supported'` is never read**\n\n`#sendBatch` only checks `!== 'unsupported'`, so `'unknown'` and `'supported'` behave the same and the third state only adds a write on line 209. A boolean says the same thing:\n\n```suggestion:-0+0\n  #batchEndpointUnavailable = false;\n```\n\n(with `if (!this.#batchEndpointUnavailable)`, the line 209 write removed, and `= true` on line 221).",
+            "createdAt": "2026-12-14T08:28:20Z",
+            "system": false,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 100,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "cf74c3ceb9ab198c17059686232133417e8bcb6f",
+                "startSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4476125279",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2277128379&start_sha=cf74c3ceb9ab198c17059686232133417e8bcb6f#33519060fe5607344fbfaa22f3d26d49f490aba9_100_100)",
+            "createdAt": "2026-12-14T11:15:51Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 100,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "cf74c3ceb9ab198c17059686232133417e8bcb6f",
+                "startSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ef7c86cc9abce23ab12759b11c4587d6b15478bd",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T14:45:23Z",
+      "resolvedBy": {
+        "username": "viktomas"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4474424723",
+            "body": ":robot: AI-generated\n\n**[P3] `flush` can be required**\n\nThe MR description says `flush` is optional so the existing `{ trackEvent: jest.fn() }` fakes stay valid, but every fake goes through `createFakePartial`, which already accepts a partial, and `DefaultDuoWorkflowInstanceTracker` is the only implementation. With `flush` required, `ExitHandler` and `DuoWorkflowTrackerShutdownHook` can call it without `?.`, and the \"tracker without flush\" tests go away. A future tracker that queues events also can't forget to implement it.\n\n```suggestion:-0+0\n  flush(): Promise<void>;\n```",
+            "createdAt": "2026-12-14T08:28:21Z",
+            "system": false,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 51,
+              "oldLine": null,
+              "newPath": "packages/core/telemetry/src/trackers/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/telemetry/src/trackers/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "cf74c3ceb9ab198c17059686232133417e8bcb6f",
+                "startSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4476125297",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2277128379&start_sha=cf74c3ceb9ab198c17059686232133417e8bcb6f#9b9611db2669569e77d7478fdad920a75a1e67c0_51_51)",
+            "createdAt": "2026-12-14T11:15:51Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 51,
+              "oldLine": null,
+              "newPath": "packages/core/telemetry/src/trackers/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/telemetry/src/trackers/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "cf74c3ceb9ab198c17059686232133417e8bcb6f",
+                "startSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6296f8ec3d9f9cb97d19d5e147a6e376526b0885",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474424840",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-14T08:28:22Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bec844db4e143f97119341043d167a060304ee03",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T14:45:20Z",
+      "resolvedBy": {
+        "username": "viktomas"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4474508732",
+            "body": ":robot: AI-generated\n\n**Question: does a 5 s window group enough events to give the promised reduction?**\n\nThe timer starts at the first queued event and sends 5 s later, so one request only carries events that arrive within 5 s of each other. gitlab-org/gitlab#646912 measured a SAST false-positive session at about 37 counted requests over about 3 minutes. That puts its ~10.5 telemetry events roughly 17 s apart on average. Unless tool events cluster (parallel tool calls in one turn, or several tools in one coalesced checkpoint), most of them still go out one per request. The issue's \"about 11 requests to 1–2\" needs the whole session in one or two batches.\n\nWould sending on `finish_duo_workflow_execution` plus a longer interval (say 60 s) work better? The exit flush in `ExitHandler` already covers the CI case, so a longer interval loses nothing when the process exits normally. I don't have per-event timestamps, so if you've seen the events cluster tightly in practice, 5 s may be fine.",
+            "createdAt": "2026-12-14T08:37:15Z",
+            "system": false,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 23,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2478949310c4e9c80b516b9079a6b63610b870aa",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4475950004",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2277082211&start_sha=2478949310c4e9c80b516b9079a6b63610b870aa#33519060fe5607344fbfaa22f3d26d49f490aba9_23_23)",
+            "createdAt": "2026-12-14T11:00:21Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 23,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2478949310c4e9c80b516b9079a6b63610b870aa",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4476134176",
+            "body": "Good question, and you're right: 5 s doesn't group enough. I checked it against real traffic. I replayed the Duo CLI `track_event` requests from the GitLab.com Rails logs through this batching logic: about 4,100 sessions from a normal morning, and about 1,300 `sast_fp_detection/v1` sessions from the 2026-12-10 burst. Requests saved compared with one per event:\n\n| Flow | Events per session | Median gap | 5 s | 15 s | 30 s | 60 s | One batch per session |\n|---|---|---|---|---|---|---|---|\n| All flows | 18.6 | 1.7 s | 59% | 75% | 83% | 89% | 94% |\n| `code_review/v1` | 19.2 | 1.2 s | 64% | 80% | 86% | 91% | 95% |\n| `sast_fp_detection/v1` | 8.7 | 13.3 s | 28% | 41% | 50% | 62% | 89% |\n\nCode review tool calls do come in quick runs, but SAST behaves the way you estimated: at 5 s it still sent about 6 requests out of 9.\n\nI raised the interval to 60 s in cf74c3ceb. In the CLI the exit flush already covers a normal exit and SIGTERM, so the longer interval only bounds how late events arrive from the Language Server and how much a SIGKILL or crash loses. Sending on `finish_duo_workflow_execution` wouldn't add much on top, since the process exits right after it and flushes then. I updated the MR description with the full table and corrected the \"11 to 1-2\" claim.",
+            "createdAt": "2026-12-14T11:16:48Z",
+            "system": false,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 23,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2478949310c4e9c80b516b9079a6b63610b870aa",
+                "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/03f7538fcf3025fea84e8e1d120d62e4dd837928",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4475950144",
+            "body": "added 1 commit\n\n<ul><li>cf74c3ceb9ab198c17059686232133417e8bcb6f - fix(ls): send batched telemetry every 60 s instead of every 5 s</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2277082211&start_sha=2478949310c4e9c80b516b9079a6b63610b870aa)",
+            "createdAt": "2026-12-14T11:00:21Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/db3a6f58945c3c49fbc8b2450e57437057cd597e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4475950776",
+            "body": "started session [13311745](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13311745) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T11:00:24Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7fada4b963d6d994b0ec9bfb56e953f68393b991",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4475953014",
+            "body": "reset approvals from @viktomas by pushing to the branch",
+            "createdAt": "2026-12-14T11:00:35Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c27a07c1f6e9dbb7ad9593489d1ceaab93999658",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4475958338",
+            "body": "changed the description",
+            "createdAt": "2026-12-14T11:00:58Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fee46fa286215e3c214d8a64aacd10baeae60864",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476002951",
+            "body": "completed session [13311745](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13311745)",
+            "createdAt": "2026-12-14T11:04:29Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6ea35175967e926eebe6ba9720fa4f3d8f39858f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476125411",
+            "body": "added 1 commit\n\n<ul><li>d6f2566c1443ac44233f478740c2da0b32263269 - refactor(ls): make DuoWorkflowTracker.flush required and track batch support as a boolean</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2277128379&start_sha=cf74c3ceb9ab198c17059686232133417e8bcb6f)",
+            "createdAt": "2026-12-14T11:15:51Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2719da4e91fd7e0d70bc48a1ea43ad5903a0c3eb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476125808",
+            "body": "started session [13313077](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13313077) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T11:15:54Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b0f449266716ef57391b680b1c7d88868422910a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476154354",
+            "body": "requested review from @viktomas",
+            "createdAt": "2026-12-14T11:19:06Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/92761d46de096d3f2622f00933d5cc2c289cda05",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476163467",
+            "body": "completed session [13313077](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13313077)",
+            "createdAt": "2026-12-14T11:20:00Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c67a0067515de7b3abbd7f35de63ffb5aa696567",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476266030",
+            "body": "My comment is about the batch-endpoint fallback flag in `duo_workflow_instance_tracker.ts` and how long it stays set in the Language Server.\n\nSince my last review, all nine earlier threads are fixed. That covers the tests, `disposeAsync`, the error checks with `classifyDuoAccessError`, and the shutdown flush hook. None of those threads are still open.",
+            "createdAt": "2026-12-14T11:28:51Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d8921eeeea3fe34c0da6654118d98513329f26ec",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T14:45:10Z",
+      "resolvedBy": {
+        "username": "viktomas"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4476265976",
+            "body": "Once one batch gets a 404 or 403 `insufficient_scope`, this flag stays set for the life of the tracker, and nothing ever clears it. In the Language Server the tracker is a singleton that lives as long as the process. A user who connects to an instance older than 17.3 and then switches to GitLab.com never gets batching back. The same happens after a single 404 from a proxy or during a deploy. Every later event then goes out as its own `track_event` request, the rate-limited behavior this MR removes. The CLI is not affected much, because one process talks to one instance. I checked that the tracker is registered as a singleton in `packages/ls/legacy/common/tracking/contributions.ts`. It sends through the shared `GitLabApiService`, which can point at a new instance at runtime. Should the flag reset on `this.#api.onApiReconfigured(...)`, or after a set time, so a new instance or token gets probed again?",
+            "createdAt": "2026-12-14T11:28:51Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 235,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4476381426",
+            "body": "Good catch, fixed in 2211fb4ab. The tracker now subscribes to `onApiReconfigured` and clears the flag there, so after a switch to another instance or token the next flush tries `track_events` again. `disposeAsync` disposes the subscription. I added tests that a reconfigure brings the batch endpoint back and that dispose unsubscribes, and checked that the first one fails without the reset.\n\nI didn't add a time-based reset. On a given instance and token the answer doesn't change until an upgrade, and the probe would cost a failed request every time it expires. A one-off 404 from a proxy or during a deploy is the remaining case: it keeps the Language Server on per-event requests until the next reconfigure, which is what it did before this MR anyway.",
+            "createdAt": "2026-12-14T11:38:08Z",
+            "system": false,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 235,
+              "oldLine": null,
+              "newPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "oldPath": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+              "diffRefs": {
+                "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+                "headSha": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+                "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/29f1c902abe0793a3d8e6b15c5e2ee493eadfbc5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476266074",
+            "body": "requested changes",
+            "createdAt": "2026-12-14T11:28:52Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f5b85e254dab304d29067d1a1b65317580074a5d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476266468",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314204\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-14T11:28:54Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/157f6ea183aaa2bc90a6b5282990a02eb7cde85e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476267432",
+            "body": "started session [13314204](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314204) triggered by @igor.drozdov",
+            "createdAt": "2026-12-14T11:28:59Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9fcfc4d516bf6947d2f507155eec3e798c22f138",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476327954",
+            "body": "completed session [13314204](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314204)",
+            "createdAt": "2026-12-14T11:34:01Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6379eff7bed8bd33a0f7553ad897ca94debedd4f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476328378",
+            "body": "marked this merge request as **draft**",
+            "createdAt": "2026-12-14T11:34:03Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ffbb1601874febd264d3ba6b2b784e1b281773dc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476329252",
+            "body": "@igor.drozdov [The fix run](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314204) finished without a push, so no new review starts and the fix loop stops. This merge request is now a draft.\n\nRead the review threads and decide the next step. When you mark the merge request as ready, the next request for changes starts a new fix loop.",
+            "createdAt": "2026-12-14T11:34:08Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/05cb1fc4f2730e7bbbe1d01d704a439288acd40e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476345826",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-14T11:35:31Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7844a18d738153329e120b1261ef403db261a09f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476345966",
+            "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314756\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-14T11:35:31Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/37f10ee277d978f7ecd1f60254aa131aecb65f86",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476346072",
+            "body": "started session [13314756](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314756) triggered by @igor.drozdov",
+            "createdAt": "2026-12-14T11:35:32Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/304564de83ab41605e5e08982c7da62ba475363e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476346400",
+            "body": "started session [13314761](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314761) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T11:35:34Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2de9ae78acbb7f2e8b6baeb0efa402559ba0ae86",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476346552",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314763\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-14T11:35:34Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c99dafe98465dee8e67ec8f05abaf1e6faa832ff",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476346765",
+            "body": "started session [13314763](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314763) triggered by @igor.drozdov",
+            "createdAt": "2026-12-14T11:35:35Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b81a77d7204030b56114536d2e956f2509e4a581",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476354716",
+            "body": "completed session [13314763](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314763)",
+            "createdAt": "2026-12-14T11:36:15Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f42f11964cfda4992c72e7064164ba5a64d890c8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476376056",
+            "body": "added 1 commit\n\n<ul><li>2211fb4ab8b48fda13cbc5125ed7d3a71757d368 - fix(ls): probe the telemetry batch endpoint again after the API is reconfigured</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5181/diffs?diff_id=2277194856&start_sha=d6f2566c1443ac44233f478740c2da0b32263269)",
+            "createdAt": "2026-12-14T11:37:41Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8e2739f09add54563be54ea7672e3dd0cd806590",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476376644",
+            "body": "started session [13314920](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314920) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T11:37:44Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/374926443e2a6211b2c7f1e3c26b6251de619ee7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476377922",
+            "body": "changed the description",
+            "createdAt": "2026-12-14T11:37:51Z",
+            "system": true,
+            "author": {
+              "username": "igor.drozdov",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1031081013e8d89df7f1d9dbae42998c1e447dc8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476409961",
+            "body": "completed session [13314761](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314761)",
+            "createdAt": "2026-12-14T11:40:14Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5d3cd7d2efbc4a30880edfa33ef4c3f2d44a2adc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476416062",
+            "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`, `packages/core/ARCHITECTURE.md`, `packages/ls/ARCHITECTURE.md`, `packages/cli/app/ARCHITECTURE.md`, `packages/core/workflow_executor/ARCHITECTURE.md`, `packages/ls/legacy/ARCHITECTURE.md`\n\nReviewed: d6f2566c1\n\n<details><summary>Details</summary>\n\n- `packages/core/telemetry/.../duo_workflow_instance_tracker.ts`: the required `flush()` on the `DuoWorkflowTracker` interface sits in the lowest layer that needs it and is platform-neutral. This matches \"One definition per concept\".\n- `packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts`: the batching, queue and fallback code stays in core, which the LS and CLI share. Its only imports are `@gitlab-org/core`, `telemetry`, `config` and `logging`, which are already declared dependencies, so no dependency points up a layer. The neutral file keeps to `core/ARCHITECTURE.md`: the timer uses `unref?.()`, which fixes the earlier finding, and the file imports no Node built-in. The requests go through the injected `GitLabApiService`, so the \"Network\" rule holds. No batching or flush behavior is described in `workflow_executor/ARCHITECTURE.md`, which says it covers only file access, so this is not a contradiction.\n- `packages/cli/app/src/utils/exit.ts`: `ExitHandler` flushes the tracker through the core `DuoWorkflowTracker` interface and the DI container. This is the single exit path from the CLI docs. It adds no `console` use, and `app` already depends on `@gitlab-org/telemetry`.\n- `packages/ls/legacy/common/tracking/duo_workflow_tracker_shutdown_hook.ts` and `contributions.ts`: the new `ShutdownHook` is neutral code in `legacy/common`. It uses only `@gitlab-org/core` and `@gitlab-org/telemetry`, with no Node built-in and no `/node` import, so it matches `ls/ARCHITECTURE.md` \"Browser packages\". It is wired through the existing `telemetryContributions`.\n- `.agents/skills/tracking/SKILL.md`, the e2e scenario and the tests: no architectural impact.\n\nI reviewed only the checked-out commit, `d6f2566c1`. Pushes after that commit were not reviewed.\n\n</details>",
+            "createdAt": "2026-12-14T11:40:40Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/27da49eaca9e2b3a73cd3341c7086eb8fb1da9d2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476417071",
+            "body": "completed session [13314756](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314756)",
+            "createdAt": "2026-12-14T11:40:45Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fc0e69643ac54b67cc83e2a22b2340b3fc50a764",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476423856",
+            "body": "completed session [13314920](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314920)",
+            "createdAt": "2026-12-14T11:41:18Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ee5800ff0a7c49d05a6547b9209764bee38cc11b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476481902",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- The Language Server proxy and both CLI API services implement `onApiReconfigured`, and each returns a `Disposable`.\n- `disposeAsync` now disposes the reconfigure subscription and also clears the batch timer.\n- The new reconfigure test would fail without the flag reset, because no batch request would go out.",
+            "createdAt": "2026-12-14T11:45:30Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5d3f9846ca3b69ddaf1d6f4227a4b5811a320fea",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476482130",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-14T11:45:31Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/692dfed993d8b9383012f486c89f227140275d1d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4476482226",
+            "body": "@igor.drozdov `GitLabDuo` approved this merge request without a fix run. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/pipelines/3195602630) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-14T11:45:31Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a1b48a4f45fb457dff61be7f57adc643b1a316f1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478345122",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-14T14:45:02Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/57f2978635db034e1fdddfed17048ca5b3458eb8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478345623",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
+            "createdAt": "2026-12-14T14:45:05Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/81e8395ef1906b7049557753e7faac06f5f7ed53",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478535077",
+            "body": "mentioned in commit 5ab750b4251a342039e8a5090b5760e1f00d4942",
+            "createdAt": "2026-12-14T15:00:40Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ce4e5872668aff154442607b69b32b25a9f14990",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478543236",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13334070\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-14T15:01:24Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f829a21b30cd116be8cc1fe0775e0d8520bf98af",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478547727",
+            "body": "started session [13334070](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13334070) triggered by @igor.drozdov",
+            "createdAt": "2026-12-14T15:01:48Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/88712d0f4e6d3a1e4cf93230b849c7824dd8d108",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478630575",
+            "body": "mentioned in merge request !5202",
+            "createdAt": "2026-12-14T15:07:42Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9585b271787a7bd94578de96d318aade35acc32d",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4478631863",
+            "body": "**Memory Distillation — Session Summary**\n\nMemory distillation ran automatically after this merge request was\nmerged, started by the trigger configured in this project. It\nanalyzed session(s) [13223837](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13223837), [13314204](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13314204), [13237412](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13237412), [13235075](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13235075), [13233379](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13233379), [13233134](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13233134), [13230227](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13230227), [13227859](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13227859) and opened\nhttps://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5202.\n\nKey findings:\n- Review threads showed tests passing without the code they covered ([13235075](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13235075), [13230227](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13230227)); added a rule to `AGENTS.md` to see a test fail without its code.\n- `withPrefix` loggers forward two arguments, which broke `toHaveBeenCalledWith` assertions ([13233379](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13233379), [13235075](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13235075)); noted in the testing skill.\n- Not fixed (outside this repo change): flaky live-gitlab.com `cli-e2e-test` scenarios were re-investigated in four sessions.\n\nFeedback or issues with memory distillation? Comment on\nhttps://gitlab.com/gitlab-org/gitlab/-/work_items/613978",
+            "createdAt": "2026-12-14T15:07:48Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/55b7ef7e5ad5eaebe17676e392735af45356c190",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478633344",
+            "body": "completed session [13334070](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13334070)",
+            "createdAt": "2026-12-14T15:07:55Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8fa57ffb2d69aa85ef5cf74d408e5bac188a9130",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4521439624",
+            "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-12-18T13:59:13Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

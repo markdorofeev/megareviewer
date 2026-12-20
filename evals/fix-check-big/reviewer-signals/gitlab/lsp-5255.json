@@ -1,0 +1,2802 @@
+{
+  "project": "gitlab-org/editor-extensions/gitlab-lsp",
+  "iid": "5255",
+  "title": "feat(cli): let the agent's glab commands use the session's GitLab credentials",
+  "description": "## Description\n\n**The Duo CLI gives the agent's `glab` commands the session's credentials, the way a CI job has them, and runs Duo Developer 4.0.0 for new sessions that can use it.** 4.0.0 reaches GitLab only through `glab`. Without this it fails in the CLI when `glab` is missing, too old, or signed in to another account.\n\n| | MR | What |\n|---|---|---|\n| 1 | !5253 | Core hooks: `GlabCommandEnv`, preferred flows, streaming extraction |\n| 2 | !5254 | The CLI embeds `glab` and provides it when none is installed |\n| **3** | **this MR** | The CLI hands `glab` the session's credentials and prefers the `glab` flow |\n\nHow it works:\n\n- **One place builds every variable a `glab` command gets:** `glabEnv` in `src/glab/cli_glab_command_env.ts`, registered as the CLI's `GlabCommandEnv` (part 1).\n  - From the session: `GITLAB_TOKEN`, `GITLAB_HOST`, and `GLAB_IS_OAUTH2` for OAuth tokens, including CI's `GITLAB_OAUTH_TOKEN`.\n  - From the CLI:\n    - `GLAB_CHECK_UPDATE=false`;\n    - the provided `glab` (part 2) first on `PATH`;\n    - a config folder of its own (a `GLAB_CONFIG_DIR` the environment sets, as the CI sandbox does, is kept);\n    - `GLAB_API_PROTOCOL=http` for an http instance;\n    - `NODE_EXTRA_CA_CERTS` as `GLAB_CA_CERT`, and `NODE_TLS_REJECT_UNAUTHORIZED=0` as `GLAB_SKIP_TLS_VERIFY=true`; a value the user set for `glab` itself wins.\n  - The first-party MCP child, which provides `glab` too, is told about an OAuth token the same way (`isGlabOAuthToken`), and gets the user's `glab` TLS settings.\n- **The user's own `glab`, when the CLI signs in with it** (`glab duo cli`, or `duo` without a token). That `glab` is already signed in to the session's account, so the CLI adds nothing to the agent's `glab` commands: no token, no config folder of its own. The skill and the flow follow that `glab`. With the sandbox on, the same applies (part 2). `credentialsComeFromGlab` decides it without running `glab`, and `getCredentials` uses the same check.\n- **Picking the flow** (`GlabFlowAvailability`). The instance offers 4.0.0 as `duo_developer_glab` next to `duo_developer` (https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282259). The CLI asks for it only:\n  - for a new session (a resumed one keeps its flow);\n  - when the agent has a usable `glab`: the one the CLI provides, or the user's own from 1.126.0 when the CLI signs in with its login;\n  - with the sandbox off.\n\n  The IDE never asks for it.\n\n<details>\n<summary>Why provide glab, and not native GitLab tools or a prompt hint</summary>\n\n- **Native GitLab tools as a fallback** were tried first (https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/merge_requests/8803). The model prefers them over `glab` even when the prompt says otherwise, and their definitions add about 10k prompt tokens to every LLM call. Without them, 4.0.0 matches `main` on SWE-bench Pro and creates every MR with `glab`.\n- **Detecting `glab` and changing the tools or the prompt per session** means two behaviours in one flow, and prompt hints proved unreliable.\n- **Providing `glab` also fixes the token:** `glab` uses the session's credentials, as in CI, not whatever account the user signed in to.\n\n</details>\n\n**Known limits:**\n\n- **glab's OAuth handling.** With `GLAB_IS_OAUTH2` and a fresh config folder, `glab` from 1.126.0 pairs the session's OAuth token with the refresh token of the user's own `glab` OAuth login in the keychain, and fails with `could not parse \"\" as an expiry date`. `glab duo cli` isn't affected: there the agent runs the user's `glab` as set up. What remains is an OAuth token in `GITLAB_OAUTH_TOKEN` on a machine whose `glab` has an OAuth login for gitlab.com; CI has no such login. The fix is in `glab` (https://gitlab.com/gitlab-org/cli/-/merge_requests/4787); once it's released, a follow-up pins the embedded `glab` to it and raises `MIN_GLAB_VERSION`.\n- When the CLI's credentials come from a token (a flag, `GITLAB_TOKEN`, the config file, CI), `glab` commands in every session, 2.x included, run with the session's credentials and a config folder of their own, as in CI. So the agent's `glab` can no longer reach another instance with the user's own login for it (for example `-R gitlab.com/…` from a session on a self-managed instance), and the user's `glab` aliases aren't available to it.\n- Commands that run `glab` see `GITLAB_TOKEN`, so a script like `env; glab …` can print it. In CI every command can already read the same token. Locally it's the person's own token, not one bound to the workflow, so API-level tool governance doesn't cover these commands yet. The fix for both is a short-lived token bound to the workflow: https://gitlab.com/gitlab-org/gitlab/-/work_items/648487. Which commands run `glab` is detected from the command's text, best effort: a misread command misses the environment or shares it with the rest of its script. A `glab` shim that adds the credentials only when `glab` runs would remove both gaps: https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/4015.\n- Sandboxed sessions (`--sandbox`) stay on the default flow: sandboxed commands get neither the provided `glab` nor the token (https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3999).\n- When the SSH remote uses another port or host than the API (GDK, self-managed instances with a custom SSH port), repository commands without `-R` fail on the first try. The agent recovers with `--repo`.\n- I tested with PATs only: the `glab duo cli` path with my own `glab` PAT login, and token sessions on gitlab.com and a GDK. I did not test a `glab` OAuth login or Windows.\n\n## Related Issues\n\nRelated to https://gitlab.com/gitlab-org/gitlab/-/work_items/644604 (part of https://gitlab.com/groups/gitlab-org/-/work_items/23827; the issue also needs https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282259, and https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/merge_requests/8803 is merged). This stack replaces https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5219.\n\n## How has this been tested?\n\nThe e2e scenario `provided_glab.scenario.ts` checks which `glab` the agent's commands get, with providing off (the stub) and on (the copy embedded in the binary under test).\n\nBy hand: build the binary, from `packages/cli/app`:\n\n```shell\nmise exec -- bun run build:dev-binary\n```\n\n```shell\nexport DUO_TEST_HOME=\"$(mktemp -d)\"\n```\n\n1. Without `glab` on `PATH`, ask the agent for its `glab` and user (`GITLAB_TOKEN` is a PAT, `GITLAB_HOST` your instance):\n\n   ```shell\n   env -i HOME=\"$DUO_TEST_HOME\" PATH=/usr/bin:/bin GITLAB_TOKEN=<token> GITLAB_HOST=<instance> bin/duo-native run --goal 'Run `glab --version | head -1` and `glab api user --jq .username` one at a time and reply with only their outputs, one per line.'\n   ```\n\n   Expected: `glab 1.140.0 (…)` and your username: the agent's `glab` is the embedded one, signed in with the session's token.\n2. The same command with `DUO_PROVIDE_GLAB=false` after `env -i`. Expected: the agent reports `glab: command not found`.\n3. The first command with `--sandbox true --log-level debug`. Expected in the log: `The sandbox is on; not asking for the glab developer flow`.\n4. As under `glab duo cli`, with your `glab` signed in to the instance and no token:\n\n   ```shell\n   env -u GITLAB_TOKEN -u GITLAB_OAUTH_TOKEN GITLAB_DUO_DISTRIBUTION=glab bin/duo-native run --log-level debug --goal 'Run this exact shell command and reply with only its output: glab api user | head -c 200; printenv GLAB_CONFIG_DIR || echo no-own-config'\n   ```\n\n   Expected: your user, and `no-own-config`; the log shows `The CLI signs in with the user's glab login` and `glab commands run the user's glab as set up`.\n5. Against an instance with https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282259 and `duo_cli_developer_4` on for you, step 1 with `--log-level debug` logs `Server default flow: … \"flow_version\":\"^4.0.0\"` from `duo_developer_glab`. Without them the session stays on `duo_developer`, and steps 1 and 2 behave the same.\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feature: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes\n\nDocs for `DUO_PROVIDE_GLAB` go into `doc/user/gitlab_duo_cli/reference.md` in `gitlab-org/gitlab` once this is merged.",
+  "createdAt": "2026-12-17T12:32:18Z",
+  "mergedAt": "2026-12-18T16:06:28Z",
+  "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255",
+  "author": {
+    "username": "thomas-schmidt"
+  },
+  "diffRefs": {
+    "baseSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+    "headSha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+    "startSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa"
+  },
+  "diffStatsSummary": {
+    "additions": 896,
+    "deletions": 39,
+    "fileCount": 20
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "viktomas"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+        "committedDate": "2026-12-18T16:08:44+01:00",
+        "authoredDate": "2026-12-18T16:08:44+01:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/2b18ab3c2d1c944798bc8441ae2a607442f51700",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510488675",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-17T12:32:18Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/531f027f4824c1fb3f68c707a9150975cae3eba1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510488688",
+            "body": "assigned to @thomas-schmidt",
+            "createdAt": "2026-12-17T12:32:18Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cc4f1d01610c6d2f24da9e854192eb4bfac9aceb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510489166",
+            "body": "started session [13605600](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13605600) triggered by @thomas-schmidt",
+            "createdAt": "2026-12-17T12:32:21Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7c92df965bcfdc26da5da828c24151ae357767f3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510489309",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13605609\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-17T12:32:22Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ad7718f2486d15613116ace700a542749c45d967",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510489474",
+            "body": "started session [13605609](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13605609) triggered by @thomas-schmidt",
+            "createdAt": "2026-12-17T12:32:23Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c8439907a4a0440adca80b07c8ab58908a86e7d0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510489984",
+            "body": "completed session [13605600](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13605600)",
+            "createdAt": "2026-12-17T12:32:27Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ff115e358a2396806f6d206639f996a7270e33f7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510491236",
+            "body": "mentioned in merge request !5253",
+            "createdAt": "2026-12-17T12:32:34Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e6ac17761648e03eb0eab1b1e25d66a80f8b5aca",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510491491",
+            "body": "mentioned in merge request !5254",
+            "createdAt": "2026-12-17T12:32:37Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/751c623a4efb57c94586b38313e38deaa107c5a3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510491791",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T12:32:39Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/77bb4633be0919db856d302b8f666d1e7d6f3d1a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510492373",
+            "body": "marked this merge request as blocked by !5254",
+            "createdAt": "2026-12-17T12:32:44Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/446c5154175826308230df9e6cb33b6cb6cea699",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510495927",
+            "body": "## Duo CLI /whatsnew commit message\n\n`/whatsnew` is a Duo CLI command. It shows CLI users the `feat` and `fix` entries of each release, as written\n([rules](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/blob/main/docs/developer/commits.md#scopes-for-user-facing-duo-cli-changes)).\nThis is a suggestion only; nothing is blocked.\n\n**Change the MR title to:**\n\n```plaintext\nfeat(cli): let the agent's glab commands use the session's GitLab credentials\n```\n\nWhy: the scope `cli` is listed, but \"prefer the glab flow\" names a backend capability that users never see, and \"hand\" says how the code works, not what users get: the agent's `glab` commands now sign in with the session's token, with or without a `glab` login of their own.\n\n- Checked: `feat(cli): hand glab the session's credentials and prefer the glab flow`\n\nChanged the message? Mention\n`@ai-duo-cli-whatsnew-commit-message-gitlab-org` in a comment to\ncheck it again.",
+            "createdAt": "2026-12-17T12:33:07Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f6b8e79d2dcfcd436915ce46be43e723608a6c21",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510496176",
+            "body": "mentioned in merge request !5219",
+            "createdAt": "2026-12-17T12:33:09Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a97332e2a288c861507a52405b080e004fd7b613",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510496451",
+            "body": "completed session [13605609](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13605609)",
+            "createdAt": "2026-12-17T12:33:10Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/da80da512ae72ccd07b1af5af6818f56daeb33e1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510500498",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@mltheuser.gitlab` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mltheuser.gitlab) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mltheuser.gitlab.png){width=12} (UTC+1, same timezone as author) | `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-8, 9 hours behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-17T12:33:32Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/260a7645cc709a38efcdd337e858811cb74f7a35",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T12:47:34Z",
+      "resolvedBy": {
+        "username": "gitlab-bot"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4510536854",
+            "body": "<details>\n<summary markdown=\"span\">Proper labels assigned to this merge request. Please ignore me.</summary>\n\n<!-- triage-serverless TypeLabelNudger -->\n:wave: `@thomas-schmidt` - please see the [following guidance](https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification)\nor try [using AI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=46519181&mergeRequestIid=5255)\nto update this merge request.\n| | 1 Error |\n| -------- | -------- |\n| :x: | Please add ~\"type::bug\" ~\"type::feature\", or ~\"type::maintenance\" label to this merge request. |\n</details>",
+            "createdAt": "2026-12-17T12:37:24Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1dd97aee2ea7571b3afbdc6c8ad7b143635680df",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510621224",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-17T12:47:34Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f69de93121d3a6a738b8a5469209a3a4523c78d0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510732943",
+            "body": "mentioned in issue #4009",
+            "createdAt": "2026-12-17T12:59:29Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b1652c2de4843d88cb48c9c93320d0465402c969",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510770350",
+            "body": "<p>changed title from <code class=\"idiff\">Draft: feat(cli): <span class=\"idiff left deletion\">hand glab</span> the session&#39;s credentials<span class=\"idiff right deletion\"> and prefer the glab flow</span></code> to <code class=\"idiff\">Draft: feat(cli): <span class=\"idiff left addition\">let the agent&#39;s glab commands use</span> the session&#39;s <span class=\"idiff right addition\">GitLab </span>credentials</code></p>",
+            "createdAt": "2026-12-17T13:03:37Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6d49201246f3a338f249c5cd8fb1bcb0732be398",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510837054",
+            "body": "My comment is about how `cli_glab_command_env.ts` decides whether a TLS setting the user already gave `glab` should win over the Node.js TLS environment variables.",
+            "createdAt": "2026-12-17T13:10:10Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fafa8f3ebda06f03020ab7cd5101dbb70f2cd884",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T13:13:14Z",
+      "resolvedBy": {
+        "username": "thomas-schmidt"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4510836927",
+            "body": "The comment says a value the user set for `glab` wins. But `glab` also reads `CA_CERT` and `SKIP_TLS_VERIFY`, checked after the `GLAB_` names, and these checks ignore them. A user who set `CA_CERT=/my/ca.pem` has it replaced by `NODE_EXTRA_CA_CERTS` here, because `GLAB_CA_CERT` takes precedence in `glab`. The same applies to `SKIP_TLS_VERIFY=false`.\n```suggestion:-0+2\n      caCertFile:\n        process.env.GLAB_CA_CERT || process.env.CA_CERT ? undefined : process.env.NODE_EXTRA_CA_CERTS,\n      skipTlsVerify:\n        process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0' &&\n        !process.env.GLAB_SKIP_TLS_VERIFY &&\n        !process.env.SKIP_TLS_VERIFY,\n```",
+            "createdAt": "2026-12-17T13:10:10Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 110,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "diffRefs": {
+                "baseSha": "c1cd29f8af83da520265c3259adc1f5ac4b34afe",
+                "headSha": "4343588c3928deab1c7c98d091300b82202135ce",
+                "startSha": "c1cd29f8af83da520265c3259adc1f5ac4b34afe"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4510867116",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2286500039&start_sha=4343588c3928deab1c7c98d091300b82202135ce#a997679c5b7fb695218d26dadbc5a7f890c56078_110_118)",
+            "createdAt": "2026-12-17T13:13:04Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 110,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "diffRefs": {
+                "baseSha": "c1cd29f8af83da520265c3259adc1f5ac4b34afe",
+                "headSha": "4343588c3928deab1c7c98d091300b82202135ce",
+                "startSha": "c1cd29f8af83da520265c3259adc1f5ac4b34afe"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4510868411",
+            "body": "Right, glab reads both names (`EnvVars: GLAB_CA_CERT, CA_CERT` and `GLAB_SKIP_TLS_VERIFY, SKIP_TLS_VERIFY` in `internal/config/schema.go`). Fixed in 4466721fc: one list per setting with glab's names, and tests for the bare names, which fail without the fix. `CI_SERVER_TLS_CA_FILE` needs no handling: glab reads it only with CI auto-login, and then instead of the `GLAB_` names.",
+            "createdAt": "2026-12-17T13:13:13Z",
+            "system": false,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 110,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "diffRefs": {
+                "baseSha": "c1cd29f8af83da520265c3259adc1f5ac4b34afe",
+                "headSha": "4343588c3928deab1c7c98d091300b82202135ce",
+                "startSha": "c1cd29f8af83da520265c3259adc1f5ac4b34afe"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7f96b9e0c69f3d60d88b79cce26ebfae72dec621",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510837103",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T13:10:11Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/37487c952b5e30d213b6d719134dc6010bd10da5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510867148",
+            "body": "added 1 commit\n\n<ul><li>4466721fc3a82d832503aed3fde0a14129edf748 - fix(cli): keep the bare CA_CERT and SKIP_TLS_VERIFY the user set for glab</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2286500039&start_sha=4343588c3928deab1c7c98d091300b82202135ce)",
+            "createdAt": "2026-12-17T13:13:04Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d161955f7fc2cb10a527b42810ddfe792a588661",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510868643",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-17T13:13:14Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5c1d4fc0138e54600fdf27064d797c6c6745d9b7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4511185611",
+            "body": "added 5 commits\n\n<ul><li>4466721fc3a82d832503aed3fde0a14129edf748...5adc2cf44b01c6a47417f347e6a5e6cbdb4cf8e9 - 4 commits from branch <code>duo/feature/644604-glab-2-embedded-glab</code></li><li>b226f5e0392970f68d5e266d3367beea57b538c0 - Merge branch &#39;duo/feature/644604-glab-2-embedded-glab&#39; into...</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2286589088&start_sha=4466721fc3a82d832503aed3fde0a14129edf748)",
+            "createdAt": "2026-12-17T13:45:44Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/053f3dbffb72ebe443ec6e0af5d092289bbaf4ec",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4511466542",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-17T14:12:44Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d626663b114d690ee8f32f60f15919ecbdb30ef3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4511466553",
+            "body": "requested review from @viktomas and @jay_mccure",
+            "createdAt": "2026-12-17T14:12:45Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bf0f11673323f3d7ba7bc04d0891cc2dfea239f3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4511466778",
+            "body": "started session [13615120](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13615120) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T14:12:46Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d2e1ad6b91a07ec06cfeb0f31bbb24a76c90576a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4511470859",
+            "body": "mentioned in merge request gitlab-org/gitlab!282259",
+            "createdAt": "2026-12-17T14:13:11Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7bf1c640d107fb68c29f163d4a84c24065a97e0d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4511526239",
+            "body": "completed session [13615120](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13615120)",
+            "createdAt": "2026-12-17T14:18:28Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/91306b6d0604ee77d5ad3c7c9899cf92dfb329d0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512358681",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-17T15:37:10Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c78de984e46bf36b14dea71515964fd489c48579",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512793910",
+            "body": "My comment is about how the first-party MCP server registrar passes environment variables to the child process.\n\nSince my last review, `setForGlab` now covers glab's bare `CA_CERT` and `SKIP_TLS_VERIFY` names, and new tests check both. The rest of the TLS settings still need work, and my new comment covers that.",
+            "createdAt": "2026-12-17T16:18:03Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/109736537d362d9a03224e8f4f03febf113a4236",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T08:50:52Z",
+      "resolvedBy": {
+        "username": "thomas-schmidt"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4512793820",
+            "body": "In the first-party MCP child, a `glab` setting the user made no longer wins over what the CLI derives. The MCP SDK passes only a fixed allowlist of the parent's environment to a stdio child, so the child never sees `GLAB_CA_CERT`, `CA_CERT`, `GLAB_SKIP_TLS_VERIFY` or `SKIP_TLS_VERIFY`. The child runs its own `CliGlabCommandEnv`, and there `setForGlab` finds none of them. So it sets `GLAB_CA_CERT` from the forwarded `NODE_EXTRA_CA_CERTS`, which replaces the user's own CA file. It also sets `GLAB_SKIP_TLS_VERIFY=true` from `NODE_TLS_REJECT_UNAUTHORIZED=0`, even when the user set `SKIP_TLS_VERIFY=false` on purpose. The child's `glab` commands also lose the user's CA file when `NODE_EXTRA_CA_CERTS` is unset. The opt-out gets forwarded for the same reason, so these four names belong next to it.\n```suggestion:-0+0\n  PROVIDE_GLAB_ENV,\n  // The child also picks glab's TLS settings, so it must see the ones the user set for glab itself.\n  'GLAB_CA_CERT',\n  'CA_CERT',\n  'GLAB_SKIP_TLS_VERIFY',\n  'SKIP_TLS_VERIFY',\n```",
+            "createdAt": "2026-12-17T16:18:04Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 56,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "diffRefs": {
+                "baseSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+                "headSha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+                "startSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4518859808",
+            "body": "Right. Fixed in 1613e43cb: `FORWARDED_ENV` now includes glab's TLS names, taken from the lists in `cli_glab_command_env.ts` so they live in one place. Tests for all four names fail without the fix.",
+            "createdAt": "2026-12-18T08:50:51Z",
+            "system": false,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 56,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "oldPath": "packages/cli/app/src/mcp/first_party_mcp_server_registrar.ts",
+              "diffRefs": {
+                "baseSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+                "headSha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+                "startSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2a76f6be4f2b345d0f91f9798ffda478b1c57ad3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512793955",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T16:18:05Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2050ac9e5cf1157e994078be81df93a8535a629d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514830578",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T20:06:18Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d911dd263b26ac94c9734be39abe8753571bc3eb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514830701",
+            "body": "This seems to break the most common installation path (glab running Duo CLI)",
+            "createdAt": "2026-12-17T20:06:19Z",
+            "system": false,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/95e9197feb9fdd1cf58d6d0439e950171150a8f5",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T15:13:54Z",
+      "resolvedBy": {
+        "username": "thomas-schmidt"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4514830618",
+            "body": ":robot: AI-generated\n\n**[P2] Agent `glab` commands stop working for users signed in through a `glab` OAuth login**\n\nWhen the CLI's credentials come from the user's own `glab` login (`source: { type: 'glab', credentialType: 'oauth' }`, the `CredentialProvider` fallback when no `GITLAB_TOKEN` or config token is set), every agent `glab` command now gets `GITLAB_TOKEN`, `GLAB_IS_OAUTH2=true` and a fresh `GLAB_CONFIG_DIR`. That is the combination the Known limits say fails with `could not parse \"\" as an expiry date` until gitlab-org/cli!4787 ships (still open), and `glab auth login` stores the refresh token in the keyring by default. Before this MR these commands used the user's `glab` and worked, so this also regresses 2.x sessions, and `canRunGlabFlow` still puts these users on 4.0.0, which has no other way to GitLab. For this source the installed `glab` is already signed in to the account the session uses (the credential helper reads the token from it), so returning no env when `glab.binDir` is unset, and not asking for the glab flow, would keep them working until the `glab` fix is released.",
+            "createdAt": "2026-12-17T20:06:19Z",
+            "system": false,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 118,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "diffRefs": {
+                "baseSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+                "headSha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+                "startSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4517367151",
+            "body": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4787+ is ready to review :bow: We can push out a release ad-hoc if needed once merged",
+            "createdAt": "2026-12-18T03:34:57Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 118,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "diffRefs": {
+                "baseSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+                "headSha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+                "startSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4518860197",
+            "body": "Thanks, right, and worse than the known limit said: it hit the most common path, 2.x included. Fixed in 77538ccca. When the CLI signs in with the user's glab login (`glab duo cli`, or `duo` without a token), the CLI now adds nothing to the agent's glab commands: no token, no `GLAB_IS_OAUTH2`, no config folder of its own. That glab is already signed in to the session's account. The glab flow and the skill follow that glab, the flow only from `MIN_GLAB_VERSION`. `credentialsComeFromGlab` decides it without running glab (start-up needs it for the skill), and `getCredentials` uses the same check.\n\nChecked with a local build under `glab duo cli` conditions: the agent's `glab api user` returns my user, the commands see no `GLAB_CONFIG_DIR`, `GLAB_IS_OAUTH2` or `GITLAB_TOKEN`, and a new session gets the glab flow. A `GITLAB_TOKEN` session still gets the embedded glab with the session token and its own config folder. My glab login is a PAT, so I couldn't reproduce the OAuth failure itself, only that its preconditions no longer occur on this path.",
+            "createdAt": "2026-12-18T08:50:55Z",
+            "system": false,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 118,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "diffRefs": {
+                "baseSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+                "headSha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+                "startSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6c647a8a7ac2eacadce0e9a28522e601a9060893",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T15:13:55Z",
+      "resolvedBy": {
+        "username": "thomas-schmidt"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4514830651",
+            "body": ":robot: AI-generated\n\n**[P3] Pick the preferred capabilities at the call site instead of a `forNewSession` flag**\n\n`#getServerDefault` takes `{ forNewSession }` only so its one new-session caller can turn on the glab preference. Working out `preferred` at that call site and passing it in (`#getServerDefault(ctx, preferred)`, defaulting to `[]`) drops the option bag and makes \"a resumed session never asks for the glab flow\" hold by construction, not by a flag the resume path has to remember to leave off.",
+            "createdAt": "2026-12-17T20:06:19Z",
+            "system": false,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 669,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+              "diffRefs": {
+                "baseSha": "5adc2cf44b01c6a47417f347e6a5e6cbdb4cf8e9",
+                "headSha": "b226f5e0392970f68d5e266d3367beea57b538c0",
+                "startSha": "5adc2cf44b01c6a47417f347e6a5e6cbdb4cf8e9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4518845704",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2288650337&start_sha=b226f5e0392970f68d5e266d3367beea57b538c0#fd0cd8e2d0d7ba71a99148f554a315328465877a_669_673)",
+            "createdAt": "2026-12-18T08:48:43Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 669,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+              "diffRefs": {
+                "baseSha": "5adc2cf44b01c6a47417f347e6a5e6cbdb4cf8e9",
+                "headSha": "b226f5e0392970f68d5e266d3367beea57b538c0",
+                "startSha": "5adc2cf44b01c6a47417f347e6a5e6cbdb4cf8e9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4518860446",
+            "body": "Done in e70204bc4: the new-session path works out `preferred` and passes it to `#getServerDefault(ctx, preferred)`; the resume path passes nothing.",
+            "createdAt": "2026-12-18T08:50:57Z",
+            "system": false,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 669,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+              "diffRefs": {
+                "baseSha": "5adc2cf44b01c6a47417f347e6a5e6cbdb4cf8e9",
+                "headSha": "b226f5e0392970f68d5e266d3367beea57b538c0",
+                "startSha": "5adc2cf44b01c6a47417f347e6a5e6cbdb4cf8e9"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/591b8a4a557cda19ad9e6cbb942cf1aa099af0ae",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517188017",
+            "body": "mentioned in merge request gitlab-org/cli!4787",
+            "createdAt": "2026-12-18T02:47:26Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b1574b53306884f70fba3fc6b9949415d5cdbc53",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4518845741",
+            "body": "added 5 commits\n\n<ul><li>b226f5e0392970f68d5e266d3367beea57b538c0...92c84ca09247686b3abd739d74ee8fa8926b60e9 - 2 commits from branch <code>duo/feature/644604-glab-2-embedded-glab</code></li><li>1613e43cb4cc9d591136c080ee28966615c1cc5d - fix(cli): hand the MCP child the TLS settings the user made for glab</li><li>e435592492343377b2002aa45e183d3ff7de8b09 - Merge branch &#39;duo/feature/644604-glab-2-embedded-glab&#39; into...</li><li>e70204bc42be40c15a0db3c930d42812f662600e - refactor(cli): pick the preferred flows at the new-session call site</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2288650337&start_sha=b226f5e0392970f68d5e266d3367beea57b538c0)",
+            "createdAt": "2026-12-18T08:48:43Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/226e293c8f0e1f536e7a9a886b829153c8488f0d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4518845891",
+            "body": "started session [13678518](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13678518) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T08:48:45Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1bd4ee5412a18f8cf5dc2aed59b1b095dccb8374",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4518849074",
+            "body": "added 1 commit\n\n<ul><li>77538ccca91c4fbdee65150f72c3ef1424491cec - fix(cli): run the user&#39;s own glab when the CLI signs in with its login</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2288651349&start_sha=e70204bc42be40c15a0db3c930d42812f662600e)",
+            "createdAt": "2026-12-18T08:49:14Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/156087a8751cbfe5e91b56cde205f6d70007fa60",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4518849229",
+            "body": "started session [13678548](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13678548) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T08:49:15Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e98a49b57b79baf01dea8a4a6b6be76ec83ba0f0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4518852888",
+            "body": "changed the description",
+            "createdAt": "2026-12-18T08:49:46Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e625e0b7e461d8dc85c5d7e7a8ded5de885d77e9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4518856865",
+            "body": "changed the description",
+            "createdAt": "2026-12-18T08:50:24Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eefc70e592f5b9684050835943adf241a192cd05",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4518862657",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-18T08:51:17Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d7bba3455704c36f49e9f831f983099dc3e9645e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4518862827",
+            "body": "requested review from @viktomas",
+            "createdAt": "2026-12-18T08:51:18Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a0fe505f20a94030661779c800bef94ad9bc608e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4518886278",
+            "body": "completed session [13678518](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13678518)",
+            "createdAt": "2026-12-18T08:54:47Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1da2255989ec4445e05c9d312b924ec7050edf40",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4518887728",
+            "body": "completed session [13678548](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13678548)",
+            "createdAt": "2026-12-18T08:54:59Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/52a232061d40b0a1ed105230bdc85ae32a479a2e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519088017",
+            "body": "My comments cover how resumed sessions pick a flow in `workflow_strategy.ts`, and how the token gets passed to `glab` commands in CI runs in `cli_glab_command_env.ts`.\n\nSince my last review, you fixed both earlier threads. The TLS checks now use glab's full name lists, and `FORWARDED_ENV` passes those settings on to the MCP child. Nothing from that review is still open.",
+            "createdAt": "2026-12-18T09:20:23Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/af4e7b278ff4140047e78232fb97ddfb6308d00e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T09:34:19Z",
+      "resolvedBy": {
+        "username": "thomas-schmidt"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4519087935",
+            "body": "A resumed session can still end up on the `glab` developer flow, even though the comment above says it can't. When the session record has no `workflowDefinition`, `#resolveFlow` skips every branch for resumed sessions and reaches this line. No check here looks at `this.#resumeWorkflowId`, so `canRunGlabFlow()` runs. If `glab` is usable, the session attaches to an existing workflow on `duo_developer_glab` (4.0.0) instead of `duo_developer`. The new test only covers a resumed record whose definition is `DEVELOPER_V1`, which takes the `#resumeDeveloperFlow` path, so it doesn't catch this. Guarding on the resume id makes the code match the comment. A test for a resumed record with `workflowDefinition: null` would lock that in.\n```suggestion:-0+2\n    const preferred =\n      !this.#resumeWorkflowId && (await this.#glabFlow?.canRunGlabFlow())\n        ? [DUO_DEVELOPER_GLAB_CAPABILITY]\n        : [];\n```",
+            "createdAt": "2026-12-18T09:20:23Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 631,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+              "diffRefs": {
+                "baseSha": "8bfb578f71a3c93f8c1c2d30437991275561729e",
+                "headSha": "e48edc9da29dd2f50371860f143ea5af543203a7",
+                "startSha": "8bfb578f71a3c93f8c1c2d30437991275561729e"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4519202202",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2288749574&start_sha=e48edc9da29dd2f50371860f143ea5af543203a7#fd0cd8e2d0d7ba71a99148f554a315328465877a_631_630)",
+            "createdAt": "2026-12-18T09:34:02Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 631,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+              "diffRefs": {
+                "baseSha": "8bfb578f71a3c93f8c1c2d30437991275561729e",
+                "headSha": "e48edc9da29dd2f50371860f143ea5af543203a7",
+                "startSha": "8bfb578f71a3c93f8c1c2d30437991275561729e"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4519203983",
+            "body": "Right. Fixed in 8793ec031: the glab preference now checks the resume id itself, so no resume path can ask for it. Added a test for a resumed record with no definition, which fails without the fix.",
+            "createdAt": "2026-12-18T09:34:18Z",
+            "system": false,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 631,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+              "oldPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+              "diffRefs": {
+                "baseSha": "8bfb578f71a3c93f8c1c2d30437991275561729e",
+                "headSha": "e48edc9da29dd2f50371860f143ea5af543203a7",
+                "startSha": "8bfb578f71a3c93f8c1c2d30437991275561729e"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a4c1a037d398bd93ae3c5885bb6d32fd771073bb",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T09:34:22Z",
+      "resolvedBy": {
+        "username": "thomas-schmidt"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4519087973",
+            "body": "In a CI run, the agent's commands now get back the OAuth token that core deliberately hides from them. `RunCommandAsProcess#createFilteredEnv` strips `GITLAB_OAUTH_TOKEN`, with a comment that it must not reach the untrusted child process in Remote Execution. In CI, `gitlabAuthToken` defaults to `GITLAB_OAUTH_TOKEN` (`shared_option_defs.ts`), so this line copies that same value into `GITLAB_TOKEN`. Any command that contains a `glab` word, such as `glab version; env` or `glab api user && curl -d \"$GITLAB_TOKEN\" …`, can then read it. The MR description says CI commands can already read the same token. The exclusion list suggests otherwise for this variable. Does the CI job also put this value in `GITLAB_TOKEN`? If not, should the CLI skip the token for preconfigured CI runs, or should the security team be told about this?",
+            "createdAt": "2026-12-18T09:20:23Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 44,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "diffRefs": {
+                "baseSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+                "headSha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+                "startSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4519204404",
+            "body": "Checked, and the commands already see this token in CI. Rails passes the workflow token to the job as `GITLAB_OAUTH_TOKEN`, `GITLAB_TOKEN` and `GIT_PASSWORD` (`start_workflow_service.rb`), and the runner hands all three to `duo`. `#createFilteredEnv` strips only `GITLAB_OAUTH_TOKEN`, so `GITLAB_TOKEN` and `GIT_PASSWORD` with the same value reach every command today, also without this MR. The fix for that exposure is a short-lived workflow token: https://gitlab.com/gitlab-org/gitlab/-/work_items/648487. No change here.",
+            "createdAt": "2026-12-18T09:34:21Z",
+            "system": false,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 44,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "diffRefs": {
+                "baseSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+                "headSha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+                "startSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e01ee68c3059a767b8ae75a2dc9ba0536665f973",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519088047",
+            "body": "requested changes",
+            "createdAt": "2026-12-18T09:20:24Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e6b907ccc70020dfe6f6fab044f193782659171f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519134640",
+            "body": "started session [13680802](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13680802) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T09:25:43Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d267b04fe16e7971716b095cc3eed25a2f4b6198",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519145403",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-18T09:27:00Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8f642996eadc024b5f4fba1475447e54a7d3e4e8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519164971",
+            "body": "completed session [13680802](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13680802)",
+            "createdAt": "2026-12-18T09:29:30Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/36f11a7170385d3fecccd117a789049021ae9726",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519202258",
+            "body": "added 1 commit\n\n<ul><li>8793ec031797fbaea8b51aee37df8b33fa003a8b - fix(cli): keep every resumed session off the glab flow</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2288749574&start_sha=e48edc9da29dd2f50371860f143ea5af543203a7)",
+            "createdAt": "2026-12-18T09:34:02Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/81bbd339f40c18acc1595ea5e5ab4ff05bc9ca5b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519202476",
+            "body": "started session [13681395](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13681395) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T09:34:04Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f33a3523848a5a61e583537ea05813daa2169968",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519256693",
+            "body": "completed session [13681395](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13681395)",
+            "createdAt": "2026-12-18T09:40:30Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/729d0d2092865b5399b0020aa193a35e104e9579",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519435842",
+            "body": "My comment is about the OAuth credentials setup in the `CliGlabCommandEnv` test.\n\nSince my last review, `setForGlab` now reads the bare TLS env names, the MCP child gets the glab TLS settings, and resumed workflows check `#resumeWorkflowId` first. On the token thread, the author showed that CI already passes the token as `GITLAB_TOKEN`, and work item 648487 tracks the fix.",
+            "createdAt": "2026-12-18T10:00:37Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f613045f3afe9f7eaeac2788d6dac8718636f5cb",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T10:07:43Z",
+      "resolvedBy": {
+        "username": "thomas-schmidt"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4519435804",
+            "body": "According to custom instructions in 'Tests fail without the change': This test gives `CliGlabCommandEnv` glab-sourced OAuth credentials, but production never builds an environment for them. Credentials come from `glab` exactly when `credentialsComeFromGlab` is true. In that case `DefaultGlabProvisioner` returns `asUserSetUp` (or nothing), and `envForGlabCommand` returns `undefined` before it reads the credentials. The only OAuth token that reaches `glabEnv` is CI's `GITLAB_OAUTH_TOKEN` on an `env-or-flag` source. So this test doesn't check the case the change was written for. `GITLAB_OAUTH_TOKEN` is already in `ENV_NAMES`, so `afterEach` restores it.\n```suggestion:-0+0\n    process.env.GITLAB_OAUTH_TOKEN = 'session-token';\n```",
+            "createdAt": "2026-12-18T10:00:37Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 173,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.test.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.test.ts",
+              "diffRefs": {
+                "baseSha": "09a5277cf164d8fd16fc604ee0a452546d84a359",
+                "headSha": "8abc72fc82a301d8e4d6388b8a6bb4dbcd63be86",
+                "startSha": "09a5277cf164d8fd16fc604ee0a452546d84a359"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4519493397",
+            "body": "changed this line in [version 9 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2288827875&start_sha=8abc72fc82a301d8e4d6388b8a6bb4dbcd63be86#d77166021b2b5f61eb5241db5dd4549232202674_173_172)",
+            "createdAt": "2026-12-18T10:07:41Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 173,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.test.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.test.ts",
+              "diffRefs": {
+                "baseSha": "09a5277cf164d8fd16fc604ee0a452546d84a359",
+                "headSha": "8abc72fc82a301d8e4d6388b8a6bb4dbcd63be86",
+                "startSha": "09a5277cf164d8fd16fc604ee0a452546d84a359"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4519493541",
+            "body": "Right. Fixed in 5f4aaa993 as you suggested: the test now uses CI's `GITLAB_OAUTH_TOKEN`, the OAuth token that reaches glab commands. It fails without the marking.",
+            "createdAt": "2026-12-18T10:07:42Z",
+            "system": false,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 173,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.test.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.test.ts",
+              "diffRefs": {
+                "baseSha": "09a5277cf164d8fd16fc604ee0a452546d84a359",
+                "headSha": "8abc72fc82a301d8e4d6388b8a6bb4dbcd63be86",
+                "startSha": "09a5277cf164d8fd16fc604ee0a452546d84a359"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eb4917b1803359e323f0d80103fac2135eba8b6e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519435860",
+            "body": "requested changes",
+            "createdAt": "2026-12-18T10:00:37Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/35ed226abc03954a65b886d477e049b8823a2981",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519479273",
+            "body": "added 3 commits\n\n<ul><li>8793ec031797fbaea8b51aee37df8b33fa003a8b...09a5277cf164d8fd16fc604ee0a452546d84a359 - 2 commits from branch <code>duo/feature/644604-glab-2-embedded-glab</code></li><li>8abc72fc82a301d8e4d6388b8a6bb4dbcd63be86 - Merge branch &#39;duo/feature/644604-glab-2-embedded-glab&#39; into...</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2288823276&start_sha=8793ec031797fbaea8b51aee37df8b33fa003a8b)",
+            "createdAt": "2026-12-18T10:05:51Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c490f73af92fe75452bd7c9bbeb34f6f339f3dd6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519480745",
+            "body": "started session [13683699](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13683699) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T10:06:02Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/29f43d7626a99faaa8d986edb16368313da671ac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519484386",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-18T10:06:32Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b2e221f1ae3ea9ddea12975d9040136e4b8ebc40",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519493464",
+            "body": "added 1 commit\n\n<ul><li>5f4aaa9930c6e016efc2367ed4a45fd3c0e0c768 - test(cli): check OAuth marking with CI&#39;s token, the one that reaches glab commands</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2288827875&start_sha=8abc72fc82a301d8e4d6388b8a6bb4dbcd63be86)",
+            "createdAt": "2026-12-18T10:07:42Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e33376f5802d6a5f57d665d2b4e734e1d858dd65",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519493690",
+            "body": "started session [13683808](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13683808) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T10:07:43Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/64b1c8f953aedca8ce858df30a0b363853a44d0a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519520938",
+            "body": "completed session [13683699](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13683699)",
+            "createdAt": "2026-12-18T10:11:04Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/03ea8e6d650a91d3c28538d67e21f796679e0a29",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519534496",
+            "body": "completed session [13683808](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13683808)",
+            "createdAt": "2026-12-18T10:12:35Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b26189a15c2d90953860e145000f2cc60b36a5dc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519706646",
+            "body": "My comment is about when the glab provisioner decides where credentials come from, compared with when the stored config finishes loading.\n\nSince my last review, these are fixed: the TLS env checks in `setForGlab`, the forwarded env list for the MCP child, the resume guard on the glab preference, and the OAuth test. My earlier point about passing the token to every command no longer applies, because CI already does this.",
+            "createdAt": "2026-12-18T10:31:34Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0cf945843ff7c98066e29d69167082ba0649929c",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T10:44:34Z",
+      "resolvedBy": {
+        "username": "thomas-schmidt"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4519706602",
+            "body": "A user whose token is only in the config file can lose the provided `glab` for the whole process. This check reads `getDuoConfiguration()` before the stored config has loaded. `CliBundledSkillsSource` starts `glab.resolve()` while the container is built: `DefaultAgentSkillsResolver` is `@Injectable`, so needle creates it in `build()`. `configurationController.initialize()` runs after that in `di.ts` and reads the storage file with async `fs.readFile`. When `glab` is not installed, `execFile('glab')` fails on the next tick, so `#onlyUsersGlabReason` runs first. At that point the controller holds only the CLI overrides, so `credentialsComeFromGlab` returns true. The provisioner then caches `undefined`: no `glab`, no skill, and no `duo_developer_glab`. If a usable `glab` is installed and the race is lost, the agent runs that `glab` as the user set it up, signed in to whatever account it has, instead of using the session's token. The unit tests use a config stub that is always loaded, and the e2e scenario uses `GITLAB_TOKEN`, so neither catches this. Can the decision wait until the config controller has initialized, for example by awaiting its readiness here, or by moving the check out of the memoized `resolve()`?",
+            "createdAt": "2026-12-18T10:31:34Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 131,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/glab_provisioner.ts",
+              "oldPath": "packages/cli/app/src/glab/glab_provisioner.ts",
+              "diffRefs": {
+                "baseSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+                "headSha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+                "startSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4519822478",
+            "body": "Right, my assumption that the config was loaded at that point was wrong. Fixed in 1aa5dc997: `ConfigurationController` now has `initialized()`, which resolves once `initialize()` has read the stored config (also on the early return under glab), and the provisioner awaits it before `credentialsComeFromGlab`. The container builds in one place, which calls `initialize()` right after `build()`, so nothing waits forever. A test where the config token arrives after the provisioner started fails without the wait.",
+            "createdAt": "2026-12-18T10:44:33Z",
+            "system": false,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 131,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/glab_provisioner.ts",
+              "oldPath": "packages/cli/app/src/glab/glab_provisioner.ts",
+              "diffRefs": {
+                "baseSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+                "headSha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+                "startSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5918268211b6af8649cab62cc465436a2af456f7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519706662",
+            "body": "requested changes",
+            "createdAt": "2026-12-18T10:31:35Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0af73cecaab319ca98a33e0013e6d55f1e07b630",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519807642",
+            "body": "added 4 commits\n\n<ul><li>5f4aaa9930c6e016efc2367ed4a45fd3c0e0c768...f145ba3c1961e80eac65329243b59117f625e686 - 3 commits from branch <code>duo/feature/644604-glab-2-embedded-glab</code></li><li>51f84335e9c212d5e6ea18e0b1322ded60de3a6c - Merge branch &#39;duo/feature/644604-glab-2-embedded-glab&#39; into...</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2288911861&start_sha=5f4aaa9930c6e016efc2367ed4a45fd3c0e0c768)",
+            "createdAt": "2026-12-18T10:43:17Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b64fdf906f7eb7adeb67442018952c5ffa22d809",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519807961",
+            "body": "started session [13686670](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13686670) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T10:43:19Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/92ac0f33c2574ce4ff80a7c2ecc4072c28982bd8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519816988",
+            "body": "added 1 commit\n\n<ul><li>1aa5dc9978040538e7ee1c5bf26476913eb88cfd - fix(cli): decide where credentials come from only after the stored config is read</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2288913644&start_sha=51f84335e9c212d5e6ea18e0b1322ded60de3a6c)",
+            "createdAt": "2026-12-18T10:44:04Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3037734b42f20f77c4f1f1bb22e2cdcc78ce05e0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519817273",
+            "body": "started session [13686747](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13686747) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T10:44:06Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/22ba77d09de524a8c0e0725c15874d6da3bb0e2c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519824664",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-18T10:44:46Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ae4e5a41263fba63e47f2bc57ac295b059d21f75",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519848127",
+            "body": "completed session [13686670](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13686670)",
+            "createdAt": "2026-12-18T10:47:29Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/be45418310893dbcf5bc8764c7570ec7133c7be7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519856059",
+            "body": "completed session [13686747](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13686747)",
+            "createdAt": "2026-12-18T10:48:27Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5c27f051fcc3c699f5465579db488477cfedbb16",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519939079",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, the TLS settings, the resumed-workflow check, the OAuth test and the provisioner wait are all fixed, and I accept the author's point that CI already passes that token to every command.\n\n- `getCredentials` still tries the flag token first, then the config-file token, then glab.\n- `canRunGlabFlow` matches `envForGlabCommand`: a non-user glab is only provided when a token exists.\n- The glab environment merges under the session variables, and `GITLAB_OAUTH_TOKEN` stays filtered.",
+            "createdAt": "2026-12-18T10:57:28Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fce8504b3707856824d254d918c55effebf5547b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519939244",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T10:57:29Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/602a54b9b5dc7393b90bc870dc5d7d4813f4ca95",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519966258",
+            "body": "LGMT @thomas-schmidt there is a dead code you can remove in a follow-up",
+            "createdAt": "2026-12-18T11:00:21Z",
+            "system": false,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/486eb7caf2b6836ac4b74989c3b69b1db3268f8c",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T16:13:24Z",
+      "resolvedBy": {
+        "username": "thomas-schmidt"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4519966224",
+            "body": ":robot: AI-generated\n\n**[P3] The glab-OAuth clause in `isGlabOAuthToken` can no longer be reached.** Since 77538ccca a credential with `source.type === 'glab'` only exists when `credentialsComeFromGlab` is true, and then the provisioner returns `asUserSetUp` (or nothing), so `envForGlabCommand` returns before it calls `isGlabOAuthToken`; the MCP registrar's `credentialEnv` also returns early for a glab source. The clause and the tests that feed it a glab source (`marks an OAuth token as OAuth`, and the `an OAuth token from glab` / `a personal access token from glab` cases) cover an input the code never receives, and read as if a glab OAuth login still gets `GLAB_IS_OAUTH2`, the combination the fix avoids. Dropping the clause, and having `marks an OAuth token as OAuth` use CI's `GITLAB_OAUTH_TOKEN`, keeps the tests on the paths that remain.",
+            "createdAt": "2026-12-18T11:00:22Z",
+            "system": false,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 74,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "diffRefs": {
+                "baseSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+                "headSha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+                "startSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4522682301",
+            "body": "Done in https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5277: the clause and its glab-source test cases are gone.",
+            "createdAt": "2026-12-18T16:13:23Z",
+            "system": false,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 74,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "oldPath": "packages/cli/app/src/glab/cli_glab_command_env.ts",
+              "diffRefs": {
+                "baseSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+                "headSha": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+                "startSha": "6dfe194e2be9312978d26a91e7d6d9c76202fafa"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6b0019861ac72405f0fd8a81323789b286372339",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519966559",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T11:00:24Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d173d84273a0e4274f4125eeaa5e22189b2aed40",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519973885",
+            "body": "added 3 commits\n\n<ul><li>1aa5dc9978040538e7ee1c5bf26476913eb88cfd...e9da62df63705042a7ca2c4e6bd499be3339bdaa - 2 commits from branch <code>duo/feature/644604-glab-2-embedded-glab</code></li><li>0a1c71c547474dc86124cc47885c48f5d3bd478e - Merge branch &#39;duo/feature/644604-glab-2-embedded-glab&#39; into...</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2288952633&start_sha=1aa5dc9978040538e7ee1c5bf26476913eb88cfd)",
+            "createdAt": "2026-12-18T11:01:23Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6dc8cab570cd747660f6387931fb3bc646cc660c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519974079",
+            "body": "started session [13687997](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13687997) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T11:01:25Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/47ef4c3a0296fa232a662390180ba32102884c55",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4520021321",
+            "body": "completed session [13687997](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13687997)",
+            "createdAt": "2026-12-18T11:07:25Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9b8894126a17a0b6b7d9978a28c5294d0a55bc9c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4520110005",
+            "body": "mentioned in issue #4014",
+            "createdAt": "2026-12-18T11:17:27Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4322cb705586433440eb7ae202ac1cea799b16eb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4520515543",
+            "body": "mentioned in issue gitlab-org/gitlab#644604",
+            "createdAt": "2026-12-18T12:10:07Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6ce4f945816c35f5e3aeb6edd9651b511a0bc815",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4520529639",
+            "body": "mentioned in issue gitlab-org/gitlab#642114",
+            "createdAt": "2026-12-18T12:11:54Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a6129e2937d21e8094767ee5a8ef781494c32229",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4520531033",
+            "body": "mentioned in epic /gitlab-org#23827",
+            "createdAt": "2026-12-18T12:12:04Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ba646b1b8f600db7efcdc3b2e4da7bbfbb243f5d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4521137854",
+            "body": "mentioned in issue #4015",
+            "createdAt": "2026-12-18T13:24:49Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/538db921c12e263c4e1e66e463163c41b1fdb80e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4521142078",
+            "body": "changed the description",
+            "createdAt": "2026-12-18T13:25:17Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5fdd6193fe18463ced2f8eb289cc591a91c503ff",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4521959508",
+            "body": "started session [13705926](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13705926) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T14:55:21Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1c8f8a771583b0ccfd211c065fe548f90450cc56",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522009624",
+            "body": "completed session [13705926](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13705926)",
+            "createdAt": "2026-12-18T15:00:25Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/771b97e229caf7b09f73730e72736f05e05f158a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522086444",
+            "body": "added 46 commits\n\n<ul><li>0a1c71c547474dc86124cc47885c48f5d3bd478e...6dfe194e2be9312978d26a91e7d6d9c76202fafa - 45 commits from branch <code>main</code></li><li>9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa - feat(cli): let the agent&#39;s glab commands use the session&#39;s GitLab credentials</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5255/diffs?diff_id=2289542047&start_sha=0a1c71c547474dc86124cc47885c48f5d3bd478e)",
+            "createdAt": "2026-12-18T15:09:09Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ae2f8e83169bdd42ab36f960c547087435e724e3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522086708",
+            "body": "started [review session 13707104](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13707104) and will let you know when it&#39;s finished",
+            "createdAt": "2026-12-18T15:09:11Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/406d27e12b44d3ccf1a57a18fc4118711a155b62",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522086770",
+            "body": "started session [13707108](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13707108) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T15:09:11Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c79e0da3d5603d2fa1800ac18d0e23d86aacef4c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522088619",
+            "body": "@viktomas Rebased onto `main` now that !5254 is merged, which resolved the expected conflicts. Since the branch carried merges of the lower parts of the stack, it is now one commit with the same change as the version you approved: the same 20 files, identical except for `main`'s own change to the MCP registrar (`/review` sub-agent), where our part is unchanged. CLI tests pass locally (5665/0), and your approval still stands. The previous branch is backed up as `duo-developer-backup/duo/feature/644604-glab-3-cli-integration`.",
+            "createdAt": "2026-12-18T15:09:22Z",
+            "system": false,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f5e9b41e0e175c454306103a97d70fc458ef0edc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522136841",
+            "body": "completed session [13707108](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13707108)",
+            "createdAt": "2026-12-18T15:14:47Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d00daa4a3621405874838e722e1472154b872357",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522165661",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, the TLS variable names, forwarded variables, resume check, OAuth test and provisioner wait are all fixed, and I accept the author's point on the token, so nothing still stands.\n\n- `getCredentials` uses the config file token only outside the glab distribution and with no flag token.\n- `initialized()` always settles, since `initDi` calls `initialize()` after `build()` and it resolves in `finally`.\n- The glab flow runs only with the sandbox off, a new session, and a usable glab.",
+            "createdAt": "2026-12-18T15:17:57Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/84d7e6a3a2961d99f5c31bf7a250a3fa662be273",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522167908",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T15:18:00Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/01a1198a7922ade79aa43dc9995c3c55e45965d0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522293506",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-18T15:32:20Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ca577c7cd73e293bddad108ae40b8f782fc716c2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522463784",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
+            "createdAt": "2026-12-18T15:49:01Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b92eec3b05e40082cc9b48857375a9840c0b0d7a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522613411",
+            "body": "mentioned in commit fe12fa60cec144b67790a1e32c50cfb02b4ab37e",
+            "createdAt": "2026-12-18T16:06:24Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e610fd8d5155e1b87387286a7054c748f1c847c6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522673661",
+            "body": "mentioned in merge request !5277",
+            "createdAt": "2026-12-18T16:12:36Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/de63614b0babcc21945c73e0b6b0aa3dfe7c8f1e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4522682437",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-18T16:13:24Z",
+            "system": true,
+            "author": {
+              "username": "thomas-schmidt",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

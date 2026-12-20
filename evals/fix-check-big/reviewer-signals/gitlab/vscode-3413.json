@@ -1,0 +1,1954 @@
+{
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3413",
+  "title": "feat: support GITLAB_HOST, GITLAB_TOKEN and GITLAB_CLIENT_ID env vars",
+  "description": "## Description\n\nLets VS Code read the same environment variables as glab and the JetBrains plugin, so admins who configure machines centrally don't have to set every value twice.\n\n- **Credentials:** `GITLAB_WORKFLOW_INSTANCE_URL` + `GITLAB_WORKFLOW_TOKEN` (or `GITLAB_WORKFLOW_TOKEN_FILE`), then `GITLAB_HOST` + `GITLAB_TOKEN`. Each set is only used as a complete pair, so a token is never sent to a host from the other set. A bare `GITLAB_HOST` (allowed by glab) gets `https://` added.\n- A token without its host is ignored, so a shell that already exports `GITLAB_TOKEN` for glab doesn't silently sign into gitlab.com or another instance.\n- **OAuth client ID:** `GITLAB_CLIENT_ID` applies to `GITLAB_HOST` (never `GITLAB_WORKFLOW_INSTANCE_URL`) when `gitlab.authentication.oauthClientIds` has no entry for it.\n- Existing `GITLAB_WORKFLOW_*` variables and user settings still take priority.\n- **Stored accounts win over `GITLAB_*`:** the `GITLAB_HOST`/`GITLAB_TOKEN` account is hidden whenever the user has added an account themselves, for any instance. These variables are often exported machine-wide for glab, and a second account would leave no active account (Duo shows \"no user account\") in workspaces without a matching git remote. `GITLAB_WORKFLOW_*` accounts are unchanged.\n- **OAuth refresh keeps working without `GITLAB_CLIENT_ID`:** OAuth accounts now store the client ID that issued their refresh token, and refresh uses it. Previously refresh looked the ID up again, so an account created via `GITLAB_CLIENT_ID` stopped refreshing once VS Code started without it (e.g. launched from the macOS Dock). Older accounts without a stored ID fall back to the current lookup.\n- **Invalid tokens at startup:** account validation now treats any 401 from `/user` as an invalid token. GitLab only returns `invalid_token` for expired or revoked tokens, so a mistyped token was previously logged as \"can't connect\" and hidden at startup. For the env-var account, the error names the variable to fix and only offers **Ignore Error**, because Re-authenticate can't remove an account rebuilt from the environment.\n\n## Related Issues\n\nResolves #2357\n\n## How has this been tested?\n\n- Unit tests (Jest): 7 suites, 97 tests passing locally (`environment_configuration`, `extension_configuration`, `account_service`, `authenticate_command`, `validate_accounts`, `token_exchange_service`, `oauth_flow`).\n- No E2E spec: the VS Code E2E suite is currently allowed to fail (expired token and other drift), so as agreed in #f_vscode_extension this is covered by unit tests plus manual testing. `wdio.conf.js` now clears `GITLAB_*` / `GITLAB_WORKFLOW_*` variables before launching VS Code so a developer's shell (e.g. a glab `GITLAB_TOKEN`) can't pre-authenticate the specs.\n\n- [ ] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide)\n- [x] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\n## Screenshots (if appropriate)\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feat: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] None - other non-user-facing changes",
+  "createdAt": "2026-10-14T13:41:00Z",
+  "mergedAt": "2026-10-30T00:25:28Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3413",
+  "author": {
+    "username": "james.casey"
+  },
+  "diffRefs": {
+    "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+    "headSha": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+    "startSha": "a937f555b9ea9c8d513270e3c7ab9dd559acf10c"
+  },
+  "diffStatsSummary": {
+    "additions": 551,
+    "deletions": 29,
+    "fileCount": 19
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "juhee.lee"
+      },
+      {
+        "username": "GitLabDuo"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+        "committedDate": "2026-10-29T10:19:54+00:00",
+        "authoredDate": "2026-10-29T10:19:54+00:00"
+      },
+      {
+        "sha": "0dd6f7a07afadd250d816c7f7d636c85ab035c3a",
+        "committedDate": "2026-10-29T10:19:54+00:00",
+        "authoredDate": "2026-10-29T10:19:54+00:00"
+      },
+      {
+        "sha": "bf5f887fe9086ea7c808d72948f8c2eea00e8745",
+        "committedDate": "2026-10-29T10:19:54+00:00",
+        "authoredDate": "2026-10-29T10:19:54+00:00"
+      },
+      {
+        "sha": "0034d237b7c284327c9a7109695318ade8bdf6e5",
+        "committedDate": "2026-10-16T12:47:06+01:00",
+        "authoredDate": "2026-10-16T12:47:06+01:00"
+      },
+      {
+        "sha": "c1e6cbd12fd73f9e655e41703bf2191e0938736b",
+        "committedDate": "2026-10-16T12:43:03+01:00",
+        "authoredDate": "2026-10-16T12:43:03+01:00"
+      },
+      {
+        "sha": "3fac5328daecdc24c1f09434f8514524cb439c68",
+        "committedDate": "2026-10-16T12:37:12+01:00",
+        "authoredDate": "2026-10-14T14:40:41+01:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/c315086ce351098aaf7377eac5d292e9826641fa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4012895710",
+            "body": "assigned to @james.casey",
+            "createdAt": "2026-10-14T13:41:00Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b88e7f91fd5a438bdfd6e03e7f5f5ae095c7876c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4012904365",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@peterhegman` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/peterhegman) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/peterhegman.png){width=12} (UTC-7) | `@tristan.read` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/tristan.read) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/tristan.read.png){width=12} (UTC+13) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/17593143127) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-10-14T13:42:29Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6b2654e9d01e7457ead291b14de66b1dd2cc85ee",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-29T10:23:02Z",
+      "resolvedBy": {
+        "username": "gitlab-bot"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4013022384",
+            "body": "<details>\n<summary markdown=\"span\">Proper labels assigned to this merge request. Please ignore me.</summary>\n\n<!-- triage-serverless TypeLabelNudger -->\n:wave: `@james.casey` - please see the [following guidance](https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification)\nor try [using AI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=5261717&mergeRequestIid=3413)\nto update this merge request.\n| | 1 Error |\n| -------- | -------- |\n| :x: | Please add ~\"type::bug\" ~\"type::feature\", or ~\"type::maintenance\" label to this merge request. |\n</details>",
+            "createdAt": "2026-10-14T14:02:27Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f1816daba9f66e64615ab5c281d4e556bee4440a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027470918",
+            "body": "added 1 commit\n\n<ul><li>586711ce - feat: support GITLAB_HOST, GITLAB_TOKEN and GITLAB_CLIENT_ID env vars</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3413/diffs?diff_id=2110118559&start_sha=5e220ed786d143b1ac344ff18c1a7f51b1464811)",
+            "createdAt": "2026-10-16T09:25:40Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e268a671045dc6cfb247da6c65e11d2413e3aeb4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027476387",
+            "body": "changed the description",
+            "createdAt": "2026-10-16T09:26:19Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cba3fb2d7c5e993d2c91fb352c116bdf20699a44",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027657988",
+            "body": "changed the description",
+            "createdAt": "2026-10-16T09:51:48Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e0627b235e9ef5d1e2c641032bdcd64d9876549f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027751161",
+            "body": "changed the description",
+            "createdAt": "2026-10-16T10:04:56Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6cbe4779d31c082c43cec2edd3a89b6c2848f46c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027779331",
+            "body": "added 11 commits\n\n<ul><li>586711ce...8f7c22bf - 10 commits from branch <code>main</code></li><li>c943f718 - feat: support GITLAB_HOST, GITLAB_TOKEN and GITLAB_CLIENT_ID env vars</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3413/diffs?diff_id=2110277615&start_sha=586711cedc814a35c01e34abb11ad09f31251ac0)",
+            "createdAt": "2026-10-16T10:09:25Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1b794110262c2ed193095696027ce27a2c48115a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027823457",
+            "body": "mentioned in issue gitlab-org/editor-extensions/gitlab-lsp#3305",
+            "createdAt": "2026-10-16T10:16:42Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d274c46e4f0a32922becc9e1ba902e08ecf8df91",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027824401",
+            "body": "mentioned in issue #2360",
+            "createdAt": "2026-10-16T10:16:52Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1cd1dcfee072110262ce1673195904a825e8cfcf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027939950",
+            "body": "changed the description",
+            "createdAt": "2026-10-16T10:34:33Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ae31aa64814bbfd1d9bfc06498d498f4c1bba253",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027954144",
+            "body": "added 1 commit\n\n<ul><li>09447e65 - feat: support GITLAB_HOST, GITLAB_TOKEN and GITLAB_CLIENT_ID env vars</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3413/diffs?diff_id=2110368129&start_sha=c943f7184e43a1bddf265abfd42933a1f09ee73d)",
+            "createdAt": "2026-10-16T10:36:38Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1caa783fcb07e42cb4a78f6fb8ea6c1875e2dcd4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027991130",
+            "body": "mentioned in issue #2361",
+            "createdAt": "2026-10-16T10:41:58Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f4b250d80f4c29bafc95ec30bd349c63a9da9301",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027991714",
+            "body": "mentioned in issue gitlab-org/editor-extensions/gitlab-lsp#3306",
+            "createdAt": "2026-10-16T10:42:03Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a9f87f989d11b8944cd9abd83c0cd6a4e138eb93",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027991733",
+            "body": "mentioned in issue #2362",
+            "createdAt": "2026-10-16T10:42:04Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1100947bc6fd0d2dc3091e7d1e8f909c331eff91",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027991969",
+            "body": "mentioned in issue gitlab-org/editor-extensions/gitlab-lsp#3307",
+            "createdAt": "2026-10-16T10:42:06Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b79b87fae427d01d5abeb5d3577962eeb7f276aa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4027992171",
+            "body": "mentioned in issue gitlab-org/editor-extensions/gitlab-lsp#3308",
+            "createdAt": "2026-10-16T10:42:08Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8d642a2b44f5ed65f600ecc81d2d10132f2483ab",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028000889",
+            "body": "mentioned in issue #1179",
+            "createdAt": "2026-10-16T10:43:23Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9622a779986f061d10b484b6afd7ca7924223d6f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028001009",
+            "body": "mentioned in issue #1235",
+            "createdAt": "2026-10-16T10:43:25Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f899cca39e3ef27043f944b0d3aa83da596d2ebb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028068860",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-10-16T10:53:07Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/beb4af130d1e7a3b0d0af2915c6581d4d5067f1a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028068877",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-10-16T10:53:07Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4503ba6d94e3d3e9128c85313cbd4e0e61cd4df3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028070155",
+            "body": "started session [9595413](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9595413) triggered by @james.casey",
+            "createdAt": "2026-10-16T10:53:20Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d08ff0fcc5684336f4ece669360357f1defac4cc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028075036",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- Credential resolution in `environment_configuration.ts`: each env var set is used only as a complete pair. A token never goes to a host from the other set, and a bare `GITLAB_TOKEN` is ignored. I found no defect.\n- `GITLAB_CLIENT_ID` merging in `extension_configuration.ts`: user settings, then the env ID, then bundled IDs, with the invalid-settings fallback covered. The ordering is correct, and the env ID applies only to `GITLAB_HOST`.\n- OAuth refresh in `token_exchange_service.ts` and `oauth_flow.ts`: refresh now uses the stored `clientId`, with the old lookup as fallback. `clientId` survives `splitAccount` and the reload path.\n- Account visibility in `account_service.ts`: stored accounts hide the `GITLAB_HOST`/`GITLAB_TOKEN` account, while `GITLAB_WORKFLOW_*` accounts are unaffected. Callers of `getAllAccounts` still work.\n- `validate_accounts.ts`: the 401 handling and the env-account branch are consistent with the tests. `wdio.conf.js` clears the env vars correctly. No GraphQL operations were changed.",
+            "createdAt": "2026-10-16T10:54:11Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9162f4ec7a4d69eaec72d320a71567ec1ddd4bb8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028075244",
+            "body": "approved this merge request",
+            "createdAt": "2026-10-16T10:54:12Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/75d0fec326e2dbd6eee89159e10029f604e826af",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028078420",
+            "body": "completed session [9595413](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9595413)",
+            "createdAt": "2026-10-16T10:54:47Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/594851a5f74c2459f07b669c5c6c4bde106029cf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028090458",
+            "body": "changed the description",
+            "createdAt": "2026-10-16T10:56:46Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4057d184a2169adc7a4abae7dad36e4490ac0ec3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028355478",
+            "body": "added 1 commit\n\n<ul><li>5c3eb364 - feat: support GITLAB_HOST, GITLAB_TOKEN and GITLAB_CLIENT_ID env vars</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3413/diffs?diff_id=2110550385&start_sha=09447e6545d72d8c9c2b93b8df587faef2ef900e)",
+            "createdAt": "2026-10-16T11:35:10Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f0931fee343e891b03853fea49dada10bb457b1b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028363914",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nI found no blocking problems in this change. The env-var pairing logic, stored-account precedence, stored OAuth client ID refresh, and env-account error handling look correct and are well covered by tests. I raised only two minor points. One is a refresh error message that doesn't mention `GITLAB_CLIENT_ID`. The other is that treating every 401 as an invalid token could mislabel a proxy-originated 401 as a revoked token.",
+            "createdAt": "2026-10-16T11:36:26Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9a36df6ab212aeec32f8209463f1be0c28c779ed",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028364219",
+            "body": "approved this merge request",
+            "createdAt": "2026-10-16T11:36:28Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0f9b106cc4c5ec735ad9b687e2303c0db5887946",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028377164",
+            "body": "added 1 commit\n\n<ul><li>3fac5328 - feat: support GITLAB_HOST, GITLAB_TOKEN and GITLAB_CLIENT_ID env vars</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3413/diffs?diff_id=2110560431&start_sha=5c3eb3649ce31e717fc3e7f9a644729c2a57c742)",
+            "createdAt": "2026-10-16T11:38:12Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7eee5e80e79f7f449a063734425d1a410c118361",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028386156",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- Credential resolution: `GITLAB_WORKFLOW_*` and `GITLAB_HOST`/`GITLAB_TOKEN` are only used as complete pairs. A bare token or host is ignored, and `GITLAB_CLIENT_ID` pairs only with `GITLAB_HOST`. I found no way for a token to reach the wrong host.\n- Stored-account precedence: the glab-style env account is hidden once any stored account exists, and `GITLAB_WORKFLOW_*` accounts are unaffected. I checked the callers of `getAllAccounts`, `getAccount` and `getInstanceUrls`, and they all work with the filtered list.\n- OAuth refresh: the new `clientId` field is kept when the account is split into secret and non-secret parts. It falls back to the config lookup for older accounts. The refresh path in `token_exchange_service.ts` is consistent with this, and tests cover reload and refresh.\n- Validation at startup: treating any 401 as an invalid token routes the env-var account to an Ignore-only message. Stored accounts keep the Re-authenticate flow.\n- Host normalisation and `wdio.conf.js`: bare hosts get `https://`, are lowercased and lose trailing slashes. The e2e config clears the new variables before launch. I found no defects in either.",
+            "createdAt": "2026-10-16T11:39:40Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/445e41bf3ce9750858056a5165c71ff3dcc55da9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028386247",
+            "body": "approved this merge request",
+            "createdAt": "2026-10-16T11:39:41Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/11daf3a03d9bf0d53468952666a257d954f3f45d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028408183",
+            "body": "changed the description",
+            "createdAt": "2026-10-16T11:43:19Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2a1ad4c61ec7ff1aca8a7470f7c60a6c54531cae",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028435515",
+            "body": "changed the description",
+            "createdAt": "2026-10-16T11:47:19Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cba2e3e32b7bcc5c57819b5b853c3dbe37466b87",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028450819",
+            "body": "added 2 commits\n\n<ul><li>c1e6cbd1 - test: drop get_oauth_client_id unit test</li><li>0034d237 - test: drop env-var tests already covered elsewhere</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3413/diffs?diff_id=2110596510&start_sha=3fac5328daecdc24c1f09434f8514524cb439c68)",
+            "createdAt": "2026-10-16T11:49:39Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/42974f62d17efae7a11d62a28bf602d702c55bd9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028462930",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nThe change looks correct overall. I found no defects that need fixing.\n\n- Env credential pairing: `GITLAB_WORKFLOW_*` and `GITLAB_HOST`/`GITLAB_TOKEN` are only used as complete pairs, and a lone token is ignored.\n- OAuth client ID: `GITLAB_CLIENT_ID` is merged below user settings and bundled IDs. It applies only to `GITLAB_HOST`.\n- Token refresh: the client ID is stored on new OAuth accounts and used first. Older accounts fall back to the current lookup.\n- Account validation: the 401 handling and the env-account error path follow the existing flow. They do not offer Re-authenticate for env accounts.\n- GraphQL instruction: the diff changes no GraphQL operations, so it does not apply.",
+            "createdAt": "2026-10-16T11:51:19Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/199b7fd63d04b59217deee08987318e2af01ab63",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028463005",
+            "body": "approved this merge request",
+            "createdAt": "2026-10-16T11:51:20Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c493dbc0d771c81af948f72301dbcacd2d05e5fe",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028557554",
+            "body": "requested review from @andrei.zubov",
+            "createdAt": "2026-10-16T12:05:11Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a5f0f2ed76afc3dec069b822ad9ae32f80a89ebe",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4028561683",
+            "body": "Hey @andrei.zubov - you seem to be the only maintainer around at the minute !  Could you do a review of this customer adoption blocker.  thanks.",
+            "createdAt": "2026-10-16T12:05:38Z",
+            "system": false,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8eba529fbf2822dffdb484834f09d2834d23e498",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4042169347",
+            "body": "<!-- triage-ops plan-mr-review-nudge-andrei.zubov info -->\n`andrei.zubov` currently has 21 active review requests — response may be delayed.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-10-19T12:27:13Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d3538f76d07b7a0af208839d6384465576362f7f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4048806581",
+            "body": "requested review from @juhee.lee and removed review request for @andrei.zubov",
+            "createdAt": "2026-10-20T09:36:37Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/200359afb1a8744bb718e29cd7e276c46b07fd08",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-29T23:31:57Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4048809271",
+            "body": "@juhee.lee Could I get a review on this VS Code change. thanks!",
+            "createdAt": "2026-10-20T09:37:05Z",
+            "system": false,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4080064423",
+            "body": "@james.casey Thank you for the patience in getting this reviewed :bow: . I have one blocker to update the jest tests setup. Everything else is a non-blocking feedbacks.\n\nAre we updating the docs in the gitlab after merging these changes?",
+            "createdAt": "2026-10-23T22:13:16Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4115254061",
+            "body": "Thanks for the review, @juhee.lee! I've addressed the blocker and all four non-blocking points in bf5f887f, 0dd6f7a0 and b579d005, and replied in each thread.\n\nOn docs: yes. The VS Code environment variable docs live in `gitlab-org/gitlab` (`doc/editor_extensions/visual_studio_code/`), so a follow-up docs MR there will cover `GITLAB_HOST`, `GITLAB_TOKEN` and `GITLAB_CLIENT_ID` once this merges.",
+            "createdAt": "2026-10-29T10:23:00Z",
+            "system": false,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4115471357",
+            "body": "@juhee.lee This is ready for re-review now.  thanks!",
+            "createdAt": "2026-10-29T10:51:08Z",
+            "system": false,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4121109096",
+            "body": "@james.casey Thank you for addressing the changes! Approving and merging.\n\nOnce the docs MR is up, please feel free to ping me for review :slight_smile:",
+            "createdAt": "2026-10-29T23:31:40Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b8c95945775bd4386f166316376dec3292623b38",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4057456303",
+            "body": "<!-- triage-ops plan-mr-review-nudge-juhee.lee info -->\n`juhee.lee` currently has 11 active review requests — response may be delayed.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-10-21T10:30:20Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5e96937ba41eec48f904a701baa9590cdd917535",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-29T10:23:39Z",
+      "resolvedBy": {
+        "username": "james.casey"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4080064315",
+            "body": "**blocking:** Good call clearing these for E2E. The Jest unit tests need the same, though. Each test file gets its own copy of the shell's `process.env`, and the `afterEach` deletes in this MR only clean up values the tests set themselves. With glab-style variables exported, tests that pass on `main` fail on this branch:\n\n| Shell exports | Failing tests |\n|---------------|---------------|\n| `GITLAB_HOST` only | `authenticate_command.test.ts` › \"offers remote URLs as instance URLs\" (the picker gains the extra instance) |\n| `GITLAB_HOST` + `GITLAB_TOKEN` | The one above, plus `account_service.test.ts` › \"removes account\" and \"offers account for removal even if it does not have a token\" (`getAllAccounts()` returns the env-var account) |\n\n```shell\nGITLAB_HOST=gitlab.example.com GITLAB_TOKEN=glpat-shell \\\n  npx jest src/desktop/accounts/account_service.test.ts src/desktop/accounts/authenticate_command.test.ts\n```\n\nThe account tests only fail when no stored account has a token. Otherwise, the new rule that stored accounts hide the env-var account hides it in the tests too. CI stays green because it doesn't export these variables, but a bare `GITLAB_HOST` is common for glab users on self-managed, and the MR's premise is that these are often exported machine-wide.\n\nCould we clear them in a Jest `setupFiles` entry? It runs once per test file, inside that file's environment:\n\n```js\n// jest.config.js\nsetupFiles: ['<rootDir>/jest_clear_gitlab_env.js'],\n```\n\n```js\n// jest_clear_gitlab_env.js\n// Keep a developer's shell (e.g. a glab GITLAB_TOKEN) out of unit tests.\n[\n  'GITLAB_WORKFLOW_INSTANCE_URL',\n  'GITLAB_WORKFLOW_TOKEN',\n  'GITLAB_WORKFLOW_TOKEN_FILE',\n  'GITLAB_HOST',\n  'GITLAB_TOKEN',\n  'GITLAB_CLIENT_ID',\n].forEach(name => Reflect.deleteProperty(process.env, name));\n```\n\nCopying the list is simpler than sharing it with this file, since `test/e2e` is a separate ES-module package.",
+            "createdAt": "2026-10-23T22:13:14Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 40,
+              "oldLine": null,
+              "newPath": "test/e2e/wdio.conf.js",
+              "oldPath": "test/e2e/wdio.conf.js",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+                "startSha": "a937f555b9ea9c8d513270e3c7ab9dd559acf10c"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4115254031",
+            "body": "Thanks, good catch. Fixed in bf5f887f: added `jest_clear_gitlab_env.js` as a Jest `setupFiles` entry. It clears the same six variables as `wdio.conf.js`, so it runs in each test file's own environment.\n\nI checked it with your reproduction. Before the change, `GITLAB_HOST=gitlab.example.com GITLAB_TOKEN=glpat-shell npx jest src/desktop/accounts/account_service.test.ts src/desktop/accounts/authenticate_command.test.ts` gave **3 failed, 30 passed**. After it, the same command with `GITLAB_CLIENT_ID` and `GITLAB_WORKFLOW_TOKEN_FILE` also exported passed every touched suite (24 suites, 177 tests). The full `npx jest` run passed too (292 suites, 2551 tests).",
+            "createdAt": "2026-10-29T10:22:59Z",
+            "system": false,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 40,
+              "oldLine": null,
+              "newPath": "test/e2e/wdio.conf.js",
+              "oldPath": "test/e2e/wdio.conf.js",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+                "startSha": "a937f555b9ea9c8d513270e3c7ab9dd559acf10c"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ed446494bd9847ce536203adbae215c818bb177b",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-29T10:23:40Z",
+      "resolvedBy": {
+        "username": "james.casey"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4080064350",
+            "body": "**suggestion (non-blocking):** If the env ID goes first in the spread, the spread itself makes the user setting win, so the parameter and the lookup can go:\n\n```ts\nconst getEnvClientIds = (): Record<string, string> => {\n  const env = getEnvOAuthClientId();\n  return env ? { [env.instanceUrl]: env.clientId } : {};\n};\n```\n\nThen use `{ ...getEnvClientIds(), ...oauthClientIds, ...BUNDLED_CLIENT_IDS }` here and `{ ...getEnvClientIds(), ...BUNDLED_CLIENT_IDS }` in the fallback. The only difference is a user setting of `''` for that instance, which would then win over the env var. That seems more correct to me anyway.",
+            "createdAt": "2026-10-23T22:13:15Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 18,
+              "oldLine": null,
+              "newPath": "src/desktop/utils/extension_configuration.ts",
+              "oldPath": "src/desktop/utils/extension_configuration.ts",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "0034d237b7c284327c9a7109695318ade8bdf6e5",
+                "startSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4115230984",
+            "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3413/diffs?diff_id=2150001842&start_sha=0034d237b7c284327c9a7109695318ade8bdf6e5#b8550fc342a3a0bc537ef991c9eb8cc992725a35_18_18)",
+            "createdAt": "2026-10-29T10:19:58Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 18,
+              "oldLine": null,
+              "newPath": "src/desktop/utils/extension_configuration.ts",
+              "oldPath": "src/desktop/utils/extension_configuration.ts",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "0034d237b7c284327c9a7109695318ade8bdf6e5",
+                "startSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4115254013",
+            "body": "Agreed, done in 0dd6f7a0. `getEnvClientIds()` no longer takes a parameter, and the env ID now goes first in both spreads. A user setting of `''` for the `GITLAB_HOST` instance now wins over the env var, and I added a test for that case.",
+            "createdAt": "2026-10-29T10:22:59Z",
+            "system": false,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 18,
+              "oldLine": null,
+              "newPath": "src/desktop/utils/extension_configuration.ts",
+              "oldPath": "src/desktop/utils/extension_configuration.ts",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "0034d237b7c284327c9a7109695318ade8bdf6e5",
+                "startSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a971533134d797baa16fff734d63e835bfd0c2df",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-29T10:23:41Z",
+      "resolvedBy": {
+        "username": "james.casey"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4080064371",
+            "body": "**suggestion (non-blocking):** If the token came from `GITLAB_WORKFLOW_TOKEN_FILE`, `setEnvVariablesFromFile` has already copied it into `GITLAB_WORKFLOW_TOKEN`, so this message tells the user to fix a variable they never set. Could it also mention `GITLAB_WORKFLOW_TOKEN_FILE` when that's set?",
+            "createdAt": "2026-10-23T22:13:15Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 40,
+              "oldLine": null,
+              "newPath": "src/desktop/commands/validate_accounts.ts",
+              "oldPath": "src/desktop/commands/validate_accounts.ts",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+                "startSha": "a937f555b9ea9c8d513270e3c7ab9dd559acf10c"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4115254003",
+            "body": "Done in b579d005. When `GITLAB_WORKFLOW_TOKEN_FILE` is set, the message now says \"the token in the GITLAB_WORKFLOW_TOKEN or GITLAB_WORKFLOW_TOKEN_FILE environment variable\". I added a case for it to the existing `it.each` table.",
+            "createdAt": "2026-10-29T10:22:59Z",
+            "system": false,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 40,
+              "oldLine": null,
+              "newPath": "src/desktop/commands/validate_accounts.ts",
+              "oldPath": "src/desktop/commands/validate_accounts.ts",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+                "startSha": "a937f555b9ea9c8d513270e3c7ab9dd559acf10c"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/648ee7447956b35492b84260b8e800e6ae507b74",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-29T10:23:42Z",
+      "resolvedBy": {
+        "username": "james.casey"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4080064391",
+            "body": "**question (non-blocking):** This applies to stored accounts too, not only the env-var account. Two side effects I want to check are intended:\n\n- A 401 that doesn't come from GitLab, for example from an auth proxy such as IAP in front of the instance, now shows \"has expired or been revoked\" with **Re-authenticate**. Re-authenticate removes the account before it starts the new sign-in.\n- This branch runs even in quiet mode, so that prompt now also appears at startup. Before, a bare 401 went down the \"can't connect\" path, which only logs in quiet mode.\n\nI'm fine with it if so, and https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/issues/2362 covers the wording. I'm only flagging it because it changes behaviour for every existing user.",
+            "createdAt": "2026-10-23T22:13:16Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 30,
+              "oldLine": null,
+              "newPath": "src/desktop/commands/validate_accounts.ts",
+              "oldPath": "src/desktop/commands/validate_accounts.ts",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+                "startSha": "a937f555b9ea9c8d513270e3c7ab9dd559acf10c"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4115254071",
+            "body": "Yes, both are intended. The MR description lists this under \"Invalid tokens at startup\". Before, a mistyped or revoked PAT that came back as a bare 401 was only logged at startup, so the user saw nothing. Now they get the prompt.\n\nYour proxy case (for example IAP returning 401) is a fair concern, since Re-authenticate would remove a working account there. I'll keep the change in this MR and leave telling a proxy 401 apart from a GitLab 401, along with the wording, to #2362.",
+            "createdAt": "2026-10-29T10:23:00Z",
+            "system": false,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 30,
+              "oldLine": null,
+              "newPath": "src/desktop/commands/validate_accounts.ts",
+              "oldPath": "src/desktop/commands/validate_accounts.ts",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+                "startSha": "a937f555b9ea9c8d513270e3c7ab9dd559acf10c"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d14ee647ee331195f56791030d3ad7961f743220",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-29T10:23:43Z",
+      "resolvedBy": {
+        "username": "james.casey"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4080064403",
+            "body": "**suggestion (non-blocking):** The message below still only points to `gitlab.authentication.oauthClientIds`. Now that new accounts store their client ID, only older accounts without one can hit this, but it could mention `GITLAB_CLIENT_ID` as the other place the ID can come from.",
+            "createdAt": "2026-10-23T22:13:16Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 69,
+              "oldLine": null,
+              "newPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "oldPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+                "startSha": "a937f555b9ea9c8d513270e3c7ab9dd559acf10c"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4115254023",
+            "body": "Done in b579d005. The message now says to configure `gitlab.authentication.oauthClientIds` or set `GITLAB_CLIENT_ID` with `GITLAB_HOST`, and I added a test for it.",
+            "createdAt": "2026-10-29T10:22:59Z",
+            "system": false,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 69,
+              "oldLine": null,
+              "newPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "oldPath": "src/desktop/gitlab/token_exchange_service.ts",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+                "startSha": "a937f555b9ea9c8d513270e3c7ab9dd559acf10c"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fa874f66a054e292acf071a201a694b8652c0c47",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4080064443",
+            "body": "requested changes",
+            "createdAt": "2026-10-23T22:13:17Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/475bcfa199d6f1d9112eb3fd5b3e1bf9f4f62e51",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4115231051",
+            "body": "added 3 commits\n\n<ul><li>bf5f887fe9086ea7c808d72948f8c2eea00e8745 - test: clear GitLab env vars before each Jest test file</li><li>0dd6f7a07afadd250d816c7f7d636c85ab035c3a - refactor: let spread order give user client IDs priority over GITLAB_CLIENT_ID</li><li>b579d00575bf5cd86a723bc4491af71d6cfdc69f - fix: name every env var source in auth error messages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3413/diffs?diff_id=2150001842&start_sha=0034d237b7c284327c9a7109695318ade8bdf6e5)",
+            "createdAt": "2026-10-29T10:19:58Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/37d00fb906ea5efa47a1febbbf9d2978e5c02dad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4115259379",
+            "body": "resolved all threads",
+            "createdAt": "2026-10-29T10:23:43Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/de739e1683c936e303e0f892d8020a6ca30df557",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4115346400",
+            "body": "I reviewed the new environment-variable credential resolution, the stored-account-wins precedence, the OAuth client ID storage/refresh fix, and the broadened 401 handling, and found the implementation consistent with the description and well covered by the added tests. The one point I flagged is low-confidence UX friction from treating any 401 on `/user` as an invalid token even during quiet startup checks; everything else held up under closer inspection, so there is little work needed beyond considering that one question.\n- Verified `getEnvCredentials` only pairs `GITLAB_WORKFLOW_*` together or `GITLAB_HOST`/`GITLAB_TOKEN` together, never cross-pairing, via its tests and implementation.\n- Verified the env account is now built from destructured fields instead of spreading `credentials`, so the extra `usesGitLabCliVariables` flag never leaks into the stored `Account` shape.\n- Verified `OAuthAccount.clientId` is excluded from the secret-storage split (`OAuthSecret`) and persists across a reload per the new `AccountService` test.",
+            "createdAt": "2026-10-29T10:35:05Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8ea15a1abd0321619f47c8a1615e9fcd16541fd9",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-29T10:36:30Z",
+      "resolvedBy": {
+        "username": "james.casey"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4115346334",
+            "body": "Treating every bare 401 from `/user` as an invalid token means any 401 that isn't actually about a bad token (for example a proxy or SSO gateway in front of a self-managed instance returning 401 for an unrelated reason) is now shown as 'invalid, expired or revoked' instead of the previous 'can't connect' offline message. Because this branch always pops the error dialog, even when `validateAccounts` runs quietly at startup (the 'shows the invalid token error even in quiet mode' test confirms this), a flaky or misconfigured proxy could show a blocking authentication-looks-broken dialog on every startup rather than being silently logged like other connectivity failures. The MR description accepts this tradeoff for the common case of a genuinely bad token, so this is a conscious design choice, but is it intentional that non-token-related 401s (e.g. from a reverse proxy) now surface the same way, even during quiet startup checks?",
+            "createdAt": "2026-10-29T10:35:05Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 30,
+              "oldLine": null,
+              "newPath": "src/desktop/commands/validate_accounts.ts",
+              "oldPath": "src/desktop/commands/validate_accounts.ts",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+                "startSha": "a937f555b9ea9c8d513270e3c7ab9dd559acf10c"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4115354838",
+            "body": "Yes, this is intentional. It's the same tradeoff discussed in the reviewer's thread on this line. A mistyped or revoked PAT gets a bare 401 from GitLab, and before this change it was only logged at startup, so the user saw nothing.\n\nTelling a 401 from a proxy or SSO gateway apart from a GitLab 401, and the wording of the message, are tracked in #2362. This MR doesn't change this code path again.",
+            "createdAt": "2026-10-29T10:36:24Z",
+            "system": false,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 30,
+              "oldLine": null,
+              "newPath": "src/desktop/commands/validate_accounts.ts",
+              "oldPath": "src/desktop/commands/validate_accounts.ts",
+              "diffRefs": {
+                "baseSha": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+                "headSha": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+                "startSha": "a937f555b9ea9c8d513270e3c7ab9dd559acf10c"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f1964cfbe5648f2367a9c01902f0d82cf21642e1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4115346455",
+            "body": "requested changes",
+            "createdAt": "2026-10-29T10:35:06Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6eac5c1028b2a968d527bfc00b75d1b2bb3a04ed",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4115355631",
+            "body": "resolved all threads",
+            "createdAt": "2026-10-29T10:36:30Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f49cc0fc7008aa84a43ab5a32ccfb2cd848a3dfe",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4115372707",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-10-29T10:38:28Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3b4401fd09a831936c4dfec513765acc54f7ed43",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4115390157",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- Env credential pairing in `getEnvCredentials` never mixes a token with a host from the other variable set, so tokens can't leak across instances.\n- Stored `clientId` persists through `splitAccount` into global state, and refresh falls back to the lookup for older accounts, so refresh still works.\n- Stored accounts hide only the `GITLAB_HOST`/`GITLAB_TOKEN` account. The env-account 401 path offers only Ignore Error and never removes the account.",
+            "createdAt": "2026-10-29T10:40:31Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1f0fb7c6c3368eac8b7fe9857542f06b13a87607",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4115390335",
+            "body": "approved this merge request",
+            "createdAt": "2026-10-29T10:40:32Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cf5a5aad71733266830353323c427df549813f99",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4115471066",
+            "body": "requested review from @juhee.lee",
+            "createdAt": "2026-10-29T10:51:06Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/78ff823b15c851159618d5e13aeaec24c9202f42",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4121109682",
+            "body": "approved this merge request",
+            "createdAt": "2026-10-29T23:31:54Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1038e4b4eda61393758620de08b017f8dff5bd07",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4121109816",
+            "body": "resolved all threads",
+            "createdAt": "2026-10-29T23:31:57Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e1e4b66d00a5d99c01f2b6516d606d9ffed87a62",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4121110030",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-10-29T23:32:02Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b41da408e5b837472f47f8d29054e1e6695bd588",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4121302656",
+            "body": "mentioned in commit ff5bb47d09c1bbba3012be6035cbfce70de84709",
+            "createdAt": "2026-10-30T00:25:29Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/afc0db30f0e668b48861258253833981fc510675",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4121302724",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10316613\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-10-30T00:25:30Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/264fb86eb14c5f8063fd5605de8ab5cc793c49f4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4121302844",
+            "body": "started session [10316613](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10316613) triggered by @james.casey",
+            "createdAt": "2026-10-30T00:25:32Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/aebd74638a762ba2e70525c21780633ee6d77aa1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4121311957",
+            "body": "mentioned in merge request !3456",
+            "createdAt": "2026-10-30T00:27:50Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/905e557e02b776274fb10a7404f367c471c3e063",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4121312534",
+            "body": "I analyzed the trace for Duo Developer session [9455996](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9455996) to find harness improvements.\n\n**Key finding (fixed):** the `ui-feature-testing` skill said that `this.timeout(ms)` in a non-arrow `it` extends a spec's 60s limit. The agent followed that advice, but in CI the test still failed at 60s with a bare `Error: Timeout`, because wdio enforces `mochaOpts.timeout` itself. That cost an extra CI round trip. https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3456 corrects the guidance.\n\n**Observations (not changed, details in the MR):**\n- Local macOS E2E didn't work. `wdio-vscode-service` 6.1.3 looks for an `Electron` binary, but stable VS Code 1.141.1 ships `Code`.\n- The `test-e2e` CI token has been invalid since 2026-02-26. The failures are hidden by an outdated `allow_failure` workaround for issue 2228.\n- `npx js-yaml` can't parse `.gitlab-ci.yml`; `glab ci lint` works.\n- `glab ci list -b` failed with a time-parsing error.\n\nFeedback or issues? https://gitlab.com/gitlab-org/gitlab/-/work_items/613978",
+            "createdAt": "2026-10-30T00:28:01Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/75167c61a0f8a9b0c57a390aa7c5dd8bd6893e7c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4121313369",
+            "body": "completed session [10316613](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10316613)",
+            "createdAt": "2026-10-30T00:28:13Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f4f40e82538b090740c0f6394aa45f74112eef6a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4124106996",
+            "body": ":tada: This MR is included in version 7.4.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.4.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-10-30T11:16:26Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d6af4dab33d01d3e3fec7b6be9210d356c40bb70",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4125277138",
+            "body": "mentioned in merge request gitlab!266673",
+            "createdAt": "2026-10-30T14:02:45Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/910fab987ee59503817547d6e00d0675567d3ede",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4125490940",
+            "body": "mentioned in issue #2356",
+            "createdAt": "2026-10-30T14:28:15Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/86ac551ece7d51b9c461c646d5333aaceeb3a948",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4125728888",
+            "body": "mentioned in issue gitlab-org/editor-extensions/gitlab-jetbrains-plugin#1654",
+            "createdAt": "2026-10-30T14:58:13Z",
+            "system": true,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cf35d8f6052ae3cf5816b5533b856f49a186a6ea",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155824588",
+            "body": "mentioned in merge request !3355",
+            "createdAt": "2026-11-04T01:09:25Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

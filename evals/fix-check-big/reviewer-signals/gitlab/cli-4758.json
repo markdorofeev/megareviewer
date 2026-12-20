@@ -1,0 +1,1331 @@
+{
+  "project": "gitlab-org/cli",
+  "iid": "4758",
+  "title": "fix(minder): tell the user to log in when the policy refresh needs it",
+  "description": "## Description\n\n`glab minder policy fetch --hook` runs as a Claude Code `SessionStart` hook. When the refresh failed, it always showed the same message: \"could not refresh the AI tool-call policies, so any saved ones are still enforced\". A user who was logged out, whose OAuth2 login had expired, or whose token GitLab refused was never told that `glab auth login` fixes it.\n\nThe hook now:\n\n- Names the cause: glab is not logged in, its login has expired, GitLab refused glab's token, or GitLab refused the token in `GITLAB_TOKEN` (or whichever variable supplied it).\n- Says whether the saved policies are still enforced, matching what `pre-tool-use` actually does. A host glab has a config entry for keeps enforcing the saved snapshot even when logged out. A host with no credentials at all does not.\n- Tells the user to run `glab auth login --hostname <host>` in a terminal, or to replace the token in the environment variable, then start a new session.\n- Checks the credential before calling GitLab, so a logged-out host or an expired login fails without a request.\n\nTo stay quiet for users this does not concern, the hook only shows the message when the project has policies saved, which proves they apply to the user. The hooks run in every project, and every new glab config has a `gitlab.com` host without a token, so otherwise everyone who never logged in to GitLab.com, or whose `GITLAB_TOKEN` is meant for another instance, would see it in every GitLab.com repository. Running `glab minder policy fetch` yourself still fails with the same advice.\n\nThe API client now marks a refresh that only a new login fixes with `ErrLoginExpired`: GitLab answered `invalid_grant`, or the access token expired with no refresh token. GitLab also answers `invalid_client` to a client ID it doesn't accept, which a new login with the same client ID doesn't fix, so that keeps the generic message and the CLI shows GitLab's own error. The error message is unchanged. An OAuth2 renewal that fails because the network or GitLab is down, or because glab cannot save the renewed token, keeps the generic message instead of claiming the login expired.\n\n## How has this been tested?\n\nUnit tests cover each cause, with and without saved policies, the renewals that fail for other reasons, and the `ErrLoginExpired` classification in the API client.\n\nRun against a host glab is logged out of, in a project with saved policies.\n\nOn `main`:\n\n```\n$ glab minder policy fetch --hook\n{\"systemMessage\":\"glab: could not refresh the AI tool-call policies, so any saved ones are still enforced. Run 'glab minder policy fetch' for details.\"}\n```\n\nOn this branch:\n\n```\n$ glab minder policy fetch --hook\n{\"systemMessage\":\"glab: could not refresh the AI tool-call policies of my-group/my-project: glab is not logged in to gitlab.example.test. The saved policies from 2026-12-10 are still enforced. Run 'glab auth login --hostname gitlab.example.test' in a terminal, then start a new session.\"}\n```\n\nThe same project without saved policies prints nothing on standard output. An OAuth2 login whose host cannot be reached still gets the generic message. `glab minder policy pre-tool-use` still blocks a call the saved policies deny while logged out.\n\n## Checklist\n\n- [ ] This merge request meets the [merge request expectations](https://gitlab.com/gitlab-org/cli/-/blob/main/CONTRIBUTING.md#merge-request-expectations): I am the author, it links an agreed issue I am assigned to (unless it is a trivial fix), it is small and focused, it adds tests for new behavior, it shows that it works, I ran `make check`, and I disclosed any AI-generated content.",
+  "createdAt": "2026-12-15T21:12:08Z",
+  "mergedAt": "2026-12-16T05:24:43Z",
+  "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4758",
+  "author": {
+    "username": "jeanvdw"
+  },
+  "diffRefs": {
+    "baseSha": "1a3375b841c5bd6939ef698e6c7d16508437e624",
+    "headSha": "b5b49c99495e96eb621eb9f92b2dad7d5eb9f699",
+    "startSha": "074342ae192952da6387a2ba11f9d95de15006c7"
+  },
+  "diffStatsSummary": {
+    "additions": 580,
+    "deletions": 46,
+    "fileCount": 7
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "jay_mccure"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "b5b49c99495e96eb621eb9f92b2dad7d5eb9f699",
+        "committedDate": "2026-12-16T16:48:30+13:00",
+        "authoredDate": "2026-12-16T16:48:30+13:00"
+      },
+      {
+        "sha": "8d033fe2e5983ab5551b135db2bc293714c8713f",
+        "committedDate": "2026-12-16T16:37:28+13:00",
+        "authoredDate": "2026-12-16T16:37:28+13:00"
+      },
+      {
+        "sha": "d1a21842ec13ffcd4052eabac3f80ea93664b6dd",
+        "committedDate": "2026-12-16T16:06:16+13:00",
+        "authoredDate": "2026-12-16T16:06:16+13:00"
+      },
+      {
+        "sha": "4a6a57e2ee4ddf40248a6d90c9537befb2c592d7",
+        "committedDate": "2026-12-16T15:57:46+13:00",
+        "authoredDate": "2026-12-16T15:57:46+13:00"
+      },
+      {
+        "sha": "bfddbf0422762de71baf6a585ba326b079df7cc7",
+        "committedDate": "2026-12-15T16:49:28+13:00",
+        "authoredDate": "2026-12-15T16:49:28+13:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/a48f8645052ab16bba92ccb4613a9b5e687b14bc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493932753",
+            "body": "assigned to @jeanvdw",
+            "createdAt": "2026-12-15T21:12:09Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1b525eac4161b5796db13c71814406a1ac7e49cd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493932961",
+            "body": "started session [13465054](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13465054) triggered by @jeanvdw",
+            "createdAt": "2026-12-15T21:12:11Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dfcc5d42d56bd84d8e0886806ad87376c7089a79",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493933801",
+            "body": "completed session [13465054](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13465054)",
+            "createdAt": "2026-12-15T21:12:18Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/55417b4ffd33cc7aba28449ffac823b618e3628f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493943901",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-15T21:13:36Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/90a2dad939c4f1365aed47104de61b8b86d98fab",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493943907",
+            "body": "changed the description",
+            "createdAt": "2026-12-15T21:13:36Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0e40fda3bb31aa2b6292b57eabb0396a4838af43",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493943932",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-15T21:13:36Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/72aa1c0804c2a0d0b0353c359b706af3a21cf36e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493944537",
+            "body": "started session [13465180](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13465180) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T21:13:41Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5b5275e837f8126e3f18a9b953acd60fa8675c49",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493954796",
+            "body": "completed session [13465180](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13465180)",
+            "createdAt": "2026-12-15T21:15:02Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b40037911ee1017cf4b06a6c038521bdd930e3bb",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T21:18:00Z",
+      "resolvedBy": {
+        "username": "gitlab-bot"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4493972651",
+            "body": "<details>\n<summary markdown=\"span\">Proper labels assigned to this merge request. Please ignore me.</summary>\n\n<!-- triage-serverless TypeLabelNudger -->\n:wave: `@jeanvdw` - please see the [following guidance](https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification)\nor try [using AI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=34675721&mergeRequestIid=4758)\nto update this merge request.\n| | 1 Error |\n| -------- | -------- |\n| :x: | Please add ~\"type::bug\" ~\"type::feature\", or ~\"type::maintenance\" label to this merge request. |\n</details>",
+            "createdAt": "2026-12-15T21:17:14Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/493c47c2fa6e037c7240548fbfbe8b0c913f3916",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493978493",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-15T21:18:00Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0a76163729eb93f9949c96a54ce1614fba60d8c0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494372586",
+            "body": ":warning: Something went wrong and the review request was stopped. Please request a new review.",
+            "createdAt": "2026-12-15T22:13:39Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3d8bb204a47e35a0cba11a3e9a538b94c068b4e8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495038305",
+            "body": "requested review from @jay_mccure",
+            "createdAt": "2026-12-16T00:17:38Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bccfa2553987aaea019e171defe4d00636898c37",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495038934",
+            "body": "@jay_mccure Are you able to take a look at this one please?",
+            "createdAt": "2026-12-16T00:17:47Z",
+            "system": false,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6b7492f47b491ccbb6e204258b864ef8bd57c81a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495359925",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-16T01:30:21Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d623f9b7a5bce4a512f2ef8751e13b239c9e6d51",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495442596",
+            "body": "My comments cover the CLI error text in `fetch.go` when you're not logged in, how `savedPolicies` deals with read errors, and a test case dropped from `TestFetch_NothingToFetch`.",
+            "createdAt": "2026-12-16T01:49:05Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5c58bf233bfe21947c293fc1bf74c72e057e374b",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T03:07:36Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4495442538",
+            "body": "The CLI error gives the login advice twice when the cause already carries it. `api.ErrUnauthenticated` reads \"glab is not authenticated; run `glab auth login` to authenticate\", so a logged-out host prints \"…run `glab auth login` to authenticate; kept the saved policy snapshot of my-group/my-project, if any; run `glab auth login --hostname gitlab.example.com`\". The two commands differ. The same happens with the keyring and OAuth2 `unauthenticatedError` messages in `internal/api/client.go`, and with `checkExpiry`'s expired-session message, which each end in their own `run glab auth login --hostname …`. Could `remedy()` be added only when the cause doesn't already name a fix, or could the hook-style cause text be used here as well?",
+            "createdAt": "2026-12-16T01:49:05Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 232,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/policy/fetch/fetch.go",
+              "oldPath": "internal/commands/govern/policy/fetch/fetch.go",
+              "diffRefs": {
+                "baseSha": "1a3375b841c5bd6939ef698e6c7d16508437e624",
+                "headSha": "4a6a57e2ee4ddf40248a6d90c9537befb2c592d7",
+                "startSha": "074342ae192952da6387a2ba11f9d95de15006c7"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4495821934",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4758/diffs?diff_id=2282397090&start_sha=4a6a57e2ee4ddf40248a6d90c9537befb2c592d7#3e31b809627ad7e7d226e3ccf0fdc0cffd341007_232_239)",
+            "createdAt": "2026-12-16T03:07:30Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 232,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/policy/fetch/fetch.go",
+              "oldPath": "internal/commands/govern/policy/fetch/fetch.go",
+              "diffRefs": {
+                "baseSha": "1a3375b841c5bd6939ef698e6c7d16508437e624",
+                "headSha": "4a6a57e2ee4ddf40248a6d90c9537befb2c592d7",
+                "startSha": "074342ae192952da6387a2ba11f9d95de15006c7"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d571c2e64cffab7007409c1ec8fc725b3fd81192",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T03:07:37Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4495442556",
+            "body": "According to custom instructions in 'Error handling': `savedPolicies` drops every read error without a trace and treats it as \"no policies\". That covers a missing file, but also a corrupt snapshot, an unsupported schema version, and a permission error. In those cases the hook stays silent and logs nothing about why. The project rule says to surface the error or log it with `internal/dbg` instead of quietly falling back. Treating the snapshot as not enforced matches pre-tool-use, which fails open on a read error. But a `dbg.Debugf` for errors other than `fs.ErrNotExist` would keep this from becoming a debugging dead end.",
+            "createdAt": "2026-12-16T01:49:05Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 286,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/policy/fetch/fetch.go",
+              "oldPath": "internal/commands/govern/policy/fetch/fetch.go",
+              "diffRefs": {
+                "baseSha": "1a3375b841c5bd6939ef698e6c7d16508437e624",
+                "headSha": "b5b49c99495e96eb621eb9f92b2dad7d5eb9f699",
+                "startSha": "074342ae192952da6387a2ba11f9d95de15006c7"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5311b77900b686b2cd902f54d74f9155f51a3622",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T03:07:39Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4495442566",
+            "body": "According to custom instructions in 'Test discipline': This MR deletes the non-hook \"GitLab.com without a login\" case from `TestFetch_NothingToFetch` instead of updating it. Every test that replaces it runs with `--hook`. Nothing now checks that a plain `glab minder policy fetch` with no credentials and no saved policies exits 0, prints the new \"Not refreshing the policy snapshot of …\" line, and sends no request. The project rules ask to keep baseline cases rather than drop them. Could this case come back with the new expected output?",
+            "createdAt": "2026-12-16T01:49:06Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 670,
+              "oldLine": 343,
+              "newPath": "internal/commands/govern/policy/fetch/fetch_test.go",
+              "oldPath": "internal/commands/govern/policy/fetch/fetch_test.go",
+              "diffRefs": {
+                "baseSha": "1a3375b841c5bd6939ef698e6c7d16508437e624",
+                "headSha": "b5b49c99495e96eb621eb9f92b2dad7d5eb9f699",
+                "startSha": "074342ae192952da6387a2ba11f9d95de15006c7"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7a8b4e751f46f512da7cea82157499830350cbd6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495442607",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T01:49:06Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b8823ddb0b47ddaf78b9bf0fbb5058900af23c62",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T03:03:14Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4495468371",
+            "body": "This repeats `isInvalidGrant` in `internal/oauth2/token_source.go`, and the two already differ: only this one counts `invalid_client`. Could `internal/oauth2` export one function that checks both codes, used here and by `configTokenSource.Token`, so they can't drift apart?",
+            "createdAt": "2026-12-16T01:56:18Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 60,
+              "oldLine": null,
+              "newPath": "internal/api/credential.go",
+              "oldPath": "internal/api/credential.go",
+              "diffRefs": {
+                "baseSha": "1a3375b841c5bd6939ef698e6c7d16508437e624",
+                "headSha": "bfddbf0422762de71baf6a585ba326b079df7cc7",
+                "startSha": "99aabd2074f19fb56faa451e33d891523cc8e21a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4495792235",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/cli/-/merge_requests/4758/diffs?diff_id=2282390327&start_sha=bfddbf0422762de71baf6a585ba326b079df7cc7#a53f1b66ba9354894982afede552cfce2b991d96_60_57)",
+            "createdAt": "2026-12-16T03:01:41Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 60,
+              "oldLine": null,
+              "newPath": "internal/api/credential.go",
+              "oldPath": "internal/api/credential.go",
+              "diffRefs": {
+                "baseSha": "1a3375b841c5bd6939ef698e6c7d16508437e624",
+                "headSha": "bfddbf0422762de71baf6a585ba326b079df7cc7",
+                "startSha": "99aabd2074f19fb56faa451e33d891523cc8e21a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4495799333",
+            "body": "Good call, done!",
+            "createdAt": "2026-12-16T03:03:14Z",
+            "system": false,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 60,
+              "oldLine": null,
+              "newPath": "internal/api/credential.go",
+              "oldPath": "internal/api/credential.go",
+              "diffRefs": {
+                "baseSha": "1a3375b841c5bd6939ef698e6c7d16508437e624",
+                "headSha": "bfddbf0422762de71baf6a585ba326b079df7cc7",
+                "startSha": "99aabd2074f19fb56faa451e33d891523cc8e21a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1db4d7119dc73f9b7f9dba15e6690cc45066b024",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495792379",
+            "body": "added 1 commit\n\n<ul><li>4a6a57e2ee4ddf40248a6d90c9537befb2c592d7 - refactor(auth): share one check for a refresh GitLab refused</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4758/diffs?diff_id=2282390327&start_sha=bfddbf0422762de71baf6a585ba326b079df7cc7)",
+            "createdAt": "2026-12-16T03:01:42Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cbf7d2a2aaf356ec7681726522cef5065702a9da",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495792693",
+            "body": "started session [13479691](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13479691) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T03:01:44Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/10cfdbe32f7e70387680ab4e065b42ea9a70a64d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495798193",
+            "body": "completed session [13479691](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13479691)",
+            "createdAt": "2026-12-16T03:02:54Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/088a67a1d663688e93ba16a4bd54363cd39cce06",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495822005",
+            "body": "added 1 commit\n\n<ul><li>d1a21842ec13ffcd4052eabac3f80ea93664b6dd - fix(minder): name one way to log in when the policy refresh needs it</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4758/diffs?diff_id=2282397090&start_sha=4a6a57e2ee4ddf40248a6d90c9537befb2c592d7)",
+            "createdAt": "2026-12-16T03:07:31Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/73bca373a39289f8c1a57a22bb24f443f76525d5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495822237",
+            "body": "started session [13479834](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13479834) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T03:07:33Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9ea757b5a804c5137fac956ee054d41cddd04c33",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495823001",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-16T03:07:39Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/778d79769356a41561139585b470ad22b840cd13",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495828708",
+            "body": "completed session [13479834](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13479834)",
+            "createdAt": "2026-12-16T03:08:46Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/971107b5be6d93095faa35e5cde7a40f5aa72920",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495899936",
+            "body": "My comment is about how `Token()` in `internal/oauth2/token_source.go` handles refresh errors.\n\nSince my last review, you fixed all three earlier threads: the `loginError` message, debug logging in `savedPolicies`, and the restored test for running without `--hook`. Nothing from that review is still open.",
+            "createdAt": "2026-12-16T03:25:21Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/935faf7dab76051460dd1f1d2e713f9eadfd3c03",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T03:39:31Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4495899915",
+            "body": "`Token()` now deletes the stored refresh token when GitLab answers `invalid_client`, not only `invalid_grant`. That can throw away a refresh token that still works. For a self-managed login saved before glab recorded `oauth2_issuing_client_id`, `tokenClientID` falls back to the configured `client_id`, and `GITLAB_CLIENT_ID` overrides that for every host. A typo, or a `GITLAB_CLIENT_ID` meant for another instance, makes GitLab answer `invalid_client` while the refresh token is still valid. Before this MR, the token was kept and fixing the client ID was enough. Now `forget` deletes it on the first failure, so the user has to log in again. `TestToken_ForgetsRejectedRefreshToken` now tests this on purpose, but the MR description only mentions marking the error with `ErrLoginExpired`. Is deleting the token on `invalid_client` intended, or should `Token()` keep its `invalid_grant`-only check and use `RefreshRefused` only to mark `ErrLoginExpired`?",
+            "createdAt": "2026-12-16T03:25:21Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 112,
+              "oldLine": null,
+              "newPath": "internal/oauth2/token_source.go",
+              "oldPath": "internal/oauth2/token_source.go",
+              "diffRefs": {
+                "baseSha": "1a3375b841c5bd6939ef698e6c7d16508437e624",
+                "headSha": "d1a21842ec13ffcd4052eabac3f80ea93664b6dd",
+                "startSha": "074342ae192952da6387a2ba11f9d95de15006c7"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4495948323",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4758/diffs?diff_id=2282433970&start_sha=d1a21842ec13ffcd4052eabac3f80ea93664b6dd#227986e9a38fd075a6e41677e0e6e21323a3a5d9_112_112)",
+            "createdAt": "2026-12-16T03:39:27Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 112,
+              "oldLine": null,
+              "newPath": "internal/oauth2/token_source.go",
+              "oldPath": "internal/oauth2/token_source.go",
+              "diffRefs": {
+                "baseSha": "1a3375b841c5bd6939ef698e6c7d16508437e624",
+                "headSha": "d1a21842ec13ffcd4052eabac3f80ea93664b6dd",
+                "startSha": "074342ae192952da6387a2ba11f9d95de15006c7"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4b9b7f6f8e5947cb65145970447ebc8140bc4246",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495899944",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T03:25:22Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ef69c688e869c3fa974e872613827c45efc8ce2c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495948337",
+            "body": "added 1 commit\n\n<ul><li>8d033fe2e5983ab5551b135db2bc293714c8713f - fix(auth): keep the refresh token when GitLab refuses the client ID</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4758/diffs?diff_id=2282433970&start_sha=d1a21842ec13ffcd4052eabac3f80ea93664b6dd)",
+            "createdAt": "2026-12-16T03:39:27Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/82cba438950a1188b7521ad4011c106e9facfa99",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495948439",
+            "body": "started session [13480793](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13480793) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T03:39:29Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4ead1bb708522b901e0892bd424551cd9e807945",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495948522",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-16T03:39:31Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/07dabfcdb92c2f205fb9f0fee26f600a6adc6ab4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495953090",
+            "body": "completed session [13480793](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13480793)",
+            "createdAt": "2026-12-16T03:40:49Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5257694956f51610b2dfaab9c0ff3316a034b5b0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495964525",
+            "body": "My comment is about how `RefreshRefused` sorts out `invalid_client`, and what `fetch` then tells the user.\n\nSince my last review, all four earlier threads are fixed. `Token()` now forgets the refresh token only on `invalid_grant`. `loginError.Error()` now names `glab auth login` only once. `savedPolicies` logs unexpected read errors. The no-credentials test is back. What still stands is the `invalid_client` case on the error-message side, where it is still treated as an expired login.",
+            "createdAt": "2026-12-16T03:43:37Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1920f8f9079471099073ad1d7debd43e7a40c745",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T03:50:44Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4495964504",
+            "body": "`RefreshRefused` still treats `invalid_client` as an expired login, so `api.ErrLoginExpired` is set for it. The new comment on `refreshTokenRefused` says otherwise: GitLab also answers `invalid_client` to a wrong client ID, such as a `GITLAB_CLIENT_ID` meant for another instance, \"while the token still works\". In that case `fetch` tells the user \"glab's login to <host> has expired\" and to run `glab auth login --hostname <host>`. `loginError.Error()` also leaves out the cause text, so the CLI no longer shows `invalid_client` at all. The user loses the one hint that points at the client ID. Running `glab auth login` with the same wrong `GITLAB_CLIENT_ID` then fails at the preflight check, so the advice adds a detour. The MR description says renewals that fail for other reasons keep the generic message, and a wrong client ID looks like one of those. Should `invalid_client` keep the generic message, or should the cause name the client ID as a possible reason?",
+            "createdAt": "2026-12-16T03:43:37Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 290,
+              "oldLine": null,
+              "newPath": "internal/oauth2/token_source.go",
+              "oldPath": "internal/oauth2/token_source.go",
+              "diffRefs": {
+                "baseSha": "1a3375b841c5bd6939ef698e6c7d16508437e624",
+                "headSha": "8d033fe2e5983ab5551b135db2bc293714c8713f",
+                "startSha": "074342ae192952da6387a2ba11f9d95de15006c7"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4495988083",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4758/diffs?diff_id=2282445505&start_sha=8d033fe2e5983ab5551b135db2bc293714c8713f#227986e9a38fd075a6e41677e0e6e21323a3a5d9_290_290)",
+            "createdAt": "2026-12-16T03:50:31Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 290,
+              "oldLine": null,
+              "newPath": "internal/oauth2/token_source.go",
+              "oldPath": "internal/oauth2/token_source.go",
+              "diffRefs": {
+                "baseSha": "1a3375b841c5bd6939ef698e6c7d16508437e624",
+                "headSha": "8d033fe2e5983ab5551b135db2bc293714c8713f",
+                "startSha": "074342ae192952da6387a2ba11f9d95de15006c7"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a09bd1f8da9dcdbe4e18fe4f1e36a1d30d49dc7f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495964535",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T03:43:37Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/766f126fb970129d9df1606d6625f187185d5d34",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495988110",
+            "body": "added 1 commit\n\n<ul><li>b5b49c99495e96eb621eb9f92b2dad7d5eb9f699 - fix(auth): do not take a refused client ID for an expired login</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4758/diffs?diff_id=2282445505&start_sha=8d033fe2e5983ab5551b135db2bc293714c8713f)",
+            "createdAt": "2026-12-16T03:50:32Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/01f943d38b89815355cf4a1eb655b34a81889d8b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495988613",
+            "body": "started session [13481044](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13481044) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T03:50:40Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bed35f1286803014bfe181f2da9ada14da2f94dc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495988812",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T03:50:42Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/61cd8132ea5e892aff56e04d0e463305fa303bc6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495988890",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-16T03:50:44Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c320d51534d2893381aa24c60c9aaef2691f1423",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495992501",
+            "body": "completed session [13481044](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13481044)",
+            "createdAt": "2026-12-16T03:51:48Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0ce9666a3f728dcc48085d2ee2c72926837568dc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496015337",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, all five threads are fixed: the single login command, the read-error logging, the restored test, and both `invalid_client` changes. None still stand.\n\n- `Token()` deletes the refresh token only on `invalid_grant`, so an `invalid_client` answer keeps it.\n- `invalid_client` gets the generic hook message, and the CLI error shows GitLab's `invalid_client` code.\n- Access-token-only expiry and `invalid_grant` still set `ErrLoginExpired`, so both show the login advice.",
+            "createdAt": "2026-12-16T03:58:39Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/205f8a76af45d2efe501c4ec37ec18fd532f31ca",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496015351",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T03:58:39Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/337a7fe2345a4f893ea0e63a13b6c03eb0619e7a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496048454",
+            "body": "@jay_mccure Ready for another look!",
+            "createdAt": "2026-12-16T04:07:37Z",
+            "system": false,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4d1422575ac987a73e1f9b29c46bec55316d0eaa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496273297",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T05:06:09Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bc7886fcddad3260658aa6953ce803d183fe3b11",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496273302",
+            "body": "Thank you @jeanvdw :bow: LGTM, thanks for adding the `How has this been tested?` section. :tada:",
+            "createdAt": "2026-12-16T05:06:09Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cc2e01eb3c8ce1bf125d1ca13de7bd2f0aeda982",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496273351",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+            "createdAt": "2026-12-16T05:06:10Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c3d96523eb0e62900bbbbd9e39b6d3044a602cd5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496357711",
+            "body": "mentioned in commit 8bcae9f0bb9b4cead25fb1402b3f69fde97c6d50",
+            "createdAt": "2026-12-16T05:24:44Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

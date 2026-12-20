@@ -1,0 +1,2268 @@
+{
+  "project": "gitlab-org/cli",
+  "iid": "4477",
+  "title": "feat(minder): record policy matches in the PreToolUse hook",
+  "description": "## Description\n\nAfter the `PreToolUse` hook prints its decision, it now records every policy that matched the tool call in the session's spool. `glab minder audit sync` then uploads the records to GitLab. If recording fails, the hook still prints the same decision and exits 0. This is part of https://gitlab.com/gitlab-org/gitlab/-/work_items/634683.\n\nThe hook records matches for Claude Code tool calls only. Recording OpenCode matches is a follow-up in https://gitlab.com/gitlab-org/cli/-/work_items/8888.\n\nRedaction: the hook records the Bash command or the file path as the agent sent it. It keeps the first 32 KB, replaces common secrets with glab's redaction markers, and then cuts the result to 1 KB. Secrets are replaced before the 1 KB cut, so a secret cut in half cannot leak its first part. MCP tool input is never recorded, only the server and tool names. The command or path is still sent in full, up to 8 KB, with the tool call's own audit event. The copy in this event is only there so the policy match can be read on its own.\n\n## How has this been tested?\n\nUnit tests cover the hook writing one record per match, a deny and an ask that match the same call, Bash, PowerShell, file and MCP calls, the project of the session's folder rather than the working directory, writing nothing when no policy matches or the call came from OpenCode, redaction and the 1 KB cut for long and very long commands, stable event IDs, and the hook printing the same decision when it cannot record. A new benchmark shows no change for calls without a match and about 0.1 ms more for calls with one.",
+  "createdAt": "2026-11-18T07:06:38Z",
+  "mergedAt": "2026-12-18T02:35:34Z",
+  "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4477",
+  "author": {
+    "username": "jeanvdw"
+  },
+  "diffRefs": {
+    "baseSha": "10a213a7ac2070181e2d459c0d5a6dd8b12e806b",
+    "headSha": "e1fad94f85db6d71681b6d7e5f736f99d14d6879",
+    "startSha": "10a213a7ac2070181e2d459c0d5a6dd8b12e806b"
+  },
+  "diffStatsSummary": {
+    "additions": 617,
+    "deletions": 49,
+    "fileCount": 4
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "jay_mccure"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "e1fad94f85db6d71681b6d7e5f736f99d14d6879",
+        "committedDate": "2026-12-18T12:20:51+13:00",
+        "authoredDate": "2026-12-18T12:20:51+13:00"
+      },
+      {
+        "sha": "bfa46e263b908c81134bf1be867366a93ab41826",
+        "committedDate": "2026-12-18T11:21:52+13:00",
+        "authoredDate": "2026-12-14T17:53:00+13:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/8b54896a09b5ef4ab04c0f8463be03dee6c196d0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4261730243",
+            "body": "assigned to @jeanvdw",
+            "createdAt": "2026-11-18T07:06:38Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8d6733142e2666c53ea39b405a451b45a0c50f74",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4261730635",
+            "body": "started session [11547047](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/11547047) triggered by @jeanvdw",
+            "createdAt": "2026-11-18T07:06:41Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/76b460aec48caea42a2b7697a05860098a16279a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4261731023",
+            "body": "completed session [11547047](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/11547047)",
+            "createdAt": "2026-11-18T07:06:45Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/36b99fa2721b925544709da7041256d8d15099f1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4261731986",
+            "body": "mentioned in merge request !4468",
+            "createdAt": "2026-11-18T07:06:55Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3f3969b5c6174a847ba49e5f1c783cbc34ae8b00",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4261733313",
+            "body": "mentioned in merge request gitlab!272022",
+            "createdAt": "2026-11-18T07:07:12Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7950a8253a93584c8236599374795d148e7df846",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4269098104",
+            "body": "mentioned in merge request gitlab-com/www-gitlab-com!144654",
+            "createdAt": "2026-11-18T20:42:42Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/32ea4869d651dec5cc885fadced35c3b03f9937c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270355095",
+            "body": "added 22 commits\n\n<ul><li>816bb03afc2a3e40d7ca9ec5653f6e9237225dc1...03fe13ea10e11345165c538f780749338bcf5572 - 21 commits from branch <code>634683-upload-policy-decisions</code></li><li>97454b7300cc23029f525a8bdca02d9fbd38cd9b - feat(minder): record policy matches in the PreToolUse hook</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2221998566&start_sha=816bb03afc2a3e40d7ca9ec5653f6e9237225dc1)",
+            "createdAt": "2026-11-19T00:15:04Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c082c639c23f1f63745076961a2252043cf13303",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4270491265",
+            "body": "added 8 commits\n\n<ul><li>97454b7300cc23029f525a8bdca02d9fbd38cd9b...a2dc7fe3d684bc91951fadfd05c46eec75a3be25 - 7 commits from branch <code>634683-upload-policy-decisions</code></li><li>3e4e81b99440cd20c630d67bdd260b5ff5ee98e5 - feat(minder): record policy matches in the PreToolUse hook</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2222068295&start_sha=97454b7300cc23029f525a8bdca02d9fbd38cd9b)",
+            "createdAt": "2026-11-19T00:46:57Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e0b708bf275dc6a55bd9062daa2147e6329fdf74",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4271993357",
+            "body": "added 22 commits\n\n<ul><li>3e4e81b99440cd20c630d67bdd260b5ff5ee98e5...a0001c113cb5cdbf378064eecea39fd84461c60b - 21 commits from branch <code>634683-upload-policy-decisions</code></li><li>85cefe18e9bc6c84305a574fff23386536c72b6f - feat(minder): record policy matches in the PreToolUse hook</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2222713285&start_sha=3e4e81b99440cd20c630d67bdd260b5ff5ee98e5)",
+            "createdAt": "2026-11-19T06:16:00Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0b6ed5ceb97f5dd7f45b61078bfb0d4b178a2765",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4278350907",
+            "body": "added 20 commits\n\n<ul><li>85cefe18e9bc6c84305a574fff23386536c72b6f...139c842092f425cd984714c4735736d4e1e369cd - 19 commits from branch <code>634683-upload-policy-decisions</code></li><li>6b08d03e129e3084266c5e5c8367c2540099fe60 - feat(minder): record policy matches in the PreToolUse hook</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2225658959&start_sha=85cefe18e9bc6c84305a574fff23386536c72b6f)",
+            "createdAt": "2026-11-19T18:08:39Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0fcf7bb7a506e7568469f17deca7749b80bf6369",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4280657003",
+            "body": "changed the description",
+            "createdAt": "2026-11-19T23:20:32Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/45caadfe199a176af213e7d8c21a858817fc9c21",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4280661029",
+            "body": "added 1 commit\n\n<ul><li>af061bb9d1492d5a65790d0bf0705fea9d4ef732 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2226730973&start_sha=6b08d03e129e3084266c5e5c8367c2540099fe60)",
+            "createdAt": "2026-11-19T23:21:22Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1f11fcf812d2145ff50db49986d9e1941f7efd67",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4281437782",
+            "body": "added 17 commits\n\n<ul><li>af061bb9d1492d5a65790d0bf0705fea9d4ef732...79f65e2d0f76b724e4117b9e6816518c46175441 - 15 commits from branch <code>634683-upload-policy-decisions</code></li><li>dca86677bdce6caeaef856fc2a283fded02fe939 - feat(minder): record policy matches in the PreToolUse hook</li><li>0c58e66eb79f19b3f31a1f17c63b3a26230704b6 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2226942639&start_sha=af061bb9d1492d5a65790d0bf0705fea9d4ef732)",
+            "createdAt": "2026-11-20T02:32:04Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9db7950a3a74ed12d5ecaccb9b1caf79333cd25a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4283453630",
+            "body": "mentioned in merge request !4515",
+            "createdAt": "2026-11-20T09:27:00Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/020c13475169ace1395e650f65ad7a65bed59314",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4328367266",
+            "body": "added 113 commits\n\n<ul><li>0c58e66eb79f19b3f31a1f17c63b3a26230704b6...e06abd69681610c229a8186b7fcb4671812ad115 - 111 commits from branch <code>634683-upload-policy-decisions</code></li><li>a5f40a22da3bfd7703a77c0c9cca2e2218238fcf - feat(minder): record policy matches in the PreToolUse hook</li><li>7d23feb8f85f2ac53fd3d251327ebe7f70ba39b9 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2238477985&start_sha=0c58e66eb79f19b3f31a1f17c63b3a26230704b6)",
+            "createdAt": "2026-11-26T04:54:32Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f6b9dafb3f1a78c59fa428d0b61d82713ca7d4dc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4328414913",
+            "body": "started session [12137950](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12137950) triggered by @jeanvdw",
+            "createdAt": "2026-11-26T05:06:32Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9bd743396e337d8fb49efff27840b53c362d403e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T07:25:40Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4328443330",
+            "body": "_Recommended fix for the failing job: [`tests:unit`](https://gitlab.com/gitlab-org/cli/-/jobs/18385158110)_\n\nGive each parallel subtest its own config, so the subtests no longer share mutable state. This removes the data race that `make test-race` flagged in `TestBaseProjectForDir_WithoutAProject`. Together with the previous comment, which removes the shared `cfg`, this keeps the `cfg` passed to `BaseProjectForDir` below in scope.\n\n```suggestion:-0+0\n\t\t\tt.Parallel()\n\t\t\tcfg := config.NewFromString(\"hosts:\\n  gitlab.example.com:\\n    token: x\\n\")\n```\n\n_Powered by [Duo Fix Pipeline](https://docs.gitlab.com/user/duo_agent_platform/flows/foundational_flows/fix_pipeline/#give-feedback) flow_",
+            "createdAt": "2026-11-26T05:13:14Z",
+            "system": false,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 292,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "5f504bd014519dfd649af837e986e07b9d6592ff",
+                "headSha": "d24cf91b054bd299c2844ad0739f42453f1c43f8",
+                "startSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4473392723",
+            "body": "changed this line in version 53 of the diff",
+            "createdAt": "2026-12-14T05:10:53Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 292,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "5f504bd014519dfd649af837e986e07b9d6592ff",
+                "headSha": "d24cf91b054bd299c2844ad0739f42453f1c43f8",
+                "startSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/68d0aff9bd5380e958160a550afe30061a21d5f1",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T07:25:42Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4328443333",
+            "body": "_Recommended fix for the failing job: [`tests:unit`](https://gitlab.com/gitlab-org/cli/-/jobs/18385158110)_\n\n`make test-race` reports `race detected during execution of test` for `TestBaseProjectForDir_WithoutAProject`. All its parallel subtests share this one `config.Config`, and reading a value can add the local section to it. Remove the shared config here and build one inside each subtest (see the next comment).\n\n```suggestion:-0+0\n```\n\n_Powered by [Duo Fix Pipeline](https://docs.gitlab.com/user/duo_agent_platform/flows/foundational_flows/fix_pipeline/#give-feedback) flow_",
+            "createdAt": "2026-11-26T05:13:14Z",
+            "system": false,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 263,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d",
+                "headSha": "36e53af598e59b1f1245213561dd8f2cedd40b1f",
+                "startSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4391630019",
+            "body": "changed this line in [version 39 of the diff](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2255251598&start_sha=36e53af598e59b1f1245213561dd8f2cedd40b1f#c7b5e79079dd77e4aef055c9501f53d1b6cf1d0c_263_263)",
+            "createdAt": "2026-12-03T22:45:39Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 263,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d",
+                "headSha": "36e53af598e59b1f1245213561dd8f2cedd40b1f",
+                "startSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7c1224b7a1496e670cdd1d441f77980dc908a204",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4328444764",
+            "body": "completed session [12137950](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12137950)",
+            "createdAt": "2026-11-26T05:13:37Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ddc285ab49a2e49ff3da9941dab4ebc9271c7db7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4329499150",
+            "body": "added 19 commits\n\n<ul><li>7d23feb8f85f2ac53fd3d251327ebe7f70ba39b9...7789f2fa65cc7dc14175fd8ac6e903650d51f023 - 17 commits from branch <code>634683-upload-policy-decisions</code></li><li>72c401f7256e908e68006bbceacf1eddcbcd9be1 - feat(minder): record policy matches in the PreToolUse hook</li><li>d9b34398b12ba85f90b97198cf46d41db996b6bc - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2238749958&start_sha=7d23feb8f85f2ac53fd3d251327ebe7f70ba39b9)",
+            "createdAt": "2026-11-26T08:34:26Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/857699e2f7444e39069411c8f2caac1b4311f84b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4329611838",
+            "body": "started session [12148322](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12148322) triggered by @jeanvdw",
+            "createdAt": "2026-11-26T08:50:01Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a290811453bf193f1de0dc27f2921cf3d4781686",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4329620061",
+            "body": "completed session [12148322](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12148322)",
+            "createdAt": "2026-11-26T08:51:07Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e8e5501aac5bcdaa733d1f617e0d1cb5e343933c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4334356951",
+            "body": "added 19 commits\n\n<ul><li>d9b34398b12ba85f90b97198cf46d41db996b6bc...cef999dde8b7ddfd22ddfff233429c65328afcd6 - 17 commits from branch <code>634683-upload-policy-decisions</code></li><li>ac4ea15eda91e6c9a971cad127085648cda062a2 - feat(minder): record policy matches in the PreToolUse hook</li><li>7e11fabcb254c3f46b1be965db38b82abd1af0a3 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2240067747&start_sha=d9b34398b12ba85f90b97198cf46d41db996b6bc)",
+            "createdAt": "2026-11-26T17:53:47Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/785c84683fb4ca48583acfc948916b13cedb4165",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4334528481",
+            "body": "added 19 commits\n\n<ul><li>7e11fabcb254c3f46b1be965db38b82abd1af0a3...551f054de8af87351924ef66ea7d56512291e84c - 17 commits from branch <code>634683-upload-policy-decisions</code></li><li>44c3bd53438f96c1569d0d10eb8d443589010ba6 - feat(minder): record policy matches in the PreToolUse hook</li><li>0df95bc334ec2fd374837eb4290c16b8353ee5dd - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2240111405&start_sha=7e11fabcb254c3f46b1be965db38b82abd1af0a3)",
+            "createdAt": "2026-11-26T18:20:43Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ea02c3ee0837231b42d560f9338e6b6b26f8f297",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4334591900",
+            "body": "started session [12192210](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12192210) triggered by @jeanvdw",
+            "createdAt": "2026-11-26T18:31:11Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9e7067e5d4a777adefc735cf596755c3c13b1dd0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4334599131",
+            "body": "completed session [12192210](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12192210)",
+            "createdAt": "2026-11-26T18:32:18Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7fb73bd0ca109cbe5f147f6152337352fea6cb01",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4335323291",
+            "body": "added 19 commits\n\n<ul><li>0df95bc334ec2fd374837eb4290c16b8353ee5dd...845a6b22102b0e4ca965ca4828ece707fdbf159c - 17 commits from branch <code>634683-upload-policy-decisions</code></li><li>de45c41bd52931cd748cdb3562a7dd61023d2846 - feat(minder): record policy matches in the PreToolUse hook</li><li>38da22642c14df81799d3f69ac274fb01b0191b6 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2240318599&start_sha=0df95bc334ec2fd374837eb4290c16b8353ee5dd)",
+            "createdAt": "2026-11-26T20:49:00Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/01eb04f803a632fa64371632afe00535c4da9ca0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4335351933",
+            "body": "started session [12199674](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12199674) triggered by @jeanvdw",
+            "createdAt": "2026-11-26T20:55:42Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cacf73da3ad623829d22d66757c35b29eec1d9da",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T07:25:43Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4335367725",
+            "body": "_Recommended fix for the failing job: [`tests:unit`](https://gitlab.com/gitlab-org/cli/-/jobs/18411854813)_\n\nThe parallel subtests share this one `cfg`. `BaseProjectForDir` reads it through `cfg.Hosts()`, and `cmdutils.LocalBaseRepo` writes to it through `fileConfig.Local()`. `fileConfig` is not goroutine-safe, so `make test-race` reports a DATA RACE. Remove the shared config here and build one per subtest (see the next suggestion).\n```suggestion:-0+0\n```\n\n_Powered by [Duo Fix Pipeline](https://docs.gitlab.com/user/duo_agent_platform/flows/foundational_flows/fix_pipeline/#give-feedback) flow_",
+            "createdAt": "2026-11-26T20:59:11Z",
+            "system": false,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 263,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d",
+                "headSha": "36e53af598e59b1f1245213561dd8f2cedd40b1f",
+                "startSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4391630035",
+            "body": "changed this line in [version 39 of the diff](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2255251598&start_sha=36e53af598e59b1f1245213561dd8f2cedd40b1f#c7b5e79079dd77e4aef055c9501f53d1b6cf1d0c_263_263)",
+            "createdAt": "2026-12-03T22:45:40Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 263,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d",
+                "headSha": "36e53af598e59b1f1245213561dd8f2cedd40b1f",
+                "startSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/16df304dbbb715e39bc49952bbeeeb90643b195f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T07:25:44Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4335367728",
+            "body": "_Recommended fix for the failing job: [`tests:unit`](https://gitlab.com/gitlab-org/cli/-/jobs/18411854813)_\n\nBuild the config inside each parallel subtest so that no `config.Config` is shared between goroutines. This removes the DATA RACE between `ConfigMap.FindEntry` and `fileConfig.Local()` that failed `TestBaseProjectForDir_WithoutAProject`.\n```suggestion:-0+0\n\t\t\tt.Parallel()\n\t\t\tcfg := config.NewFromString(\"hosts:\\n  gitlab.example.com:\\n    token: x\\n\")\n```\n\n_Powered by [Duo Fix Pipeline](https://docs.gitlab.com/user/duo_agent_platform/flows/foundational_flows/fix_pipeline/#give-feedback) flow_",
+            "createdAt": "2026-11-26T20:59:11Z",
+            "system": false,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 292,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "5f504bd014519dfd649af837e986e07b9d6592ff",
+                "headSha": "d24cf91b054bd299c2844ad0739f42453f1c43f8",
+                "startSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4473392754",
+            "body": "changed this line in version 53 of the diff",
+            "createdAt": "2026-12-14T05:10:53Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 292,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "5f504bd014519dfd649af837e986e07b9d6592ff",
+                "headSha": "d24cf91b054bd299c2844ad0739f42453f1c43f8",
+                "startSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1983ec7d16131a212e28a7d74e5c9070242f994b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4335368200",
+            "body": "completed session [12199674](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12199674)",
+            "createdAt": "2026-11-26T20:59:19Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/10d7efa78ea61a74ddb846e160874db3e5e22399",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4336033982",
+            "body": "added 20 commits\n\n<ul><li>38da22642c14df81799d3f69ac274fb01b0191b6...4285825c943007708d9e448a2d69aef089d075cd - 18 commits from branch <code>634683-upload-policy-decisions</code></li><li>1dc559c3ba4c3c15a04cddf864e990e4c3787b35 - feat(minder): record policy matches in the PreToolUse hook</li><li>13268f1fb799a6ab3b1c497de3c10debfacf04fc - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2240510880&start_sha=38da22642c14df81799d3f69ac274fb01b0191b6)",
+            "createdAt": "2026-11-27T00:14:22Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1840658007cf0950a4bdc735d37525eaca08d402",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4336389788",
+            "body": "added 19 commits\n\n<ul><li>13268f1fb799a6ab3b1c497de3c10debfacf04fc...7e05a257aa6881960e071dac3daf0a0e7e880c48 - 17 commits from branch <code>634683-upload-policy-decisions</code></li><li>5bc91f9d4dd686289548b9f34193abbeaa3c4c9c - feat(minder): record policy matches in the PreToolUse hook</li><li>dba75821bea49fc63ec8248111bdeef845bd360a - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2240558610&start_sha=13268f1fb799a6ab3b1c497de3c10debfacf04fc)",
+            "createdAt": "2026-11-27T01:18:22Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/56053abbcde08f432c815d852a7445c843847a68",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4336411201",
+            "body": "started session [12207624](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12207624) triggered by @jeanvdw",
+            "createdAt": "2026-11-27T01:24:53Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7032b3288c185f8661f809ddbec7d0a30d489245",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T07:25:46Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4336427379",
+            "body": "_Recommended fix for the failing job: [`tests:unit`](https://gitlab.com/gitlab-org/cli/-/jobs/18416075986)_\n\nGive each parallel subtest its own config, so that concurrent `BaseProjectForDir` calls no longer race on one shared YAML tree. This is the race that `make test-race` reported (`race detected during execution of test`) in `TestBaseProjectForDir_WithoutAProject/with_remotes_on_hosts_glab_does_not_know`.\n\n```suggestion:-0+0\n\t\t\t_, _, err := BaseProjectForDir(t.Context(), executor, config.NewFromString(\"hosts:\\n  gitlab.example.com:\\n    token: x\\n\"), \"/work/repo\")\n```\n\n_Powered by [Duo Fix Pipeline](https://docs.gitlab.com/user/duo_agent_platform/flows/foundational_flows/fix_pipeline/#give-feedback) flow_",
+            "createdAt": "2026-11-27T01:30:58Z",
+            "system": false,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 302,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "5f504bd014519dfd649af837e986e07b9d6592ff",
+                "headSha": "d24cf91b054bd299c2844ad0739f42453f1c43f8",
+                "startSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4473392784",
+            "body": "changed this line in version 53 of the diff",
+            "createdAt": "2026-12-14T05:10:54Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 302,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "5f504bd014519dfd649af837e986e07b9d6592ff",
+                "headSha": "d24cf91b054bd299c2844ad0739f42453f1c43f8",
+                "startSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a55de0cccbdb00b1498c3d08f2871a64d91f4b0d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T07:25:47Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4336427378",
+            "body": "_Recommended fix for the failing job: [`tests:unit`](https://gitlab.com/gitlab-org/cli/-/jobs/18416075986)_\n\n`make test-race` reports a data race in this package. This `cfg` is shared by all the `t.Parallel()` subtests below. `BaseProjectForDir` reads the config through `cfg.Hosts()` and `cmdutils.LocalBaseRepo`, and those calls can modify the config's shared YAML tree. Remove the shared config here and build one config per subtest (see the next suggestion on the `BaseProjectForDir` call).\n\n```suggestion:-0+0\n```\n\n_Powered by [Duo Fix Pipeline](https://docs.gitlab.com/user/duo_agent_platform/flows/foundational_flows/fix_pipeline/#give-feedback) flow_",
+            "createdAt": "2026-11-27T01:30:58Z",
+            "system": false,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 263,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d",
+                "headSha": "36e53af598e59b1f1245213561dd8f2cedd40b1f",
+                "startSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4391630051",
+            "body": "changed this line in [version 39 of the diff](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2255251598&start_sha=36e53af598e59b1f1245213561dd8f2cedd40b1f#c7b5e79079dd77e4aef055c9501f53d1b6cf1d0c_263_263)",
+            "createdAt": "2026-12-03T22:45:40Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 263,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d",
+                "headSha": "36e53af598e59b1f1245213561dd8f2cedd40b1f",
+                "startSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b5b496a72bafc15b83c92af1fddf5c26f6ee4990",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4336427870",
+            "body": "completed session [12207624](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12207624)",
+            "createdAt": "2026-11-27T01:31:08Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0462615bee7aa3ccccd9cd32616d8865018df52a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4350464816",
+            "body": "added 19 commits\n\n<ul><li>dba75821bea49fc63ec8248111bdeef845bd360a...8a367248ef74c2500dfadbd50441d50b7bf20c1b - 17 commits from branch <code>634683-upload-policy-decisions</code></li><li>1c863b05e478f832e5e3bd0afa108712a93ac299 - feat(minder): record policy matches in the PreToolUse hook</li><li>6ca00afecbf62c8404f8c826e683243671aa7043 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2244050807&start_sha=dba75821bea49fc63ec8248111bdeef845bd360a)",
+            "createdAt": "2026-11-29T20:22:14Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a05d86e5afe91a7afa35680dac5858cd890b8b32",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4350489053",
+            "body": "started session [12300114](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12300114) triggered by @jeanvdw",
+            "createdAt": "2026-11-29T20:32:08Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/48388ac44d410da8f10b6adef01eaee5d535d7ee",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T07:25:49Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4350497171",
+            "body": "_Recommended fix for the failing job: [`tests:unit`](https://gitlab.com/gitlab-org/cli/-/jobs/18468528334)_\n\n`make test-race` reports a data race in `TestBaseProjectForDir_WithoutAProject`. The parallel subtests share this one `cfg`, and `fileConfig.Local()` changes its internal state without locking. Remove the shared config here. Each subtest now builds its own, as suggested on the `t.Parallel()` line below.\n```suggestion:-0+0\n```\n\n_Powered by [Duo Fix Pipeline](https://docs.gitlab.com/user/duo_agent_platform/flows/foundational_flows/fix_pipeline/#give-feedback) flow_",
+            "createdAt": "2026-11-29T20:35:59Z",
+            "system": false,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 263,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d",
+                "headSha": "36e53af598e59b1f1245213561dd8f2cedd40b1f",
+                "startSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4391630067",
+            "body": "changed this line in [version 39 of the diff](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2255251598&start_sha=36e53af598e59b1f1245213561dd8f2cedd40b1f#c7b5e79079dd77e4aef055c9501f53d1b6cf1d0c_263_263)",
+            "createdAt": "2026-12-03T22:45:40Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 263,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d",
+                "headSha": "36e53af598e59b1f1245213561dd8f2cedd40b1f",
+                "startSha": "ddb299ca3ae924eed69ec024d7c722becf95a18d"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/450ea8bf3c6fb23b54ad021e83547431044a6984",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T07:25:50Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4350497172",
+            "body": "_Recommended fix for the failing job: [`tests:unit`](https://gitlab.com/gitlab-org/cli/-/jobs/18468528334)_\n\nBuild the config inside each parallel subtest, so the subtests no longer race on a shared `config.Config`. The race detector reported `race detected during execution of test` in `internal/commands/govern/internal/gaig`.\n```suggestion:-0+0\n\t\t\tt.Parallel()\n\t\t\tcfg := config.NewFromString(\"hosts:\\n  gitlab.example.com:\\n    token: x\\n\")\n```\n\n_Powered by [Duo Fix Pipeline](https://docs.gitlab.com/user/duo_agent_platform/flows/foundational_flows/fix_pipeline/#give-feedback) flow_",
+            "createdAt": "2026-11-29T20:35:59Z",
+            "system": false,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 292,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "5f504bd014519dfd649af837e986e07b9d6592ff",
+                "headSha": "d24cf91b054bd299c2844ad0739f42453f1c43f8",
+                "startSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4473392800",
+            "body": "changed this line in version 53 of the diff",
+            "createdAt": "2026-12-14T05:10:54Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 292,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "oldPath": "internal/commands/govern/internal/gaig/project_test.go",
+              "diffRefs": {
+                "baseSha": "5f504bd014519dfd649af837e986e07b9d6592ff",
+                "headSha": "d24cf91b054bd299c2844ad0739f42453f1c43f8",
+                "startSha": "12024dc5981d063209f455a7fce92fa0d1a66cbd"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8d436aac4d2439f43b1325d941d2e0790df0a59a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4350497356",
+            "body": "completed session [12300114](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12300114)",
+            "createdAt": "2026-11-29T20:36:04Z",
+            "system": true,
+            "author": {
+              "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/70ab96013d0dbcd5feafa2f2b12e37928eaad850",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4350560059",
+            "body": "added 19 commits\n\n<ul><li>6ca00afecbf62c8404f8c826e683243671aa7043...46a19b6bc5a2659e02c54d6bfb48fba7b58ffd74 - 17 commits from branch <code>634683-upload-policy-decisions</code></li><li>e99df9652c78a1c63141d6590bb224980c7bdef0 - feat(minder): record policy matches in the PreToolUse hook</li><li>9be883182181a859423077fe4bffa11d905648f0 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2244074859&start_sha=6ca00afecbf62c8404f8c826e683243671aa7043)",
+            "createdAt": "2026-11-29T21:02:37Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/260a9d97b047d91b454dfe3e0879f61d9e110ec5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4350846291",
+            "body": "added 19 commits\n\n<ul><li>9be883182181a859423077fe4bffa11d905648f0...83a288de315e6861d92e89a48e3b2b221d0a17d3 - 17 commits from branch <code>634683-upload-policy-decisions</code></li><li>377ef43963a03991ec48b10dd076923cd60c7abe - feat(minder): record policy matches in the PreToolUse hook</li><li>01b68a4e13a4de5a25a3faf82d26a303f9f0e60c - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2244151465&start_sha=9be883182181a859423077fe4bffa11d905648f0)",
+            "createdAt": "2026-11-29T22:45:50Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fdef856eb962a1577743c015c2c25d8c0202c364",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4350880869",
+            "body": "added 19 commits\n\n<ul><li>01b68a4e13a4de5a25a3faf82d26a303f9f0e60c...f654cdcc7a4e8de97d8f4b2ce828566f2bd160ef - 17 commits from branch <code>634683-upload-policy-decisions</code></li><li>d4e07a4fc6a00bccf286d09d10870b91f39ed052 - feat(minder): record policy matches in the PreToolUse hook</li><li>8b0be227ba1578e59051951f4994b0b4930206ee - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2244161483&start_sha=01b68a4e13a4de5a25a3faf82d26a303f9f0e60c)",
+            "createdAt": "2026-11-29T23:00:43Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6fe4762f2a7b22bbf0edf375cd9aa5d75ddca72c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391496518",
+            "body": "added 152 commits\n\n<ul><li>8b0be227ba1578e59051951f4994b0b4930206ee...d9aa6b207e1692aea6fc4435d994d2b818b437b7 - 150 commits from branch <code>634683-upload-policy-decisions</code></li><li>5d9f19c8656b4dea2a642807991c05341464bb81 - feat(minder): record policy matches in the PreToolUse hook</li><li>c05d73fc066528897a30a7e94b2c4dbac052bd4a - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2255210818&start_sha=8b0be227ba1578e59051951f4994b0b4930206ee)",
+            "createdAt": "2026-12-03T22:22:34Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/04a16a4602d70f0f3ba27e960eeb96f3ef45ff13",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391534532",
+            "body": "added 4 commits\n\n<ul><li>c05d73fc066528897a30a7e94b2c4dbac052bd4a...ddb299ca3ae924eed69ec024d7c722becf95a18d - 2 commits from branch <code>634683-upload-policy-decisions</code></li><li>8b10d8b2912a1cf20f323929e69ff5d03056ff7c - feat(minder): record policy matches in the PreToolUse hook</li><li>36e53af598e59b1f1245213561dd8f2cedd40b1f - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2255222116&start_sha=c05d73fc066528897a30a7e94b2c4dbac052bd4a)",
+            "createdAt": "2026-12-03T22:28:31Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fc457832d104b0555bb79865a1114efcb32c0167",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391630142",
+            "body": "added 2 commits\n\n<ul><li>9b03caf244adf51505d0d8ae3201ee136441fe3f - feat(minder): record policy matches in the PreToolUse hook</li><li>25657bb31143466de2e3b7546ca6764d7c171939 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2255251598&start_sha=36e53af598e59b1f1245213561dd8f2cedd40b1f)",
+            "createdAt": "2026-12-03T22:45:41Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f5dccbf9118024e790d2471cf42aca0d49a9067d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4391749025",
+            "body": "added 15 commits\n\n<ul><li>25657bb31143466de2e3b7546ca6764d7c171939...432b0f5a211035e827039b759f8d003189c8fac9 - 13 commits from branch <code>634683-upload-policy-decisions</code></li><li>61b2fa7eda927417102a3ca1e58049c4ff1850ca - feat(minder): record policy matches in the PreToolUse hook</li><li>0c9df0aa00bb4ab4d59a3e1dabfee2a87168fce5 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2255290169&start_sha=25657bb31143466de2e3b7546ca6764d7c171939)",
+            "createdAt": "2026-12-03T23:08:51Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a71b855235622c29fa3f73fa113dd967e593a190",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4392107276",
+            "body": "added 15 commits\n\n<ul><li>0c9df0aa00bb4ab4d59a3e1dabfee2a87168fce5...01080c30feb14de687d6813b0788cb3a81e12af7 - 13 commits from branch <code>634683-upload-policy-decisions</code></li><li>3409acea2172865750ba7f79cb73c36180c32f43 - feat(minder): record policy matches in the PreToolUse hook</li><li>d8f21ed160677be4900c55b1b547d347832dca43 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2255409738&start_sha=0c9df0aa00bb4ab4d59a3e1dabfee2a87168fce5)",
+            "createdAt": "2026-12-04T00:26:34Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5fa45ba9dc076139c9ee3764b8bdb1d84b6b4c08",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4392524785",
+            "body": "added 26 commits\n\n<ul><li>d8f21ed160677be4900c55b1b547d347832dca43...d3a6f3df45ca61322436bd738b866fa38a8d38c7 - 24 commits from branch <code>634683-upload-policy-decisions</code></li><li>460b5619ffab25236ae4a1dc78a02435bca51a5a - feat(minder): record policy matches in the PreToolUse hook</li><li>8eb8b0fcfa868739c69fb36b1551872fae735e95 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2255546653&start_sha=d8f21ed160677be4900c55b1b547d347832dca43)",
+            "createdAt": "2026-12-04T02:11:30Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3bf0843340006570e284d52a4e9cc6e035309e29",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4409560190",
+            "body": "added 15 commits\n\n<ul><li>8eb8b0fcfa868739c69fb36b1551872fae735e95...d2b51115dc14f30c36846321c7ead9b890596389 - 13 commits from branch <code>634683-upload-policy-decisions</code></li><li>804399116dad2fef7364a91288b2f86f1d59a031 - feat(minder): record policy matches in the PreToolUse hook</li><li>48ca6afcc6c48a1df54085030ca3cf3f6ef007be - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2259826705&start_sha=8eb8b0fcfa868739c69fb36b1551872fae735e95)",
+            "createdAt": "2026-12-06T19:40:52Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e62f875b2d6ea14b6b27fe84c0c588013ee998fc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4409687737",
+            "body": "added 15 commits\n\n<ul><li>48ca6afcc6c48a1df54085030ca3cf3f6ef007be...a8048228614cdd0c0a8392f2fbc8be269ba93ada - 13 commits from branch <code>634683-upload-policy-decisions</code></li><li>ea9b5a2d0b120948b47833fce2bc86fc7fb11773 - feat(minder): record policy matches in the PreToolUse hook</li><li>810a4989484520bdb04eccbb6efa3489d1761945 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2259859586&start_sha=48ca6afcc6c48a1df54085030ca3cf3f6ef007be)",
+            "createdAt": "2026-12-06T20:29:16Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/24990d3fccdfde23459bd037b455b5f0a7780f68",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4409876352",
+            "body": "added 15 commits\n\n<ul><li>810a4989484520bdb04eccbb6efa3489d1761945...f4b5b981fcbee516c8d5d24268cabd0fab0a5720 - 13 commits from branch <code>634683-upload-policy-decisions</code></li><li>082108614b66d4792fda16e336dec4c8e79716f3 - feat(minder): record policy matches in the PreToolUse hook</li><li>d24cf91b054bd299c2844ad0739f42453f1c43f8 - fix(minder): record only enforced policy matches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2259909162&start_sha=810a4989484520bdb04eccbb6efa3489d1761945)",
+            "createdAt": "2026-12-06T21:41:09Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bcf21691e0eb784252337b21b3c9c64de6330738",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4450936278",
+            "body": "mentioned in merge request !4475",
+            "createdAt": "2026-12-10T17:00:46Z",
+            "system": true,
+            "author": {
+              "username": "andrew.jung",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1cfc5c80b27f853e5619277da7c31e4ecc5e5b00",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4473392927",
+            "body": "added 159 commits\n\n<ul><li>d24cf91b054bd299c2844ad0739f42453f1c43f8...12024dc5981d063209f455a7fce92fa0d1a66cbd - 158 commits from branch <code>634683-upload-policy-decisions</code></li><li>6741d619dbceb50ef124b70a68f71805f2e6fefe - feat(minder): record policy matches in the PreToolUse hook</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2276398248&start_sha=d24cf91b054bd299c2844ad0739f42453f1c43f8)",
+            "createdAt": "2026-12-14T05:10:55Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f49f111566026b092816b8d77609bdbd036368a3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474008698",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-14T07:25:50Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/39d042f3cf712a2bd855aa3c7956671a756aed51",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474020846",
+            "body": "changed the description",
+            "createdAt": "2026-12-14T07:27:38Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d1f177502fb9a53814661e8ffd438e82cf80e409",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474734682",
+            "body": "added 2 commits\n\n<ul><li>db7d4c38a9376afdedd6a8536d463282c7a41661 - 1 commit from branch <code>634683-upload-policy-decisions</code></li><li>51cbfbb86eac381b6a15be18769e5a5d76152606 - feat(minder): record policy matches in the PreToolUse hook</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2276745562&start_sha=6741d619dbceb50ef124b70a68f71805f2e6fefe)",
+            "createdAt": "2026-12-14T08:58:48Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/98e5c2850669d863112e76a4821885ac24cfca2c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4474850428",
+            "body": "added 2 commits\n\n<ul><li>7a4ba54a19fd711d7b60777f6f3145a70a448ef8 - 1 commit from branch <code>634683-upload-policy-decisions</code></li><li>93f7dd1d0fc6f5e19e75b597973ca5929466014c - feat(minder): record policy matches in the PreToolUse hook</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2276775459&start_sha=51cbfbb86eac381b6a15be18769e5a5d76152606)",
+            "createdAt": "2026-12-14T09:08:53Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/37c595ad4eac4ee9de69f5a9195bfb99c70d7502",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507142656",
+            "body": "added 4 commits\n\n<ul><li>93f7dd1d0fc6f5e19e75b597973ca5929466014c...6ec54c5bf89271d9ad153c5b8f10456985a22e8f - 3 commits from branch <code>634683-upload-policy-decisions</code></li><li>2189c1d9529071c0c96c1ed88f2bc1f4ca117182 - feat(minder): record policy matches in the PreToolUse hook</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2285497187&start_sha=93f7dd1d0fc6f5e19e75b597973ca5929466014c)",
+            "createdAt": "2026-12-17T05:11:50Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/801d8cb24c6b5bdd4e197f57d41718f9b23da76b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514491715",
+            "body": "mentioned in merge request !4476",
+            "createdAt": "2026-12-17T19:21:28Z",
+            "system": true,
+            "author": {
+              "username": "andrew.jung",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b9d896567390b4255aba3ebdf49bdcc9c8d24d31",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4515135152",
+            "body": "deleted the `634683-upload-policy-decisions` branch. This merge request now targets the `main` branch",
+            "createdAt": "2026-12-17T20:46:51Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ebe5a52dd646c08cc15abfbad351d382348db188",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4515921479",
+            "body": "added 76 commits\n\n<ul><li>2189c1d9529071c0c96c1ed88f2bc1f4ca117182...10a213a7ac2070181e2d459c0d5a6dd8b12e806b - 75 commits from branch <code>main</code></li><li>bfa46e263b908c81134bf1be867366a93ab41826 - feat(minder): record policy matches in the PreToolUse hook</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2287893091&start_sha=2189c1d9529071c0c96c1ed88f2bc1f4ca117182)",
+            "createdAt": "2026-12-17T22:40:26Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/488069d0a79818452b958cc52777709082ee5fb2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4515932580",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T22:42:09Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/908615ba7893740329b410b0591db49d22d2453b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516060831",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-17T22:59:23Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3dbaa6900ee99d6787f5d6690c5210024f5d5223",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516060867",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-17T22:59:23Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1870b475d506bc793ff396bb065aa8a2ff07acad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516061199",
+            "body": "started session [13658516](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13658516) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T22:59:26Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d6a87efe735ea4fde31b6cf8d72f290cce387a91",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516069662",
+            "body": "completed session [13658516](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13658516)",
+            "createdAt": "2026-12-17T23:00:39Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6ebd5cdf5cecbf01cc967c5907caa5fa13a30769",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516208128",
+            "body": "My comment is about the UTF-8 truncation test for `truncateBytes` in `record_test.go`.",
+            "createdAt": "2026-12-17T23:19:38Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/880e8b933b46d6d4622ab4b8120b252334560a4c",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T23:22:12Z",
+      "resolvedBy": {
+        "username": "jeanvdw"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4516208086",
+            "body": "This case passes even without the back-off loop in `truncateBytes`. The prefix `\"npm publish \"` is 12 bytes, an even number, and each `é` is 2 bytes. So byte 1024 is always the start of an `é`, and `utf8.RuneStart(s[1024])` is true on the first check. The loop that steps back off a continuation byte never runs, so deleting it would not fail any test. An odd-length prefix makes the 1 KB cut land mid-character.\n```suggestion:-0+1\n\t\t\tcommand:       \"npm publish x\" + strings.Repeat(\"é\", 1000),\n\t\t\twantInput:     \"npm publish x\" + strings.Repeat(\"é\", (1024-len(\"npm publish x\"))/2),\n```",
+            "createdAt": "2026-12-17T23:19:38Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 211,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/policy/pretooluse/record_test.go",
+              "oldPath": "internal/commands/govern/policy/pretooluse/record_test.go",
+              "diffRefs": {
+                "baseSha": "10a213a7ac2070181e2d459c0d5a6dd8b12e806b",
+                "headSha": "bfa46e263b908c81134bf1be867366a93ab41826",
+                "startSha": "10a213a7ac2070181e2d459c0d5a6dd8b12e806b"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4516229488",
+            "body": "changed this line in [version 59 of the diff](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2287962984&start_sha=bfa46e263b908c81134bf1be867366a93ab41826#0cb972b21d854a90f25691d17b44c8349a041d58_211_211)",
+            "createdAt": "2026-12-17T23:22:08Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 211,
+              "oldLine": null,
+              "newPath": "internal/commands/govern/policy/pretooluse/record_test.go",
+              "oldPath": "internal/commands/govern/policy/pretooluse/record_test.go",
+              "diffRefs": {
+                "baseSha": "10a213a7ac2070181e2d459c0d5a6dd8b12e806b",
+                "headSha": "bfa46e263b908c81134bf1be867366a93ab41826",
+                "startSha": "10a213a7ac2070181e2d459c0d5a6dd8b12e806b"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a682317e84c89b60275d40f7f293c6773f92b393",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516208175",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T23:19:39Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f95d992895637ede160ddba2a731baaee0f26ca0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516229574",
+            "body": "added 1 commit\n\n<ul><li>e1fad94f85db6d71681b6d7e5f736f99d14d6879 - test(minder): cut the recorded input in the middle of a character</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4477/diffs?diff_id=2287962984&start_sha=bfa46e263b908c81134bf1be867366a93ab41826)",
+            "createdAt": "2026-12-17T23:22:08Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1ceab5491cd8e031199f93075e8e9b20d2992a41",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516229850",
+            "body": "started session [13659433](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13659433) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T23:22:10Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d5eac778dcba737dbbe782205d3c9eca23628cdd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516230046",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-17T23:22:12Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6ab71f8b591c194a6cf48f616214ab8791268cf1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516238344",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-17T23:23:19Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1cef4eacd745c9ce2a6c1de08f44207b4949999c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516238522",
+            "body": "completed session [13659433](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13659433)",
+            "createdAt": "2026-12-17T23:23:20Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/00250f8aefa3ecd7cab175d21b03615bac0af1bc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516249262",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nThe test gap I flagged last time is fixed. The test now fails if the back-off loop in `truncateBytes` is removed, and nothing from my last review is still open.\n\n- The 13-byte odd prefix puts a continuation byte at offset 1024, so the back-off loop runs.\n- The expected 505 `é` characters match what `truncateBytes` returns when it cuts at byte 1023.\n- The new test command matches no redaction pattern, so only the 1 KB cut shapes the recorded input.",
+            "createdAt": "2026-12-17T23:24:24Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6acc8675e5addd6d13fa53f126e2e4c66838b908",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516249321",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T23:24:24Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3deaee06be0735bbede60746f02719d823a11344",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516275886",
+            "body": "requested review from @jay_mccure",
+            "createdAt": "2026-12-17T23:28:00Z",
+            "system": true,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f13a81354a71fa8f7e01b91121b6ad657ed42f5b",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T02:23:18Z",
+      "resolvedBy": {
+        "username": "jay_mccure"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4516280152",
+            "body": "@jay_mccure Another one in the stack of policies work! :bow:",
+            "createdAt": "2026-12-17T23:28:31Z",
+            "system": false,
+            "author": {
+              "username": "jeanvdw",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4517022447",
+            "body": "No issues with this, merging. @jeanvdw \n\nJust noting that `internal/commands/govern/policy/pretooluse/bench_test.go` won't run, but i've assumed it will be invoked manually when making changes to policy matching functionality.",
+            "createdAt": "2026-12-18T02:06:35Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2e16ca36d21db3f8fedff0219d6d098fab436341",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517022436",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T02:06:34Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a2c0132af42902d20340d664c58240402960ea28",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517022536",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-18T02:06:37Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e59509bbe10ffe3e85eb235fdab107b73a95cd6f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517094616",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-18T02:23:18Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7ab7f41af066253fb304f648be354f4fd8a1053d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517094690",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+            "createdAt": "2026-12-18T02:23:18Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9b982aae1dc26fa79373a822199de4689081afd2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517144556",
+            "body": "mentioned in commit 79eeb5c83a3fcfc4676583389fbba788aef7f8fe",
+            "createdAt": "2026-12-18T02:35:31Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}

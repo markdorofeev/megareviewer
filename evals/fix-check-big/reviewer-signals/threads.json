@@ -1,0 +1,1622 @@
+[
+  {
+    "name": "cli!4439/456d7a50",
+    "project": "gitlab-org/cli",
+    "iid": "4439",
+    "reviewer": "ahmed.hemdan",
+    "path": "internal/commands/update/check_update_test.go",
+    "side": "new",
+    "lineThen": 732,
+    "lineAtNow": true,
+    "baseThen": "2a18e6b1091db99055ea5cd3c638bd481445a407",
+    "reviewed": "5d4624f14aa21e86b86ad2ac43055afa8ecfc76f",
+    "baseNow": "2a18e6b1091db99055ea5cd3c638bd481445a407",
+    "now": "13d237a8adc9afccd6bae783d7de0172675446e4",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "ahmed.hemdan",
+        "body": "**nitpick**: This test passes only while `GLAB_CHECK_UPDATE` is unset.\n\nWith `GLAB_CHECK_UPDATE=true`, `isEnvForcingUpdate()` skips the throttle and the test fails.\n\nMind clearing it first? Also note that:\n\n- `TestMain_isUpdateCheckEnabled`\n- `Test_checkLastUpdate`\n\nHave the same leak, which explains the local `TestMain_isUpdateCheckEnabled` failure in the description.\n\n```suggestion:-0+0\n\tt.Setenv(\"GLAB_CHECK_UPDATE\", \"\")\n\tname := firstBundledName(t)\n```"
+      }
+    ],
+    "label": "unknown",
+    "signal": "jay_mccure resolved it and the reviewer approved with no reply and no change to its line"
+  },
+  {
+    "name": "cli!4491/eb422057",
+    "project": "gitlab-org/cli",
+    "iid": "4491",
+    "reviewer": "z_painter",
+    "path": "internal/commands/artifactcentral/login/login.go",
+    "side": "new",
+    "lineThen": 340,
+    "lineAtNow": false,
+    "baseThen": "dacf65b2276f4835e3d5d6fb2602fd7d24fbc674",
+    "reviewed": "32c8b1ba21df582cae61ca787caa3162955b5081",
+    "baseNow": "725e12a105223ebc28d42f3886115d8792009248",
+    "now": "9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "z_painter",
+        "body": "issue (blocking): `login` help still says \"GitLab Artifact Registry\"\n\nLines 340-341 still read `against the GitLab Artifact` / `Registry, using ...`. That means `glab artifact-central login --help` and the generated `login.md:17-18` open with the old product name. Duo flagged this in https://gitlab.com/gitlab-org/cli/-/merge_requests/4491#note_4359917692, and the reply says 2e2fee16 fixed it. The fix isn't at the MR head, so a rebase probably dropped it.\n\nLines 416-417 miss the rename the same way: `from the Artifact` / `Registry API` (generated `login.md:93-94`). Change them to:\n\n```go\n\t\t\t  selected signing keys. It reads those fingerprints from the\n\t\t\t  Artifact Central API, which needs the %[1]sread_repository%[1]s permission. To\n```\n\nKeep the whole product name on one line, so a later find-and-replace doesn't miss it again. Then run `make gen-docs`.\n\n```suggestion:-0+1\n\t\t\tConfigure a package manager to authenticate against\n\t\t\tGitLab Artifact Central, using a short-lived access token exchanged from your GitLab\n```"
+      },
+      {
+        "reviewer": false,
+        "name": "trizzi",
+        "body": "Fixed in 4ace27d4, both places, with the product name kept on one line. Docs regenerated."
+      }
+    ],
+    "label": "unknown",
+    "signal": "resolved by trizzi without the reviewer's approval"
+  },
+  {
+    "name": "cli!4475/2280acf7",
+    "project": "gitlab-org/cli",
+    "iid": "4475",
+    "reviewer": "andrew.jung",
+    "path": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+    "side": "new",
+    "lineThen": 205,
+    "lineAtNow": true,
+    "baseThen": "a3dc6e42e63cbba29b62f0e61094315b371eaba3",
+    "reviewed": "9171686539a8195f9be7d78292e5ecf11a2c3dd2",
+    "baseNow": "a3dc6e42e63cbba29b62f0e61094315b371eaba3",
+    "now": "aa4abfdc9986d0944221e39ec7bf15fc5994801d",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "andrew.jung",
+        "body": "Question: should a claim be exclusive to the sync that made it? `Claim` returns every `*.claimed` file still on disk, including one that another sync claimed and is still uploading. Maybe only pick up orphaned claims older than some age, or take a lock file? Is it worth settling before !4476 builds on it?\n\n<details>\n<summary>Why I ask</summary>\n\nIf the Stop hook sync and the periodic sync overlap (the case the two-sync test already covers) and the upload fails, both write the same records back with `Append`. The next spool then has two copies of each record, and repeated overlapping failures keep doubling until the 1 MiB cap stops it.\n\nWhen GitLab is up, overlapping syncs post each record twice. PostgreSQL drops the duplicate on `cloud_event_id`, but streaming and `audit_json.log` get both, and ClickHouse only collapses them at merge time.\n</details>"
+      }
+    ],
+    "label": "unknown",
+    "signal": "jeanvdw resolved it and the reviewer approved with no reply and no change to its line"
+  },
+  {
+    "name": "cli!4439/eb984ae1",
+    "project": "gitlab-org/cli",
+    "iid": "4439",
+    "reviewer": "ahmed.hemdan",
+    "path": "internal/commands/update/check_update.go",
+    "side": "new",
+    "lineThen": 162,
+    "lineAtNow": false,
+    "baseThen": "2a18e6b1091db99055ea5cd3c638bd481445a407",
+    "reviewed": "5d4624f14aa21e86b86ad2ac43055afa8ecfc76f",
+    "baseNow": "2a18e6b1091db99055ea5cd3c638bd481445a407",
+    "now": "13d237a8adc9afccd6bae783d7de0172675446e4",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "ahmed.hemdan",
+        "body": "**nitpick**: This comment describes the `localOnly` branch below, but `discover :=` sits between them.\n\nMind moving `discover` above the comment?\n\n```suggestion:-3+0\n\tdiscover := sync.OnceValues(opts.discoverSkills)\n\t// The throttle can't persist, so automatic network lookups would repeat on every\n\t// command. Only the local bundled-skill comparison is cheap enough. An\n\t// explicit check bypasses the throttle by design, so it still hits the network.\n```"
+      }
+    ],
+    "label": "addressed",
+    "signal": "jay_mccure resolved it and the reviewer approved, and a push changed its line"
+  },
+  {
+    "name": "cli!4603/0c1a72f4",
+    "project": "gitlab-org/cli",
+    "iid": "4603",
+    "reviewer": "phikai",
+    "path": "cmd/glab/telemetry_version.go",
+    "side": "new",
+    "lineThen": 80,
+    "lineAtNow": false,
+    "baseThen": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+    "reviewed": "014925a294b0f1677d757ff005e5eedebfed529c",
+    "baseNow": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+    "now": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "phikai",
+        "body": "`/version` is the deprecated alias of `GET /metadata` (`lib/api/metadata.rb`), and the other callers in this repo already use `Metadata.GetMetadata` (`internal/commands/govern/doctor/doctor.go:356`, `internal/commands/cluster/graph/graph.go:229`). Please switch, and move the test handler in `telemetry_test.go` to `/api/v4/metadata`.\n\n```suggestion:-0+0\n\t\tif v, _, err := client.Metadata.GetMetadata(options...); err != nil {\n```"
+      },
+      {
+        "reviewer": false,
+        "name": "jay_mccure",
+        "body": "Interesting, i never realised Version was deprecated, updated :thumbsup:"
+      }
+    ],
+    "label": "addressed",
+    "signal": "jay_mccure resolved it and the reviewer approved, and a push changed its line"
+  },
+  {
+    "name": "cli!4562/fd79ffbe",
+    "project": "gitlab-org/cli",
+    "iid": "4562",
+    "reviewer": "mkhalifa3",
+    "path": "internal/commands/artifactcentral/login/docker.go",
+    "side": "new",
+    "lineThen": 100,
+    "lineAtNow": false,
+    "baseThen": "0532878fbace9d0c89582a31f7b6954a574831bd",
+    "reviewed": "e25e190321e3a9ad167f6d368b2190c4758ee85d",
+    "baseNow": "1f2de4fd59dc08e61bb48eaa606c871384b97787",
+    "now": "6660b587ece70be01e50a532e6f1c791ddaec177",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "mkhalifa3",
+        "body": "suggestion: `Obtain` already validated strict mode, so this branch can't run\n\n`runDocker` calls `artifactcentral.Obtain`, which calls `RequireAttribution(o.requireAttribution)` and returns on an invalid `ARTIFACT_CENTRAL_REQUIRE_BUILD_ATTRIBUTION` before `cacheJobToken` is reached. So `case strictErr != nil` is unreachable through the command, and `TestCacheJobToken_InvalidRequireBuildAttributionIsAnError` exists only to call the unexported method directly.\n\nResolve strict once, for example by returning it from `Obtain` (`Outcome.AttributionRequired`) or by passing a `strict bool` into `cacheJobToken`. Then the `switch` becomes `if strict { return err }` plus the warning, and the dead branch and its test go away."
+      },
+      {
+        "reviewer": false,
+        "name": "10io",
+        "body": "note: Fixed in ab9937e4c: `cacheJobToken` now takes `strict` from `runDocker`, the `switch` is `if strict { return err }` plus the warning, and the unreachable branch and `TestCacheJobToken_InvalidRequireBuildAttributionIsAnError` are deleted. The operator made the call on this one.\n\n_🤖 AI-generated comment, verified by the operator._"
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "cli!4581/3bc49e22",
+    "project": "gitlab-org/cli",
+    "iid": "4581",
+    "reviewer": "mkhalifa3",
+    "path": "internal/commands/artifactregistry/login/login.go",
+    "side": "new",
+    "lineThen": 491,
+    "lineAtNow": false,
+    "baseThen": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+    "reviewed": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+    "baseNow": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+    "now": "d8419f5e34bc0e4ae85853dd36c59aeef14eb522",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "mkhalifa3",
+        "body": "issue (non-blocking): the `--dnf` exclusion was dropped from the CI order sentence\n\nThe old text said \"every login except `--docker` and `--dnf` picks the first of these that applies\". This change removes both, but only `--docker` now follows the order. `runDNF` (`dnf.go:232`) still calls `credHelperApiClient` and never calls `artifactregistry.Obtain`, so `--dnf` ignores `ARTIFACT_CENTRAL_TOKEN` and `ARTIFACT_CENTRAL_ID_TOKEN`. The `help:environment` lines in this same file (`login.go:583`, `584`, `588`) still say \"every login except `--dnf`\", so the help now contradicts itself.\n\nFix: restore \"every login except `--dnf`\" here, then run `make gen-docs` to regenerate `docs/source/artifact-registry/login.md` (line 157)."
+      },
+      {
+        "reviewer": false,
+        "name": "10io",
+        "body": "note: Fixed in 08545c661: the sentence now reads \"In a CI/CD job, every login except `--dnf` picks the first of these that applies\", which matches the `help:environment` lines, and `login.md` is regenerated. Part 8 carries the same sentence.\n\n_🤖 AI-generated comment, verified by the operator._"
+      }
+    ],
+    "label": "addressed",
+    "signal": "10io resolved it and the reviewer approved, and a push changed its line"
+  },
+  {
+    "name": "cli!4562/ce6247aa",
+    "project": "gitlab-org/cli",
+    "iid": "4562",
+    "reviewer": "viktomas",
+    "path": "internal/commands/auth/docker/artifact_central.go",
+    "side": "new",
+    "lineThen": 237,
+    "lineAtNow": false,
+    "baseThen": "1f2de4fd59dc08e61bb48eaa606c871384b97787",
+    "reviewed": "9021c1cfb3efff7c361a912555d7cd1222143652",
+    "baseNow": "1f2de4fd59dc08e61bb48eaa606c871384b97787",
+    "now": "6660b587ece70be01e50a532e6f1c791ddaec177",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "viktomas",
+        "body": ":robot: AI-generated\n\n**The 10-minute fresh margin drops attribution in the last 10 minutes of every job, where a fresh token can't help**\n\n#8803 says the helper \"uses the cached token while it hasn't expired\". With the default `--duration`, login requests `CI_JOB_TIMEOUT` (`jobDuration`), and the server caps the token at the ID token's `exp`, which GitLab sets to issue time plus the job timeout (`lib/gitlab/ci/jwt.rb`). The template's `ARTIFACT_CENTRAL_TOKEN` gets the same lifetime. So the job's token expires about when the runner kills the job. In the last 10 minutes of any job, the non-strict helper drops that attributed token and either exchanges an unattributed one (with a warning), or, in a job with no stored glab credential, makes an exchange request that fails and then uses the old token anyway. A job with a timeout of 10 minutes or less loses attribution on every pull. A fresh token can't outlive the job, so the margin only helps an explicit `--duration` shorter than the job, or jobs longer than 12 hours. Could the helper use `CacheReuseMargin` in both modes, as strict mode already does? That removes `FreshTokenMargin`, `withinReuseMargin`, the `fallback` and `droppedAttributed` results of `reusableToken`, both new warnings and a few help-text sentences, about 200 lines with tests. I'd rather settle this here than in a follow-up: the margin and its warnings are user-facing behaviour, and the help text and docs describe them."
+      },
+      {
+        "reviewer": false,
+        "name": "10io",
+        "body": "note: Fixed in 105c99b7e: the Docker credential helper now reuses an environment or cached token until `CacheReuseMargin` (1 minute) before expiry in both modes, as you proposed. `FreshTokenMargin`, `withinReuseMargin`, the `fallback` and `droppedAttributed` results of `reusableToken`, both new warnings and the matching help-text sentences are removed, with their tests. Strict mode still fails below 1 minute with \"no attributed token for this job\", and non-strict below 1 minute exchanges its own token as before. The operator made this call.\n\n@mkhalifa3: this reverses the 10-minute margin added for your question about a token expiring mid-push. With the default `--duration` every job token expires at the job timeout, so a push that outlives the token dies with the job anyway. The margin only helped an explicit shorter `--duration`, and only in a job with a stored glab credential (otherwise the exchange failed and the same token was used). So a push that outlasts its token now fails partway in both modes, as it already did in strict mode. Widening beyond the reviewer's proposal: `glab artifact-central login --docker` now warns on stderr when an explicit `--duration` ends before the job's timeout, and the Token lifetime help text says so in one sentence.\n\n_🤖 AI-generated comment, verified by the operator._"
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "cli!4562/96200cb0",
+    "project": "gitlab-org/cli",
+    "iid": "4562",
+    "reviewer": "mkhalifa3",
+    "path": "internal/commands/auth/docker/artifact_central.go",
+    "side": "new",
+    "lineThen": 148,
+    "lineAtNow": false,
+    "baseThen": "0532878fbace9d0c89582a31f7b6954a574831bd",
+    "reviewed": "cf1995e67676a593c28454d96271809886d103af",
+    "baseNow": "1f2de4fd59dc08e61bb48eaa606c871384b97787",
+    "now": "6660b587ece70be01e50a532e6f1c791ddaec177",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "mkhalifa3",
+        "body": "suggestion: make the token choice a pure function, and give both sources one shape\n\n`reusableToken` mixes the choice with debug logging, and the `case strict:` arm returns nothing. The rule is two passes: first an attributed token (env, then cache), then, if not strict, any token.\n\n`TokenFromEnv` returns `*ExchangeResult`, but `cachedToken` hands back `GetAttributed`'s `(string, bool, bool)`, so two unnamed bools can be swapped without a compile error. Returning `*ExchangeResult, bool` from `cachedToken` would let one `pick(env, cached, strict)` compare them.\n\nThat also shrinks the 437 lines added to `artifact_central_test.go`: the choice becomes a small table with no server or files (see the note at `artifact_central_test.go:670`). Moving the precedence logic into `internal/api/artifactcentral` (next to `TokenFromEnv` and `GetAttributed`, which have no other production caller) would be a further option, but the pure function is the smaller change."
+      },
+      {
+        "reviewer": false,
+        "name": "10io",
+        "body": "note: Fixed in 69c319cdf: the choice is now `pick(env, cached, strict)`, a pure function over two `*ExchangeResult` values, and `cachedToken` returns `*ExchangeResult` instead of the two bools. The precedence is unchanged, the debug logging stays outside the function, and the cache is still read lazily. The logic stays in this package. The operator made the call (option a).\n\n_🤖 AI-generated comment, verified by the operator._"
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "cli!4715/48098eb2",
+    "project": "gitlab-org/cli",
+    "iid": "4715",
+    "reviewer": "bala.kumar",
+    "path": "internal/dependencyfirewall/proxy/proxy.go",
+    "side": "new",
+    "lineThen": 614,
+    "lineAtNow": true,
+    "baseThen": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+    "reviewed": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+    "baseNow": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+    "now": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "bala.kumar",
+        "body": "**Suggestion** (non-blocking)\n\nCould we log each relayed tunnel in debug output? A relay leaves no trace today, so \"why wasn't this download checked?\" can't be answered from a job's logs.\n\n```suggestion:-0+0\n\tcase tunnelRelay:\n\t\tdbg.Debugf(\"dependency firewall proxy: relaying the tunnel to %s without checking it\", authority)\n```"
+      },
+      {
+        "reviewer": false,
+        "name": "ryaanwells",
+        "body": "Done in 644611fec. `relay` logs \"relaying the tunnel to X without checking it\", and a tunnel relayed because its server spoke first says so in the same line."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it; the author said it was done, and the line didn't change"
+  },
+  {
+    "name": "cli!4715/49321d63",
+    "project": "gitlab-org/cli",
+    "iid": "4715",
+    "reviewer": "bala.kumar",
+    "path": "internal/dependencyfirewall/proxy/tunnel.go",
+    "side": "new",
+    "lineThen": 88,
+    "lineAtNow": false,
+    "baseThen": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+    "reviewed": "8765ca8a11d1950b0f2d0571e662ac0b506ebfdb",
+    "baseNow": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+    "now": "52196a343f9a047a73f102adb7ae7ef97708c9da",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "bala.kumar",
+        "body": "**Suggestion** (non-blocking)\n\nCould `startsWithMethod` read on until the method ends? It only looks at the bytes already buffered, so a request line that arrives in two writes (`GE`, then `T /pkg.tgz ...`) has no space yet and the tunnel is relayed unchecked. No package manager I know splits its first write this way, so fine as-is if you'd rather keep it simple.\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\nOn [`8765ca8a`](https://gitlab.com/gitlab-org/cli/-/commit/8765ca8a11d1950b0f2d0571e662ac0b506ebfdb), with a Blocked checker: one write gives 403 and one verdict; `GE`, 50 ms, then the rest gives 200 with the upstream body and no verdict. With the change below both give 403:\n\n```diff\n--- a/internal/dependencyfirewall/proxy/tunnel.go\n+++ b/internal/dependencyfirewall/proxy/tunnel.go\n@@ -88,21 +88,24 @@\n-\thead, _ := br.Peek(br.Buffered())\n-\tif bytes.HasPrefix(head, []byte(\"PRI \")) || !startsWithMethod(head) {\n+\tif !startsWithMethod(br) {\n \t\treturn tunnelRelay, true\n \t}\n \treturn tunnelHTTP, true\n }\n \n-// startsWithMethod reports whether b starts with an HTTP/1.x request method,\n-// such as \"GET \", in the uppercase form clients send.\n-func startsWithMethod(b []byte) bool {\n-\tmethod, _, ok := bytes.Cut(b, []byte(\" \"))\n-\tif !ok || len(method) == 0 || len(method) > 16 {\n-\t\treturn false\n-\t}\n-\tfor _, c := range method {\n-\t\tif c < 'A' || c > 'Z' {\n+// startsWithMethod reports whether br starts with an HTTP/1.x request method,\n+// such as \"GET \", in the uppercase form clients send. It reads on until the\n+// method ends, so a request line split across writes is still recognized.\n+func startsWithMethod(br *bufio.Reader) bool {\n+\tfor n := 1; n <= 17; n++ {\n+\t\thead, err := br.Peek(n)\n+\t\tif err != nil {\n+\t\t\treturn false\n+\t\t}\n+\t\tswitch c := head[n-1]; {\n+\t\tcase c == ' ':\n+\t\t\treturn n > 1 && string(head) != \"PRI \" // the HTTP/2 preface\n+\t\tcase c < 'A' || c > 'Z':\n \t\t\treturn false\n \t\t}\n \t}\n-\treturn true\n+\treturn false\n }\n```\n\n</details>"
+      },
+      {
+        "reviewer": false,
+        "name": "ryaanwells",
+        "body": "Done in 644611fec, with your `startsWithMethod`. It also covers the HTTP/2 preface, so the separate `PRI ` check is gone. `TestTunnelChecksARequestLineSplitAcrossWrites` sends `GE` and then the rest, and fails on 8765ca8a."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "cli!4716/7501345c",
+    "project": "gitlab-org/cli",
+    "iid": "4716",
+    "reviewer": "bala.kumar",
+    "path": "internal/dependencyfirewall/session/wrappers.go",
+    "side": "new",
+    "lineThen": 135,
+    "lineAtNow": false,
+    "baseThen": "644611fecef6a46314b96d2d1cc3e5c72a9aaba0",
+    "reviewed": "f0909a8f052d4691983b5edbf16fbc6d51839d9b",
+    "baseNow": "1dd57b53cd767636e92d29adfe85df9b1e5ab92a",
+    "now": "76aee8c45b34093ab21437eb1e0d65388b7775fc",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "bala.kumar",
+        "body": "**Suggestion** (non-blocking)\n\nCould this message name the firewall's wrapper? The wrappers exist for tools the image doesn't have, so `command -v uv` now succeeds without uv. A script that installs a tool only when it's missing skips the install and then fails with `uv: command not found`, with nothing pointing to the firewall.\n\n```suggestion:-0+0\necho \"%[1]s: command not found (looked up by the Dependency Firewall wrapper $0)\" >&2\n```\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\nIn `ruby:3.3` after the `eval`, `command -v` finds `poetry`, `uv`, `dotnet`, `twine` and `pipenv`, all in `package-manager-wrappers`. Then:\n\n```shell\ncommand -v uv >/dev/null || echo \"would install uv\"   # prints nothing\nuv --version                                           # uv: command not found, exit 127\n```\n\nThe job fails rather than running unchecked, so this is about finding the cause. I ran the generated wrapper with this line changed: it prints the wrapper's path and still exits 127. `TestWrapperFailsWhenTheCommandIsMissing` asserts the old text and needs the same change.\n\n</details>"
+      },
+      {
+        "reviewer": false,
+        "name": "ryaanwells",
+        "body": "Taken as suggested in ceab59b2a. `TestWrapperFailsWhenTheCommandIsMissing` now asserts the wrapper's path in the message."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "cli!4439/7d359632",
+    "project": "gitlab-org/cli",
+    "iid": "4439",
+    "reviewer": "ahmed.hemdan",
+    "path": "internal/commands/update/check_update.go",
+    "side": "new",
+    "lineThen": 190,
+    "lineAtNow": false,
+    "baseThen": "2a18e6b1091db99055ea5cd3c638bd481445a407",
+    "reviewed": "5d4624f14aa21e86b86ad2ac43055afa8ecfc76f",
+    "baseNow": "2a18e6b1091db99055ea5cd3c638bd481445a407",
+    "now": "13d237a8adc9afccd6bae783d7de0172675446e4",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "ahmed.hemdan",
+        "body": "**nitpick**: This only uses `opts.installMethodDetector`.\n\nMaybe take just the detector, as the [project rulebook](https://gitlab.com/gitlab-org/cli/-/blob/5d4624f14aa21e86b86ad2ac43055afa8ecfc76f/.gitlab/duo/mr-review-instructions.yaml#L133-137) asks for signatures that \"accept only the values they actually use\"?\n\n```suggestion:-0+0\nfunc checkLatestRelease(f cmdutils.Factory, silentSuccess bool, detectInstallMethod func() InstallMethod) error {\n```\n\nAlso in **line 168**."
+      },
+      {
+        "reviewer": false,
+        "name": "jay_mccure",
+        "body": ":thumbsup: `checkLatestRelease` now takes only the detector."
+      }
+    ],
+    "label": "addressed",
+    "signal": "jay_mccure resolved it and the reviewer approved, and a push changed its line"
+  },
+  {
+    "name": "cli!4562/9049a75c",
+    "project": "gitlab-org/cli",
+    "iid": "4562",
+    "reviewer": "mkhalifa3",
+    "path": "internal/commands/auth/docker/artifact_central.go",
+    "side": "new",
+    "lineThen": 198,
+    "lineAtNow": false,
+    "baseThen": "0532878fbace9d0c89582a31f7b6954a574831bd",
+    "reviewed": "84c99ca6ed5f55b50f8fff20450220e3abd189b4",
+    "baseNow": "1f2de4fd59dc08e61bb48eaa606c871384b97787",
+    "now": "6660b587ece70be01e50a532e6f1c791ddaec177",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "mkhalifa3",
+        "body": "question: should the helper warn when it drops an attributed token for an unattributed exchange?\n\nOutside strict mode, an attributed token (env or cached) with under `FreshTokenMargin` (10 minutes) left is skipped (`withinReuseMargin`), and `Get` exchanges a fresh token that carries no build attribution. The only trace is `dbg.Debugf`, so a job loses attribution without any message.\n\nThe login-side warning in `login/docker.go:101` covers only a login with `--duration` set to 10 minutes or less. It does not cover:\n- a short-lived `ARTIFACT_CENTRAL_TOKEN` exported by the template (the login never sees its lifetime);\n- a job whose timeout is 10 minutes or less, since the default `--duration` is the job timeout and `durationChanged` is false.\n\nDocker forwards the helper's stderr (see the comment in `Helper.Get`), so one `LogErrorf` here when an attributed token is skipped for this reason would make the downgrade visible. Is silent the intended behaviour outside strict mode?"
+      },
+      {
+        "reviewer": false,
+        "name": "10io",
+        "body": "note: Fixed in 84c99ca6e: No, silent was not intended. Outside strict mode the helper now prints one stderr warning when it skips an attributed token (env or cached) because it expires within `FreshTokenMargin` and the fresh exchange succeeds. The warning says the pull or push uses a token without build attribution and that `ARTIFACT_CENTRAL_REQUIRE_BUILD_ATTRIBUTION=true` makes the helper reuse it. It stays quiet for an unattributed skipped token, a failed exchange (the skipped token is used), strict mode, and when nothing was skipped. The operator made the call.\n\n_🤖 AI-generated comment, verified by the operator._"
+      }
+    ],
+    "label": "addressed",
+    "signal": "10io resolved it and the reviewer approved, and a push changed its line"
+  },
+  {
+    "name": "cli!4581/26331741",
+    "project": "gitlab-org/cli",
+    "iid": "4581",
+    "reviewer": "mkhalifa3",
+    "path": "internal/commands/artifactregistry/login/login.go",
+    "side": "new",
+    "lineThen": 793,
+    "lineAtNow": false,
+    "baseThen": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+    "reviewed": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+    "baseNow": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+    "now": "d8419f5e34bc0e4ae85853dd36c59aeef14eb522",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "mkhalifa3",
+        "body": "nitpick: this flag rule runs after the platform and `PATH` checks\n\nThe comment at `login.go:763` says the platform and `PATH` checks run last so a bad flag is reported first. This new `--duration` check sits below `o.supportedOS()` and `dockercredhelper.Locate()`, so on an unsupported platform or with `glab` off `PATH`, a bad `--duration` shows the platform error instead of the `FlagError`.\n\nFix: move `login.go:787-800` above `o.supportedOS()`."
+      },
+      {
+        "reviewer": false,
+        "name": "10io",
+        "body": "note: Fixed in 08545c661: the `--duration` check now runs right after the attribution rejection and before `o.supportedOS()` and the `PATH` lookup, so a bad flag shows the `FlagError` first. A new test builds an `options` whose platform check fails and asserts the duration error wins.\n\n_🤖 AI-generated comment, verified by the operator._"
+      }
+    ],
+    "label": "addressed",
+    "signal": "10io resolved it and the reviewer approved, and a push changed its line"
+  },
+  {
+    "name": "lsp!5253/d769e565",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5253",
+    "reviewer": "viktomas",
+    "path": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+    "side": "new",
+    "lineThen": 66,
+    "lineAtNow": false,
+    "baseThen": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+    "reviewed": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+    "baseNow": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+    "now": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "viktomas",
+        "body": ":robot: AI-generated\n\n**[P3] `sh -c` inside quoted text counts as a glab command**\n\n`shellCommandWords` blanks quoted text first, because it is \"an argument, never a command\", but `inlineShellScripts(script)` runs on the raw script, so a `sh -c '…'` inside quotes still counts. `git commit -m \"docs: use bash -c 'glab api' in CI\"` and `echo \"run sh -c 'glab mr list'\"` both make `commandRunsGlab` return true. Once part 3 lands, those commands (and the repository's commit hooks) get the session's `GITLAB_TOKEN`. Could the pattern skip matches that start inside a quoted span?"
+      },
+      {
+        "reviewer": false,
+        "name": "thomas-schmidt",
+        "body": "Right: the `sh -c` pattern also ran on quoted text. Fixed the cause in d8de1a4d2: detection now tokenizes the command (`shell-quote`, which the CLI already uses), so quoted text is always one argument. Both your examples have tests that fail without the fix.\n\nAn idea for a follow-up, curious what you think: instead of guessing glab commands from the text, a small `glab` shim first on `PATH` could add the session's credentials only when glab actually runs. No detection gaps (scripts, `make`, `xargs`), and other commands never see the token. The main open question is how the shim gets the token, for example a private file the CLI keeps up to date. If it sounds worth it, I'll open an issue after this stack."
+      }
+    ],
+    "label": "not-addressed",
+    "signal": "The reviewer wrote after a push: \":robot: AI-generated\n\n**[Non-blocking] Shim follow-up: yes, open the issue before part 3 merges**\n\nThanks, the tokenizer handles both examples. On the shim: yes\""
+  },
+  {
+    "name": "lsp!5092/8bb296d7",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5092",
+    "reviewer": "mltheuser.gitlab",
+    "path": "packages/core/hooks/src/node/hook_service.test.ts",
+    "side": "new",
+    "lineThen": 748,
+    "lineAtNow": false,
+    "baseThen": "50e3ac5cb8a0d54c4266169ea15da1231d640440",
+    "reviewed": "bb7de79a3dd25ccc9f29500c6d5a071607c994f4",
+    "baseNow": "50e3ac5cb8a0d54c4266169ea15da1231d640440",
+    "now": "73c3a5a6fb0f05a21271f376247e528a64b06f9e",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "mltheuser.gitlab",
+        "body": "non-blocking: I think we can trim the test setup without losing coverage. We're adding about 3.2 lines of tests per line of production code.\n\nI'd put the exit 1, timeout, wrong event and invalid decision cases in one `it.each` table since they all expect a plain `allow`. I'd also reuse `withTwoHooks` for the silent hook followed by a block instead of setting up a second two-hook config."
+      }
+    ],
+    "label": "unknown",
+    "signal": "unresolved"
+  },
+  {
+    "name": "lsp!5194/5925dba9",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5194",
+    "reviewer": "ametke-jimenez",
+    "path": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+    "side": "new",
+    "lineThen": 126,
+    "lineAtNow": true,
+    "baseThen": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+    "reviewed": "ff97a376ba7037a97314b6daa18034e724f73c7e",
+    "baseNow": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+    "now": "16a9079ea52e07afd64e0efcc5121c3de680ff96",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "ametke-jimenez",
+        "body": "**nit:** An absolute path into the own workspace that escapes through a symlink is refused with the must-be-relative text, not the outside-workspace text the MR description promises, and no test covers the case.\n\n**suggested fix:** Either correct the MR description and add an absolute-path variant of the escaping-symlink `list_dir` test that pins the must-be-relative text, or, if the outside-workspace text is intended, route a request that is lexically inside the own folder but whose realpath leaves every folder through `#locateInWorkspace` so `assertAccessibleFile` words the refusal."
+      },
+      {
+        "reviewer": false,
+        "name": "viktomas",
+        "body": ":robot: AI-generated\n\nYou're right. The realpath leaves every folder, so the boundary checks the global trusted directories and `list_dir` answers with the must-be-relative text, the same text it gave every absolute path before this MR. I kept that behaviour and pinned it with a `list_dir` test in `16a9079ea`. The MR description will be corrected to: \"An absolute path into its own workspace that is denylisted gets the denylist text; one that escapes through a symlink resolves outside every folder and keeps the must-be-relative text.\""
+      }
+    ],
+    "label": "unknown",
+    "signal": "resolved by viktomas without the reviewer's approval"
+  },
+  {
+    "name": "lsp!5198/ff8b805a",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5198",
+    "reviewer": "mltheuser.gitlab",
+    "path": "packages/cli/app/src/session_capsule/session_capsule_service.ts",
+    "side": "new",
+    "lineThen": 88,
+    "lineAtNow": false,
+    "baseThen": "1427c6796591f3787bbbd457e7159f5a0bc5d087",
+    "reviewed": "d5974075d47875cab370e5f1370f24e24c77c58c",
+    "baseNow": "1427c6796591f3787bbbd457e7159f5a0bc5d087",
+    "now": "cf029ad0f3ea04c84197d91649236cb00335690b",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "mltheuser.gitlab",
+        "body": "nit: I'd log that the comparison is disabled, not that the next capture will be stored. An empty build still returns before we get to the store. I'd also qualify the new sentence in ARCHITECTURE.md: we skip when the captured state matches a clean restore. Even with no agent edits, different Git diff settings can produce a different patch and trigger an upload."
+      },
+      {
+        "reviewer": false,
+        "name": "ohoral",
+        "body": "Done in 25d8ae6c8: the debug line now says that no capture of this run is compared with the restored state, and the architecture note says the skip needs a matching patch, so other Git diff settings can still store a capsule."
+      }
+    ],
+    "label": "unknown",
+    "signal": "unresolved"
+  },
+  {
+    "name": "lsp!5255/6c647a8a",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5255",
+    "reviewer": "viktomas",
+    "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+    "side": "new",
+    "lineThen": 669,
+    "lineAtNow": false,
+    "baseThen": "5adc2cf44b01c6a47417f347e6a5e6cbdb4cf8e9",
+    "reviewed": "b226f5e0392970f68d5e266d3367beea57b538c0",
+    "baseNow": "6dfe194e2be9312978d26a91e7d6d9c76202fafa",
+    "now": "9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "viktomas",
+        "body": ":robot: AI-generated\n\n**[P3] Pick the preferred capabilities at the call site instead of a `forNewSession` flag**\n\n`#getServerDefault` takes `{ forNewSession }` only so its one new-session caller can turn on the glab preference. Working out `preferred` at that call site and passing it in (`#getServerDefault(ctx, preferred)`, defaulting to `[]`) drops the option bag and makes \"a resumed session never asks for the glab flow\" hold by construction, not by a flag the resume path has to remember to leave off."
+      },
+      {
+        "reviewer": false,
+        "name": "thomas-schmidt",
+        "body": "Done in e70204bc4: the new-session path works out `preferred` and passes it to `#getServerDefault(ctx, preferred)`; the resume path passes nothing."
+      }
+    ],
+    "label": "addressed",
+    "signal": "thomas-schmidt resolved it and the reviewer approved, and a push changed its line"
+  },
+  {
+    "name": "lsp!5238/bec6e1b9",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5238",
+    "reviewer": "viktomas",
+    "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+    "side": "new",
+    "lineThen": 323,
+    "lineAtNow": false,
+    "baseThen": "75be91b571ace050717b23fc889d8d1a5e4c1e22",
+    "reviewed": "87b244f9a5d287f869e6af1c84ef6235d6f20eb6",
+    "baseNow": "75be91b571ace050717b23fc889d8d1a5e4c1e22",
+    "now": "a92176d2b305613683de2a2724865864cc244a66",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "viktomas",
+        "body": ":robot: AI-generated\n\n**[P3] Could `#planUpdate` return the action instead of `changed` + `decision`?**\n\nThis loop rebuilds each approval-gate case from three values: `existing`, `changed` and `decision`. `changed` is `false` both for a new session and for an unchanged one, and an undefined `decision` means \"no gate\". An unchanged, approved server gets both an `applyConfig` and a `start()`. I traced every case against the old `#doReloadAllServers`, and they all match. But the next change here will be hard to check, and a mistake could connect a server without approval. Could `#planUpdate` return a tagged action, such as `refresh | start | reconfigure | awaitApproval | reject`? Then this loop becomes a `switch` with one branch per case. The `connections` array would also stop holding refresh-only `applyConfig` calls."
+      },
+      {
+        "reviewer": false,
+        "name": "mltheuser.gitlab",
+        "body": "Good suggestion! In a92176d2b, `#planUpdate` now returns the five actions you proposed plus `invalid` for configuration errors. Only `start` and `reconfigure` can open a connection or add to `connections`. A synchronous `refreshConfig` picks up timeouts and tool approvals without reconnecting, and refuses a changed server identity. I also added a test that a pending server starts with the latest timeout when it gets approved."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "lsp!5195/9de181a3",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5195",
+    "reviewer": "dbernardi",
+    "path": "packages/core/config/src/config_service.test.ts",
+    "side": "new",
+    "lineThen": 64,
+    "lineAtNow": false,
+    "baseThen": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6",
+    "reviewed": "668398649760488bb6d366b56281ec2b4b3c5ed1",
+    "baseNow": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6",
+    "now": "7412a529a558ef9bc988992c5b95eb0ee95b31c8",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "dbernardi",
+        "body": "**nit:** the name says the setting is stored, but the only assertion is on `baseUrl`, so this really checks that an unknown key doesn't break the merge. Maybe rename it to something like `ignores the retired knowledgeGraph setting from older clients without affecting other keys`, or add `expect(service.get('knowledgeGraph' as never)).toEqual({ binaryPath: '/usr/bin/gkg' })` if storing it is the point."
+      },
+      {
+        "reviewer": false,
+        "name": "james.casey",
+        "body": "Good catch, the name claimed more than the test checks. I renamed it in 7412a529a5 to `still merges other keys when an older client sends the retired knowledgeGraph setting`. That matches its only assertion (`baseUrl` still merges). I did not add a `knowledgeGraph as never` assertion. Storing the key is a lodash `mergeWith` side effect, not behaviour we want, and pinning it would mean casting around a key the type no longer has. `config_service.test.ts` passes locally, and so does the `@gitlab-org/config` typecheck. Resolving."
+      }
+    ],
+    "label": "addressed",
+    "signal": "james.casey resolved it and the reviewer approved, and a push changed its line"
+  },
+  {
+    "name": "lsp!5181/bec844db",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5181",
+    "reviewer": "viktomas",
+    "path": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+    "side": "new",
+    "lineThen": 23,
+    "lineAtNow": false,
+    "baseThen": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+    "reviewed": "2478949310c4e9c80b516b9079a6b63610b870aa",
+    "baseNow": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+    "now": "2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "viktomas",
+        "body": ":robot: AI-generated\n\n**Question: does a 5 s window group enough events to give the promised reduction?**\n\nThe timer starts at the first queued event and sends 5 s later, so one request only carries events that arrive within 5 s of each other. gitlab-org/gitlab#646912 measured a SAST false-positive session at about 37 counted requests over about 3 minutes. That puts its ~10.5 telemetry events roughly 17 s apart on average. Unless tool events cluster (parallel tool calls in one turn, or several tools in one coalesced checkpoint), most of them still go out one per request. The issue's \"about 11 requests to 1–2\" needs the whole session in one or two batches.\n\nWould sending on `finish_duo_workflow_execution` plus a longer interval (say 60 s) work better? The exit flush in `ExitHandler` already covers the CI case, so a longer interval loses nothing when the process exits normally. I don't have per-event timestamps, so if you've seen the events cluster tightly in practice, 5 s may be fine."
+      },
+      {
+        "reviewer": false,
+        "name": "igor.drozdov",
+        "body": "Good question, and you're right: 5 s doesn't group enough. I checked it against real traffic. I replayed the Duo CLI `track_event` requests from the GitLab.com Rails logs through this batching logic: about 4,100 sessions from a normal morning, and about 1,300 `sast_fp_detection/v1` sessions from the 2026-12-10 burst. Requests saved compared with one per event:\n\n| Flow | Events per session | Median gap | 5 s | 15 s | 30 s | 60 s | One batch per session |\n|---|---|---|---|---|---|---|---|\n| All flows | 18.6 | 1.7 s | 59% | 75% | 83% | 89% | 94% |\n| `code_review/v1` | 19.2 | 1.2 s | 64% | 80% | 86% | 91% | 95% |\n| `sast_fp_detection/v1` | 8.7 | 13.3 s | 28% | 41% | 50% | 62% | 89% |\n\nCode review tool calls do come in quick runs, but SAST behaves the way you estimated: at 5 s it still sent about 6 requests out of 9.\n\nI raised the interval to 60 s in cf74c3ceb. In the CLI the exit flush already covers a normal exit and SIGTERM, so the longer interval only bounds how late events arrive from the Language Server and how much a SIGKILL or crash loses. Sending on `finish_duo_workflow_execution` wouldn't add much on top, since the process exits right after it and flushes then. I updated the MR description with the full table and corrected the \"11 to 1-2\" claim."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "lsp!5177/318c8567",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5177",
+    "reviewer": "alexandergolubev",
+    "path": "packages/cli/app/src/utils/terminal_handover.ts",
+    "side": "new",
+    "lineThen": 30,
+    "lineAtNow": false,
+    "baseThen": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+    "reviewed": "c5f84a151d9f77d73fa6a706775c81198a0131cc",
+    "baseNow": "bd2824f7def1d23bca5a6852ec1280ace26c801c",
+    "now": "e04e3f4b26b89c9f421f44c30b849fbfdd45c646",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "alexandergolubev",
+        "body": "**suggestion (non-blocking):** Function names read better as short verbs: `howTheChildEnded` → `getChildExitResult`, and `signalsSentWhileTheChildRanAreHandled` → `processPendingSignals`."
+      },
+      {
+        "reviewer": false,
+        "name": "mltheuser.gitlab",
+        "body": "Done in 0246a69f3, took both names as suggested. The push reset your approval, so could you approve again? Nothing else changed."
+      }
+    ],
+    "label": "addressed",
+    "signal": "mltheuser.gitlab resolved it and the reviewer approved, and a push changed its line"
+  },
+  {
+    "name": "lsp!5214/f9b3083d",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5214",
+    "reviewer": "mltheuser.gitlab",
+    "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+    "side": "new",
+    "lineThen": 514,
+    "lineAtNow": false,
+    "baseThen": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+    "reviewed": "8a61644c2666ef9b94a4350616c26d1fc30e6644",
+    "baseNow": "ea87997618109629fcb9efa9a21b10854019ca9f",
+    "now": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "mltheuser.gitlab",
+        "body": "non-blocking: I'd keep the latest delegation per agent rather than a list of every opening. Each pending tool update with a component name but no sub-session now scans all past delegations and allocates an array, even for a top-level call with no match.\n\nCould we keep the previous Map lookup and rebuild it from the retained log only when the replaced tail actually removes a delegation opening? That puts the history scan on the uncommon path instead of every streamed update."
+      },
+      {
+        "reviewer": false,
+        "name": "andrei.zubov",
+        "body": "Done in 8f3daf222: the lookup is a `Map` of the latest delegation per agent again, with no scan or allocation per update. When a replaced tail removes an opening, the map is rebuilt from the kept list of openings, not from the log, so that path costs one pass over the delegations and never reads history."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "lsp!5238/76ee9f62",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5238",
+    "reviewer": "viktomas",
+    "path": "packages/cli/tui_opentui/src/dialogs/mcp_panel.tsx",
+    "side": "new",
+    "lineThen": 97,
+    "lineAtNow": false,
+    "baseThen": "88a069598136cb3b4dd96e12f34e1c937a206832",
+    "reviewed": "91f982add3e45451270db3dccb93950f6b545ea0",
+    "baseNow": "75be91b571ace050717b23fc889d8d1a5e4c1e22",
+    "now": "a92176d2b305613683de2a2724865864cc244a66",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "viktomas",
+        "body": ":robot: AI-generated\n\n**[P3] A reload also blocks the server details**\n\nDuring a reload, Enter is disabled on every row, server rows included. `reloadAllServers` waits for each new or changed approved server to connect, and a server that never finishes the handshake holds it until the SDK's 60s initialize timeout. So right after adding a server in the editor, users can't open the details of any server for up to a minute. That's the moment they most want to see what's happening. Only the config-file rows need blocking to prevent overlapping edits. Changing this check alone isn't enough: the config-file `onSelectItem` promise stays pending through the reload, and `useOneRunAtATime` makes server Enter wait for it. Would you consider starting the reload without awaiting it in `onSelectItem` and disabling only the file rows? Or is blocking details deliberate?"
+      },
+      {
+        "reviewer": false,
+        "name": "mltheuser.gitlab",
+        "body": "Good catch! I took this a step further and separated applying configuration from establishing connections in the MCP manager. Users can now inspect servers and even correct configuration mistakes while servers are connecting. Only superseded connection attempts are cancelled. Added an e2e scenario and a GIF demonstrating this."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "lsp!5214/5622d660",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5214",
+    "reviewer": "mltheuser.gitlab",
+    "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+    "side": "new",
+    "lineThen": 93,
+    "lineAtNow": false,
+    "baseThen": "4ae12843a35373e9159de26ba0510bcee7fa16ea",
+    "reviewed": "bd6b627a41ccca2bcbae8fb97a523203d277d752",
+    "baseNow": "ea87997618109629fcb9efa9a21b10854019ca9f",
+    "now": "6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "mltheuser.gitlab",
+        "body": "non-blocking: I'd trim the tests before adding more. I count 572 test lines for 253 production lines added, with 320 in this block alone. I'd aim for 1.5:1 or less and keep the rollback and invalid checkpoint recovery cases.\n\nCould we reuse `chatLogMessage`, `chatLogToolRequest` and `chatLogToolResult` from `@gitlab-lsp/workflow-api/test_utils`? I'd also exercise the settled result with a fresh ID in the long-history benchmark instead of spying on global `JSON.stringify` in two tests. The spy stops detecting the scan if we ever change how we compare args."
+      },
+      {
+        "reviewer": false,
+        "name": "andrei.zubov",
+        "body": "Done in 47f77e3d8: the block uses `chatLogMessage`, `chatLogToolRequest` and `chatLogToolResult`, and both `JSON.stringify` spy tests are gone. The benchmark covers that case instead: its history is an approval, 1,000 unrelated requests and a result with a fresh id. The block went from 320 to 173 lines and the MR from 572 to 419 test lines for 260 production lines, so 1.6:1 rather than 1.5:1. Rollback and invalid-checkpoint recovery are kept."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "lsp!5198/24e9209c",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5198",
+    "reviewer": "mltheuser.gitlab",
+    "path": "packages/cli/app/src/session_capsule/restored_capsule_state.ts",
+    "side": "new",
+    "lineThen": 59,
+    "lineAtNow": false,
+    "baseThen": "1427c6796591f3787bbbd457e7159f5a0bc5d087",
+    "reviewed": "816929957088c3672ca1469a64939476eee9fcd8",
+    "baseNow": "1427c6796591f3787bbbd457e7159f5a0bc5d087",
+    "now": "cf029ad0f3ea04c84197d91649236cb00335690b",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "mltheuser.gitlab",
+        "body": "blocking: I reproduced a deleted branch coming back on the next resume. The capsule contains `feature` (HEAD) and `topic`. The receiving checkout already has `topic` at the same SHA. After restore, I ran `git branch -d topic` and captured. On main, the next fresh clone gets only `feature` from the capsule. On this branch, capture returns `unchanged` and the next restore recreates `topic`.\n\nThe manifest omits both unchanged and deleted branches, so falling back to the baseline can't tell them apart. I'd compare the restored refs against the actual local refs `CapsuleBuilder` already reads before filtering for moved branches. We could then make this decision before building the bundle and tar, too."
+      },
+      {
+        "reviewer": false,
+        "name": "ohoral",
+        "body": "Thanks, good catch. Fixed in d5974075d: the comparison now uses the real local branches, which `CapsuleBuilder` already reads and now exposes on the built capsule. A restored branch has to be there at its commit; a deleted one is missing, so the capsule is stored. Your setup is a test now (`topic` present in the receiver before the restore, deleted after it), and I also ran it on GitLab.com: the deleting run stored a second capsule whose manifest lists `main` only, and a fresh clone resumed afterwards has no `topic`.\n\nI kept the decision in `SessionCapsuleService`, after the build. The bundle and tar of a no-op run are built in a temp directory and removed right after; moving the check before them would make the builder know about restores, so I would rather do that as a follow-up if the cost shows up."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it; the author said it was done, and the line didn't change"
+  },
+  {
+    "name": "lsp!5253/d5f8ad28",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5253",
+    "reviewer": "viktomas",
+    "path": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+    "side": "new",
+    "lineThen": 188,
+    "lineAtNow": false,
+    "baseThen": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+    "reviewed": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+    "baseNow": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+    "now": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "viktomas",
+        "body": ":robot: AI-generated\n\n**[P3] glab detection runs twice per command, and `commandRunsGlab` goes public for it**\n\n`sessionEnvForCommand` on line 186 already runs `commandRunsGlab` and returns `undefined` exactly when the command doesn't run glab, so this second call parses the same script again. It's also why `commandRunsGlab` is now exported from the package's `index.ts`, though nothing outside the package imports it in any of the three MRs. Checking the result you already have would drop both:\n\n```suggestion\n    if (sessionEnv) {\n```"
+      },
+      {
+        "reviewer": false,
+        "name": "thomas-schmidt",
+        "body": "Done in d8de1a4d2: `run_command_as_process` reads the decision from the session environment it already has, and `commandRunsGlab` is no longer exported."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "lsp!5253/de131304",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5253",
+    "reviewer": "viktomas",
+    "path": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+    "side": "new",
+    "lineThen": 240,
+    "lineAtNow": false,
+    "baseThen": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+    "reviewed": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+    "baseNow": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+    "now": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "viktomas",
+        "body": ":robot: AI-generated\n\n**[P3] Extraction options and platforms that no caller uses**\n\nAcross the stack (checked on the part 3 branch), the sync `extractEmbeddedBinary` is only called for rg off Windows and for the Linux seccomp helper, never with options, so its new Windows support, the `options` parameter and its two Windows tests cover nothing. The only `extractEmbeddedBinaryAsync` caller always passes `gzip: true, persistent: true`, so the `PassThrough` branch and the \"copies an uncompressed source\" test are unused too, and nothing imports `resolveExtractionRoot` from the package index anymore. Dropping these leaves one shape per function: sync for small runtime binaries, async for a large compressed one kept on disk."
+      },
+      {
+        "reviewer": false,
+        "name": "thomas-schmidt",
+        "body": "Agreed, removed in 2e43210e7. The sync extraction is POSIX only without options again, the async one always takes a gzip-compressed binary and keeps it on disk, and `resolveExtractionRoot` is no longer exported. One shape per function, as you said."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "gitlab!282158/7452851c",
+    "project": "gitlab-org/gitlab",
+    "iid": "282158",
+    "reviewer": "pburdette",
+    "path": "app/assets/javascripts/vue_merge_request_widget/components/pipeline/mr_widget_pipeline_graphql.vue",
+    "side": "new",
+    "lineThen": 19,
+    "lineAtNow": true,
+    "baseThen": "fbab490b40c54644c05d9732192b6c3570030400",
+    "reviewed": "14dc6b958bfd233d7fa4d74254b34ff1afdbc6c7",
+    "baseNow": "fbab490b40c54644c05d9732192b6c3570030400",
+    "now": "53f5549b9cf2e5dc86bcb3a1bba2f9aa11dc8810",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "pburdette",
+        "body": "Question: Why are these not in `import { PIPELINE_CREATION_STATUSES } from '~/ci/constants';`"
+      },
+      {
+        "reviewer": false,
+        "name": "mrincon",
+        "body": "They are not the same thing as `PIPELINE_CREATION_STATUSES`, so I left them here. `PIPELINE_CREATION_STATUSES` is the status of one creation request, as the backend reports it. `IDLE`, `CREATING` and `CREATED` describe what this row shows, and nothing else uses them.\n\nThey also do not map one to one. After the request has `SUCCEEDED`, the row stays `CREATING` until it has loaded the new pipeline, because another refetch can load the older head pipeline first. 🤖\n\n<!-- claude session=d88ec7c9-c34d-4a04-a3dd-ad9e3ea502a8 name=MR widget pipeline row GraphQL posted=2026-12-18T09:59:53Z -->"
+      }
+    ],
+    "label": "explained",
+    "signal": "the reviewer resolved it after the author's answer, and its line never changed"
+  },
+  {
+    "name": "gitlab!262553/fc75cd91",
+    "project": "gitlab-org/gitlab",
+    "iid": "262553",
+    "reviewer": "ankit.panchal",
+    "path": "ee/app/assets/javascripts/admin/data_management_item/components/checksum_info.vue",
+    "side": "new",
+    "lineThen": 103,
+    "lineAtNow": true,
+    "baseThen": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+    "reviewed": "c9ec93e2f2501e72acfb3e621ff8998645009666",
+    "baseNow": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+    "now": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "ankit.panchal",
+        "body": "Thanks @s_murray, hiding the retry line here LGTM. **question (non-blocking):** should a `disabled` record still show its message under the red `Error:` label (L82-89)? wdyt?\n\nWith this MR, an excluded record lands here with a neutral `Disabled` badge, but the message `File is not checksummable - Upload <ID> is excluded from verification` still renders as `Error:` in `gl-text-danger`. The new docs say this is expected and not a failure. Something like `Reason: %{message}` without the danger colour when `isChecksumDisabled` would match the badge. Happy for this to be a follow-up :ping_pong:"
+      },
+      {
+        "reviewer": false,
+        "name": "s_murray",
+        "body": "Thank you @ankit.panchal! Yes, good idea - I'll open a follow-up for this UI tweak :rocket:"
+      }
+    ],
+    "label": "explained",
+    "signal": "s_murray resolved it and the reviewer approved after the author's answer, and its line never changed"
+  },
+  {
+    "name": "gitlab!282158/d4282137",
+    "project": "gitlab-org/gitlab",
+    "iid": "282158",
+    "reviewer": "pburdette",
+    "path": "app/assets/javascripts/vue_merge_request_widget/components/pipeline/mr_widget_pipeline_graphql.vue",
+    "side": "new",
+    "lineThen": 144,
+    "lineAtNow": true,
+    "baseThen": "fbab490b40c54644c05d9732192b6c3570030400",
+    "reviewed": "14dc6b958bfd233d7fa4d74254b34ff1afdbc6c7",
+    "baseNow": "fbab490b40c54644c05d9732192b6c3570030400",
+    "now": "53f5549b9cf2e5dc86bcb3a1bba2f9aa11dc8810",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "pburdette",
+        "body": "No displaying error here either?"
+      },
+      {
+        "reviewer": false,
+        "name": "mrincon",
+        "body": "The error does show, just not from here. When the refetch fails, Apollo also calls the `error()` hook of the query. That hook keeps the pipeline that is already on screen, or shows the error state of the row if nothing has loaded yet.\n\nThe empty `catch` is still needed, because `refetch()` also returns a rejected promise. I checked by removing it: the spec \"when a refetch fails › keeps the loaded pipeline\" then fails with an unhandled rejection. 🤖\n\n<!-- claude session=d88ec7c9-c34d-4a04-a3dd-ad9e3ea502a8 name=MR widget pipeline row GraphQL posted=2026-12-18T09:59:53Z -->"
+      }
+    ],
+    "label": "explained",
+    "signal": "the reviewer resolved it after the author's answer, and its line never changed"
+  },
+  {
+    "name": "gitlab!282158/073e2785",
+    "project": "gitlab-org/gitlab",
+    "iid": "282158",
+    "reviewer": "pburdette",
+    "path": "app/assets/javascripts/vue_merge_request_widget/components/pipeline/mr_widget_pipeline_row.vue",
+    "side": "new",
+    "lineThen": 348,
+    "lineAtNow": true,
+    "baseThen": "fbab490b40c54644c05d9732192b6c3570030400",
+    "reviewed": "14dc6b958bfd233d7fa4d74254b34ff1afdbc6c7",
+    "baseNow": "fbab490b40c54644c05d9732192b6c3570030400",
+    "now": "53f5549b9cf2e5dc86bcb3a1bba2f9aa11dc8810",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "pburdette",
+        "body": "Does this need the explicit `null` check?"
+      },
+      {
+        "reviewer": false,
+        "name": "mrincon",
+        "body": "Yes, it does. GraphQL sends the coverage as a number, and 0% is a real value, so a truthy check would hide \"Test coverage 0.00%\". The REST row can use a truthy check because REST sends the coverage as a string, and \"0.00\" is truthy. 53f5549b9cf2 adds a spec for 0% coverage, so this stays covered. 🤖\n\n<!-- claude session=d88ec7c9-c34d-4a04-a3dd-ad9e3ea502a8 name=MR widget pipeline row GraphQL posted=2026-12-18T09:59:53Z -->"
+      }
+    ],
+    "label": "explained",
+    "signal": "the reviewer resolved it after the author's answer, and its line never changed"
+  },
+  {
+    "name": "gitlab!282158/8774b335",
+    "project": "gitlab-org/gitlab",
+    "iid": "282158",
+    "reviewer": "pburdette",
+    "path": "app/assets/javascripts/vue_merge_request_widget/subscriptions/mr_widget_pipeline_status_updated.subscription.graphql",
+    "side": "new",
+    "lineThen": 14,
+    "lineAtNow": true,
+    "baseThen": "fbab490b40c54644c05d9732192b6c3570030400",
+    "reviewed": "14dc6b958bfd233d7fa4d74254b34ff1afdbc6c7",
+    "baseNow": "fbab490b40c54644c05d9732192b6c3570030400",
+    "now": "53f5549b9cf2e5dc86bcb3a1bba2f9aa11dc8810",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "pburdette",
+        "body": "**Question (non-blocking):** Before the flag rolls out, can `coverage` come from one refetch when the pipeline finishes, instead of from every status event? This is the only `ciPipelineStatusUpdated` subscription that selects it, and `Ci::Pipeline#coverage` loads every latest job of the pipeline (`latest_statuses.filter_map(&:coverage)`).\n\n<details>\n<summary>Why</summary>\n\n- `ciPipelineStatusUpdated` fires on every pipeline status change, and on every stage status change too (`GraphqlTriggers.ci_stage_status_updated` calls `ci_pipeline_status_updated`). Each subscriber runs the query. On a large pipeline with several viewers, that's a full load of the pipeline's jobs per stage transition per viewer.\n- The other status subscriptions (`pipelineSummaryStatusUpdated`, `mrPipelineUpdated`, the pipeline header) leave coverage out. `finishedAt` and the downstream count are already in `pipelineSummaryStatusUpdated`, so coverage is the only new cost.\n- The reply on the earlier thread limited this to viewers with the flag on. Once !278765 removes the flag, every MR viewer pays it.\n\n</details>"
+      },
+      {
+        "reviewer": false,
+        "name": "mrincon",
+        "body": "I would keep `coverage` in the status event, because one fetch when the pipeline finishes is less reliable than it looks. `Ci::BuildFinishedWorker` writes a job's coverage, while `PipelineProcessWorker` updates the status and fires `ciPipelineStatusUpdated`. Nothing orders the two, so the \"finished\" event, or a query sent when it arrives, can run before the last job's coverage is saved. With the field in the event, every later event computes it again, so a late write still reaches the row. That gives a slightly better chance of an up-to-date value.\n\nThe cost you point out is real: each event loads the latest jobs of the pipeline. It drops once https://gitlab.com/gitlab-org/gitlab/-/merge_requests/281127 stops stage events from firing `ciPipelineStatusUpdated`, so that only the pipeline's own status changes send an event. 🤖\n\n<!-- claude session=d88ec7c9-c34d-4a04-a3dd-ad9e3ea502a8 name=MR widget pipeline row GraphQL posted=2026-12-18T09:59:53Z -->"
+      }
+    ],
+    "label": "explained",
+    "signal": "the reviewer resolved it after the author's answer, and its line never changed"
+  },
+  {
+    "name": "gitlab!281804/fd33f98d",
+    "project": "gitlab-org/gitlab",
+    "iid": "281804",
+    "reviewer": "fneill",
+    "path": "doc/user/model_context_protocol/mcp_server_tools_work_items.md",
+    "side": "new",
+    "lineThen": 83,
+    "lineAtNow": false,
+    "baseThen": "3b9bf59ad23c98a9d14f388dac3de42598f98f24",
+    "reviewed": "ae8ba0da9fe01548b00925cea884cc373ed146ec",
+    "baseNow": "e46a09cc72d97b2cc13701f8311187c7a18bdf0c",
+    "now": "7408f013b2c5657dddf28e02ac7804301907e0a2",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "fneill",
+        "body": "```suggestion:-2+0\nquestions, and the software factory state of the work item. `softwareFactory.stages` lists the\nsoftware factory stages that match the current status of the work item, and is empty when the work\nitem is not in the software factory.\n```"
+      }
+    ],
+    "label": "unknown",
+    "signal": "resolved by terrichu without the reviewer's approval"
+  },
+  {
+    "name": "gitlab!280228/edac9be1",
+    "project": "gitlab-org/gitlab",
+    "iid": "280228",
+    "reviewer": "fmccawley",
+    "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+    "side": "new",
+    "lineThen": 821,
+    "lineAtNow": false,
+    "baseThen": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+    "reviewed": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+    "baseNow": "e98fd9d17975039ce0b07c9aa037f590f805a0f7",
+    "now": "299679f284de674b641d98a9a236d3d7fe16fc67",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "fmccawley",
+        "body": "**issue:** The new `it` titles at lines 821, 831 and 837 carry the condition (\"... when the selected parent is closed\"). Could you move each condition into its own `describe('when ...')` with a `beforeEach` that does the setup, so `it` keeps only the checks?\n\n<details><summary>Why</summary>\n\n`doc/development/testing_guide/frontend_testing.md:253-254`:\n\n> When \"when X\" appears inside an `it` block description, extract the condition into its own `describe` block with a `beforeEach` that performs the setup.\n\nFor example, the first one:\n\n```javascript\ndescribe('when the selected parent is closed', () => {\n  beforeEach(() => {\n    createComponent({ parent: closedParent });\n  });\n\n  it('shows a Closed badge in the sidebar', () => {\n    expect(findStateBadges()).toHaveLength(1);\n    expect(findStateBadges().at(0).props()).toMatchObject({\n      workItemState: 'CLOSED',\n      showIcon: false,\n    });\n  });\n});\n```\n\n</details>"
+      },
+      {
+        "reviewer": false,
+        "name": "manishpatel00",
+        "body": "Extracted each condition into its own `describe('when ...')` block with `beforeEach` setup so each `it` block checks only the expected outcome (`6339ae26cc36`)."
+      }
+    ],
+    "label": "unknown",
+    "signal": "resolved by manishpatel00 without the reviewer's approval"
+  },
+  {
+    "name": "gitlab!280228/18c49182",
+    "project": "gitlab-org/gitlab",
+    "iid": "280228",
+    "reviewer": "fmccawley",
+    "path": "spec/frontend/work_items/mock_data.js",
+    "side": "new",
+    "lineThen": 7994,
+    "lineAtNow": false,
+    "baseThen": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+    "reviewed": "6339ae26cc3672bdefb80eb4e6799dc928cd849f",
+    "baseNow": "e98fd9d17975039ce0b07c9aa037f590f805a0f7",
+    "now": "299679f284de674b641d98a9a236d3d7fe16fc67",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "fmccawley",
+        "body": "**issue:** A new-item draft saved in localStorage before this change has a parent without `state`, and `getNewWorkItemSharedCache` (`cache_utils.js:594-605`) puts that parent into the seeded work item unchanged. Now that `WorkItemParentFields` selects `state`, the seeded work item can't be read from the cache. Could you default `state` when restoring the draft parent, and add a spec for a draft without it? This fixture now has `state`, so no spec covers that case.\n\n<details><summary>Why</summary>\n\n- A Jest spec at `9c9e2e07` that seeds the draft through the real `setNewWorkItemCache`: with `state` on the draft parent, `workItemByIidQuery` reads back in full. Without it, the console logs `Missing field 'state' while writing result`, `readQuery` returns `undefined`, and the cache diff reports `Can't find field 'state' on WorkItem:gid://gitlab/WorkItem/618 object`.\n- `spec/frontend/work_items/graphql/cache_utils_spec.js:296-298`: \"A cache read is all-or-nothing, so a seed that misses one field sends the form to the network for an IID that does not exist yet.\"\n- One way to do it, in `getNewWorkItemSharedCache`:\n\n  ```javascript\n  const withState = (parent) => (parent ? { state: null, ...parent } : null);\n  const cachedParent = withState(draftWorkItemCache[WIDGET_TYPE_HIERARCHY]?.parent);\n  const typeSpecificParent = withState(workItemTypeSpecificFeatures[WIDGET_TYPE_HIERARCHY]?.parent);\n  ```\n\n</details>"
+      },
+      {
+        "reviewer": false,
+        "name": "manishpatel00",
+        "body": "Updated `getNewWorkItemSharedCache` in `app/assets/javascripts/work_items/graphql/cache_utils.js` to default `state: null` when restoring a draft parent (`withState`), and added a spec under `setNewWorkItemCache` in `spec/frontend/work_items/graphql/cache_utils_spec.js` covering a localStorage draft parent without `state` (`6339ae26cc36`)."
+      }
+    ],
+    "label": "unknown",
+    "signal": "resolved by manishpatel00 without the reviewer's approval"
+  },
+  {
+    "name": "gitlab!281804/a9aea6ff",
+    "project": "gitlab-org/gitlab",
+    "iid": "281804",
+    "reviewer": "fdegier",
+    "path": "ee/app/models/ai/dap_factory/stage_statuses.rb",
+    "side": "new",
+    "lineThen": 47,
+    "lineAtNow": false,
+    "baseThen": "3b9bf59ad23c98a9d14f388dac3de42598f98f24",
+    "reviewed": "ae8ba0da9fe01548b00925cea884cc373ed146ec",
+    "baseNow": "e46a09cc72d97b2cc13701f8311187c7a18bdf0c",
+    "now": "7408f013b2c5657dddf28e02ac7804301907e0a2",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "fdegier",
+        "body": "**Non-blocking:** with an enabled version, `triage_status` now looks up the project spelling of every enabled stage, not just triage. So the send checks behind `canSend` cost a few more queries.\n\nThe values are the same, so \"no change in behavior\" holds for what it returns. It's the cost: `canSend` runs on the work item page for every open work item that isn't in the factory yet, and that path reaches `triage_status`. With a six-stage version, `triage_status` went from 4 to 9 queries on system statuses, and from 5 to 15 with custom statuses. A `status(key)` reader brings it back to one lookup and leaves `to_h` as it is. Small and behind flags, so your call.\n\n<details><summary>For agents</summary>\n\n**Measured** with `ActiveRecord::QueryRecorder.new { Ai::DapFactory::WorkItemState.new(work_item).triage_status }`, an enabled version with all six stages enabled and a status on each (`To do`, `In progress` x4, `Done`):\n\n| | master (`3b9bf59a`) | this MR | with the diff below |\n|---|---|---|---|\n| system-defined statuses | 4 | 9 | 4 |\n| custom statuses (root group lifecycle) | 5 | 15 | 5 |\n\nThe extra queries are `WorkItems::Statuses::Finder#find_single_status`, one per enabled stage (plus a `custom_statuses.exists?` each with custom statuses).\n\n**Diff** (tested):\n\n```diff\n--- a/ee/app/models/ai/dap_factory/stage_statuses.rb\n+++ b/ee/app/models/ai/dap_factory/stage_statuses.rb\n@@ -22,19 +22,31 @@ def file_validation\n       end\n       strong_memoize_attr :file_validation\n \n-      # @note The version keeps the spelling of publish time, so its names are spelled as the project spells them.\n-      #   The file validator already does that. Empty when the configuration cannot be read.\n       def to_h\n-        return from_enabled_factory if enabled_factory\n-\n-        order(file_stages.reject(&:skipped?).to_h { |stage| [stage.key, stage.status] })\n+        names.keys.index_with { |key| status(key) }\n       end\n       strong_memoize_attr :to_h\n \n+      # @note The version keeps the spelling of publish time, so its names are spelled as the project spells them.\n+      #   The file validator already does that. Nil when the configuration cannot be read.\n+      def status(key)\n+        name = names[key]\n+        return name unless name && enabled_factory\n+\n+        project_status_name(name)\n+      end\n+\n       private\n \n       attr_reader :project\n \n+      def names\n+        return from_enabled_factory if enabled_factory\n+\n+        order(file_stages.reject(&:skipped?).to_h { |stage| [stage.key, stage.status] })\n+      end\n+      strong_memoize_attr :names\n+\n       def from_enabled_factory\n         unless enabled_factory.readable?\n           ::Gitlab::AppJsonLogger.warn(build_structured_payload_labkit(\n@@ -44,11 +56,7 @@ def from_enabled_factory\n           return {}\n         end\n \n-        statuses = enabled_factory.configuration.stages.select(&:enabled?).to_h do |stage|\n-          [stage.key, (project_status_name(stage.status) if stage.status.present?)]\n-        end\n-\n-        order(statuses)\n+        order(enabled_factory.configuration.stages.select(&:enabled?).to_h { |stage| [stage.key, stage.status] })\n       end\n--- a/ee/app/models/ai/dap_factory/work_item_state.rb\n+++ b/ee/app/models/ai/dap_factory/work_item_state.rb\n@@ -96,7 +96,7 @@ def starts_automation_on?(status_name)\n       def triage_status\n-        stage_statuses['triage']\n+        stage_statuses_reader.status('triage')\n       end\n--- a/ee/spec/models/ai/dap_factory/stage_statuses_spec.rb\n+++ b/ee/spec/models/ai/dap_factory/stage_statuses_spec.rb\n@@ -104,6 +104,12 @@ def create_version(definition_status:, stages:)\n         expect(statuses.to_h.keys).not_to include('plan_approved', 'ship')\n       end\n \n+      it 'looks up only the asked stage in the project for #status' do\n+        expect(WorkItems::Statuses::Finder).to receive(:new).once.and_call_original\n+\n+        expect(statuses.status('triage')).to eq('To do')\n+      end\n+\n```\n\n`order` already drops stages without a status, so `from_enabled_factory` no longer needs the `present?` guard. The unreadable-version warning still fires once (`names` is memoized).\n\n**Verify:**\n\n```shell\nbundle exec rspec ee/spec/models/ai/dap_factory/stage_statuses_spec.rb \\\n  ee/spec/models/ai/dap_factory/work_item_state_spec.rb \\\n  ee/spec/requests/api/graphql/project/software_factory_stages_spec.rb \\\n  ee/spec/requests/api/graphql/work_items/software_factory_spec.rb \\\n  ee/spec/services/ai/dap_factory/send_work_item_service_spec.rb \\\n  ee/spec/services/mcp/tools/projects/get_project_tool_spec.rb\nbundle exec rubocop ee/app/models/ai/dap_factory/stage_statuses.rb ee/app/models/ai/dap_factory/work_item_state.rb \\\n  ee/spec/models/ai/dap_factory/stage_statuses_spec.rb\n```\n\nAll green with the diff (the new example fails without it), RuboCop clean.\n\n</details>"
+      }
+    ],
+    "label": "addressed",
+    "signal": "terrichu resolved it and the reviewer approved, and a push changed its line"
+  },
+  {
+    "name": "gitlab!262553/94d5bea8",
+    "project": "gitlab-org/gitlab",
+    "iid": "262553",
+    "reviewer": "imanpalsingh",
+    "path": "doc/administration/geo/replication/datatypes.md",
+    "side": "new",
+    "lineThen": 269,
+    "lineAtNow": false,
+    "baseThen": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+    "reviewed": "7d4cf72f0a685ae0913945251126d79fa949c1b1",
+    "baseNow": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+    "now": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "imanpalsingh",
+        "body": "**nitpick (non-blocking):** The milestone moved to 19.8, so unless this makes the 19.7 cut, should these say \"19.8 and later\" and \"19.7 and earlier\"? Same in `troubleshooting/synchronization_verification.md`."
+      },
+      {
+        "reviewer": false,
+        "name": "s_murray",
+        "body": "Ah yup, both pages now say 19.8 and later, and 19.7 and earlier.  Thanks!"
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "gitlab!280228/82b844b2",
+    "project": "gitlab-org/gitlab",
+    "iid": "280228",
+    "reviewer": "jivanvl",
+    "path": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+    "side": "new",
+    "lineThen": 147,
+    "lineAtNow": false,
+    "baseThen": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+    "reviewed": "519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4",
+    "baseNow": "e98fd9d17975039ce0b07c9aa037f590f805a0f7",
+    "now": "299679f284de674b641d98a9a236d3d7fe16fc67",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "jivanvl",
+        "body": "**Suggestion** \n\n```suggestion:-0+0\n      return this.selectedParent?.title || __('None');\n```\n\nLet's remove namespaced strings from common words whenever possible"
+      },
+      {
+        "reviewer": false,
+        "name": "manishpatel00",
+        "body": "@jivanvl Done in `621157a3fcc3c` — updated both `listboxText` and the `#readonly` fallback in `work_item_parent.vue` to use `__('None')`."
+      }
+    ],
+    "label": "addressed",
+    "signal": "manishpatel00 resolved it and the reviewer approved, and a push changed its line"
+  },
+  {
+    "name": "gitlab!281804/5255ae8b",
+    "project": "gitlab-org/gitlab",
+    "iid": "281804",
+    "reviewer": "fdegier",
+    "path": "ee/app/graphql/queries/mcp/work_items/work_item_edition_features.fragment.graphql",
+    "side": "new",
+    "lineThen": 18,
+    "lineAtNow": false,
+    "baseThen": "3b9bf59ad23c98a9d14f388dac3de42598f98f24",
+    "reviewed": "ae8ba0da9fe01548b00925cea884cc373ed146ec",
+    "baseNow": "e46a09cc72d97b2cc13701f8311187c7a18bdf0c",
+    "now": "7408f013b2c5657dddf28e02ac7804301907e0a2",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "fdegier",
+        "body": "**Blocking:** with these extra fields, `get_work_item` goes over the GraphQL complexity limit when it asks for discussions and related merge requests at 100 per page (252, the limit is 250), so that call now fails.\n\nThe new `agentPlan` fields add 12 points to every `get_work_item` call, and `questions` alone is 5 of them. Dropping it brings the worst case back to 247. `openQuestionsCount` still tells the agent there are open questions, and the discussions facet shows which threads are unresolved. If you'd rather keep `questions`, the room has to come from somewhere else: master is at 240, so the new fields have 10 points between them.\n\nAn existing spec catches this, `spec/services/mcp/tools/work_items/get_work_item_service_spec.rb:326`, but the tier-1 pipeline didn't pick it (the predictive jobs only ran the `get_project` and `graphql_tool` MCP specs), so it would first go red on tier-3 or master.\n\n```suggestion:-0+6\n```\n\n<details><summary>For agents</summary>\n\n**Reproduce** (MR head `ae8ba0da`, same code as `f83f9218`):\n\n```shell\nbundle exec rspec spec/services/mcp/tools/work_items/get_work_item_service_spec.rb:326\n```\n\nfails with `expected false, got true`. The tool's error text is `Query has complexity of 252, which exceeds max complexity of 250`.\n\n**Complexity** of the `get_work_item` operation, from `GraphQL::Analysis.analyze_query(GraphQL::Query.new(GitlabSchema, operation, variables: tool.build_variables), [GraphQL::Analysis::QueryComplexity])` with `notes_first`, `discussions_first` and `related_merge_requests_first` at 100:\n\n| `include` | master fragment | this MR | without `questions` |\n|---|---|---|---|\n| none | 66 | 78 | 73 |\n| notes | 110 | 122 | 117 |\n| discussions | 210 | 222 | 217 |\n| related_merge_requests | 96 | 108 | 103 |\n| notes, related_merge_requests | 140 | 152 | 147 |\n| discussions, related_merge_requests | 240 | **252** | 247 |\n\nCost of each new field in the worst case: `questions { nodes { ... } }` 5, `softwareFactory { inFactory stages }` 4, `generationStatus`, `readinessScoreFeedback` and `openQuestionsCount` 1 each. `get_project` is fine: 8 without a facet, 22 with `work_item_types`, 12 with `software_factory_stages`.\n\n**Fix:**\n\n1. Apply the suggestion: remove the `questions { nodes { noteId discussionId answered } }` block from `ee/app/graphql/queries/mcp/work_items/work_item_edition_features.fragment.graphql`.\n1. Update the EE tool spec:\n\n   ```diff\n   --- a/ee/spec/services/mcp/tools/work_items/get_work_item_tool_spec.rb\n   +++ b/ee/spec/services/mcp/tools/work_items/get_work_item_tool_spec.rb\n   @@ -24,7 +24,7 @@\n          # EE fragments\n          expect(operation).to include('healthStatus {', 'status {', 'agentPlan {')\n          expect(operation).to include('generationStatus', 'readinessScoreFeedback', 'openQuestionsCount',\n   -        'questions {', 'softwareFactory {', 'stages')\n   +        'softwareFactory {', 'stages')\n   @@ -147,7 +147,6 @@ def agent_plan_feature(result)\n              'softwareFactory' => { 'inFactory' => false, 'stages' => [] }\n            )\n            expect(agent_plan_feature(result)).to have_key('openQuestionsCount')\n   -        expect(agent_plan_feature(result)).to have_key('questions')\n          end\n   ```\n\n1. Drop `questions` from the `get_work_item` bullet in the MR description. The docs line (\"open questions\") still holds.\n1. Run:\n\n   ```shell\n   bundle exec rspec spec/services/mcp/tools/work_items/get_work_item_service_spec.rb \\\n     spec/services/mcp/tools/work_items/get_work_item_tool_spec.rb \\\n     ee/spec/services/mcp/tools/work_items/get_work_item_tool_spec.rb \\\n     spec/services/mcp/tools/base/graphql_tool_spec.rb\n   ```\n\n   With the change: all green, and the tool call above succeeds. RuboCop is clean on the spec.\n\n</details>"
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "gitlab!282658/66f79e8b",
+    "project": "gitlab-org/gitlab",
+    "iid": "282658",
+    "reviewer": "JoannaNiemczyk",
+    "path": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+    "side": "new",
+    "lineThen": 114,
+    "lineAtNow": false,
+    "baseThen": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+    "reviewed": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+    "baseNow": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+    "now": "9302cf2d8365c7437e642dbc8d18fab08522a214",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "JoannaNiemczyk",
+        "body": "**Question (non-blocking):** The failed finding tells the admin to `See the failed migration on the background migrations page of the Admin area`. We could possibly link the ID (or job class) to that migration's page so they don't have to go and find it? :thinking: Not an expert in this area and more so just feedback"
+      },
+      {
+        "reviewer": false,
+        "name": "amsingh6",
+        "body": "good idea - the row already has the id and the database, so the ID now links to that migration's page in the Admin area. applied in latest commit"
+      }
+    ],
+    "label": "addressed",
+    "signal": "amsingh6 resolved it and the reviewer approved, and a push changed its line"
+  },
+  {
+    "name": "gitlab!262553/86c41078",
+    "project": "gitlab-org/gitlab",
+    "iid": "262553",
+    "reviewer": "sriramkk",
+    "path": "ee/app/models/concerns/geo/verifiable_model.rb",
+    "side": "new",
+    "lineThen": 109,
+    "lineAtNow": true,
+    "baseThen": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+    "reviewed": "097571801c82f8e4cdc1b914278a9caebbd00ab3",
+    "baseNow": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+    "now": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "sriramkk",
+        "body": "**suggestion (non-blocking):** Could this method return the `update_all` result directly? The backfill service already logs the resume through `log_resumed`.\n\n```suggestion:-0+12\n        verification_state_table_class\n          .where(verification_state_model_key => primary_keys)\n          .with_verification_state(:verification_disabled)\n          .update_all(\n            verification_state: verification_state_value(:verification_pending),\n            verification_failure: nil\n          )\n```"
+      },
+      {
+        "reviewer": false,
+        "name": "s_murray",
+        "body": "Thanks Sri!  I kept this one as-is to match [`mark_as_verification_pending`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/ee/app/models/concerns/geo/verification_state.rb#L237-248), which logs its batch transition through `log_batch_update` the same way. The two logs carry different details too - `log_batch_update` has the state change and count, `log_resumed` has the backfill range and IDs. \n\nHappy to drop it if you feel strongly though :ping_pong:"
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it; the author said it was done, and the line didn't change"
+  },
+  {
+    "name": "gitlab!282815/17fce374",
+    "project": "gitlab-org/gitlab",
+    "iid": "282815",
+    "reviewer": "kinsingh",
+    "path": "ee/app/services/ee/notes/post_process_service.rb",
+    "side": "new",
+    "lineThen": 103,
+    "lineAtNow": true,
+    "baseThen": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+    "reviewed": "bb25b656d497ee3b6159cde664449aa9d9a7d19a",
+    "baseNow": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+    "now": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "kinsingh",
+        "body": "**Suggestion:** I noticed notes written by a Duo session aren't skipped here. The session posts as the mentioning user, so a note from `create_work_item_note` or from a Developer flow it starts that contains `@GitLabDuo` starts another pre-approved session and that one can do it again. The flow-trigger path has depth limits for this but here the only bound is the shared limit of 500 mentions per user per hour, with each hop billed. I'd skip notes a session created and add a spec for that, unless I'm missing something.\n\n```suggestion:-0+0\n        return unless note.duo_bot_mentioned?\n        return if note.duo_created_workflow_link\n```"
+      },
+      {
+        "reviewer": false,
+        "name": "thomas-schmidt",
+        "body": "Good catch, done in b486ae1ce2cb with your suggestion and a spec for it. The `@GitLabDuo` path doesn't go through the flow-trigger chaining limits, and a session that wants to start another flow has `start_flow` for that, so skipping session-written notes is the right rule here.\n\n<details><summary>Checked in GDK</summary>\n\nI asked `@GitLabDuo` to post a separate comment saying \"@GitLabDuo say hi\". The session posted it as `root` through its tool, the note carries the session's `created` link, and no second session started.\n\n</details>"
+      }
+    ],
+    "label": "addressed",
+    "signal": "thomas-schmidt resolved it and the reviewer approved; the author said it was done, and the line didn't change"
+  },
+  {
+    "name": "vscode!3547/991d7ccc",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3547",
+    "reviewer": "kjamoralin",
+    "path": "desktop.package.json",
+    "side": "new",
+    "lineThen": 921,
+    "lineAtNow": true,
+    "baseThen": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c",
+    "reviewed": "6edc4f1909cfa208b3198e25d8807ed9c5d1dc48",
+    "baseNow": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c",
+    "now": "618b67d1412076d26497f5237be2124ab430c8b0",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "kjamoralin",
+        "body": "**suggestion (non-blocking):** could we make \"Add to Review\" the default action while a review is pending?\n\n<details><summary>🤖 Generated: why and a possible fix</summary>\n\n- Ctrl/Cmd+Enter and the primary button run the first action in the menu. `gl.createComment` has no order (so 0) and `gl.addToReview` is `inline@2`, so \"Add Comment Now\" always wins, even during a review.\n- In the overview, Ctrl+Enter adds to the review once drafts exist (`CommentForm.vue`), so the same keystroke posts a notifying comment here and a draft there.\n- VS Code sorts by the number after `@` and takes negative values, so `inline@-1` on `gl.addToReview` should put it first (its `when` already limits it to a pending review). This is from the VS Code 1.106.0 source (`menuService`, `commentFormActions`); untested in a running instance.\n\n</details>"
+      },
+      {
+        "reviewer": false,
+        "name": "hreysenbach",
+        "body": "For this I wanted to mirror the Gitlab Web UI, so I think Ctrl/Cmd+Enter should always add to review or start a review. I'm not sure what's the best way to add this? I guess another MR or can I add it to the final MR in this set?"
+      }
+    ],
+    "label": "explained",
+    "signal": "mosumah resolved it and the reviewer approved after the author's answer, and its line never changed"
+  },
+  {
+    "name": "vscode!3449/f40a0202",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3449",
+    "reviewer": "dbernardi",
+    "path": "src/desktop/accounts/token_refresh_service.ts",
+    "side": "new",
+    "lineThen": 116,
+    "lineAtNow": false,
+    "baseThen": "da071e07340036c57d8bb50a96c01f81c18edac3",
+    "reviewed": "6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad",
+    "baseNow": "99004e03892b85ca8cb0d95e5614d3e216b81db9",
+    "now": "86a926203792e63486061e04044cf027a8f6042d",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "dbernardi",
+        "body": "**Concern (medium):** a slow token save in another window can look like a revoked token, and then this window's refresh stops for good.\n\nEvery window schedules from the same `expiresAtTimestampInSeconds`, so with several windows open they race on every refresh cycle, not just occasionally. The loser gets one retry after 1s. This branch only counts consecutive rejections, it doesn't check that the second rejection was for the same refresh token. If the winning window hasn't saved the new token within that 1s (busy extension host, a keychain prompt blocking `secrets.store`), the loser is rejected again and prompts \"has expired or been revoked\":\n\n- **Re-authenticate** removes an account whose token was actually fine.\n- **Ignore Error** or dismissing the prompt leaves this window's scheduled refresh stopped. When the other window does save, `reloadCache()` doesn't fire `onDidChange` here (it only fires when the set of account IDs changes, see `account_service.ts`), so `#handleAccountsChange()` never reschedules this account.\n\nCould we remember which `refreshToken` was rejected and, on the second rejection, reload the account and only prompt if that token is still current? A bit of random delay in the scheduled refresh time would also make the windows race less often."
+      },
+      {
+        "reviewer": false,
+        "name": "juhee.lee",
+        "body": "Done. After a rejection, the service reloads the account and remembers which refresh token is stored. It prompts only when the next attempt is also rejected and the same token is still stored afterwards. If another window saves a new token in the meantime, or a network error comes in between, the count starts over.\n\nI also added up to 10s of random delay to each scheduled refresh. Windows sharing an account usually refresh at different moments now, and the later one's `refreshIfNeeded` finds the token already refreshed.\n\nThe Ignore/dismiss part is handled by !3450: `reloadCache()` fires `onDidChange` when a stored secret changes, so `#handleAccountsChange()` reschedules this window once the other window's token lands.\n\nOne case is left: if the other window takes longer than the 1s retry plus the request to save its token, this window can still prompt. That needs both a race and a slow keychain write."
+      }
+    ],
+    "label": "not-addressed",
+    "signal": "The reviewer wrote after a push: \"Thanks, this is a big improvement, and the reload-and-compare logic does what you describe. I walked through the case you mention at the end, and I think the wi\""
+  },
+  {
+    "name": "vscode!3413/648ee744",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3413",
+    "reviewer": "juhee.lee",
+    "path": "src/desktop/commands/validate_accounts.ts",
+    "side": "new",
+    "lineThen": 30,
+    "lineAtNow": true,
+    "baseThen": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+    "reviewed": "0034d237b7c284327c9a7109695318ade8bdf6e5",
+    "baseNow": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+    "now": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "juhee.lee",
+        "body": "**question (non-blocking):** This applies to stored accounts too, not only the env-var account. Two side effects I want to check are intended:\n\n- A 401 that doesn't come from GitLab, for example from an auth proxy such as IAP in front of the instance, now shows \"has expired or been revoked\" with **Re-authenticate**. Re-authenticate removes the account before it starts the new sign-in.\n- This branch runs even in quiet mode, so that prompt now also appears at startup. Before, a bare 401 went down the \"can't connect\" path, which only logs in quiet mode.\n\nI'm fine with it if so, and https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/issues/2362 covers the wording. I'm only flagging it because it changes behaviour for every existing user."
+      },
+      {
+        "reviewer": false,
+        "name": "james.casey",
+        "body": "Yes, both are intended. The MR description lists this under \"Invalid tokens at startup\". Before, a mistyped or revoked PAT that came back as a bare 401 was only logged at startup, so the user saw nothing. Now they get the prompt.\n\nYour proxy case (for example IAP returning 401) is a fair concern, since Re-authenticate would remove a working account there. I'll keep the change in this MR and leave telling a proxy 401 apart from a GitLab 401, along with the wording, to #2362."
+      }
+    ],
+    "label": "explained",
+    "signal": "james.casey resolved it and the reviewer approved after the author's answer, and its line never changed"
+  },
+  {
+    "name": "vscode!3547/2d9d4ab4",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3547",
+    "reviewer": "kjamoralin",
+    "path": "src/desktop/tree_view/items/mr_item_model.ts",
+    "side": "new",
+    "lineThen": 233,
+    "lineAtNow": true,
+    "baseThen": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c",
+    "reviewed": "6edc4f1909cfa208b3198e25d8807ed9c5d1dc48",
+    "baseNow": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c",
+    "now": "618b67d1412076d26497f5237be2124ab430c8b0",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "kjamoralin",
+        "body": "**suggestion (non-blocking):** could we drop the result of a reload when a newer one has started?\n\n<details><summary>🤖 Generated: the race and a possible fix</summary>\n\n- Each overview change fires a reload, and two close together (save, then delete) run side by side with nothing ordering them. Whichever gets past `canUserCommentOnMr` last replaces the threads, even if its fetch started first.\n- The older one can then show the previous draft set and leave `setHasPendingReview` wrong until the next change.\n- A counter that a reload checks again just before it replaces the threads would do. Probably rare since delete asks for confirmation first, so fine to leave if you'd rather.\n\n</details>"
+      }
+    ],
+    "label": "unknown",
+    "signal": "mosumah resolved it and the reviewer approved with no reply and no change to its line"
+  },
+  {
+    "name": "vscode!3375/7da4a84d",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3375",
+    "reviewer": "kjamoralin",
+    "path": "src/common/language_server/language_client_wrapper.test.ts",
+    "side": "new",
+    "lineThen": 502,
+    "lineAtNow": true,
+    "baseThen": "2c12c656018f999121614c0196b0f2e18fc284e9",
+    "reviewed": "333ef59690b4fbe8f6788891ef54730914b5e679",
+    "baseNow": "2c12c656018f999121614c0196b0f2e18fc284e9",
+    "now": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "kjamoralin",
+        "body": "> 🤖 AI-Generated\n\n**nit (non-blocking):** I think the two \"on start\" tests pass without the `sendNow()` at the end of `initAndStart`, since the default `onDidChangeState` mock fires `Running` as soon as the wrapper subscribes, so `resend()` sends first and `sendNow()` gets skipped as unchanged. Could we use the non-firing listener mock from the \"when the language server restarts\" block in these two tests?"
+      }
+    ],
+    "label": "unknown",
+    "signal": "ychen16 resolved it and the reviewer approved with no reply and no change to its line"
+  },
+  {
+    "name": "vscode!3368/dae3f621",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3368",
+    "reviewer": "juhee.lee",
+    "path": "eslint.config.js",
+    "side": "new",
+    "lineThen": 49,
+    "lineAtNow": true,
+    "baseThen": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+    "reviewed": "70d7235bf409d8d110ecd7cbbee6a70d0fc83798",
+    "baseNow": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+    "now": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "juhee.lee",
+        "body": "**blocking**: Some eslint-plugin-import rules can't see `.ts` files anymore.\n\nRules like `no-cycle`, `no-deprecated`, `named` have to open the files you import, not just the file being linted.\n\nThe old `.ts` override extended `plugin:import/typescript`, which added `.ts` to that list and set `@typescript-eslint/parser` for it (`import/parsers`). The `eslint9` entry point doesn't set either, so the effective list is now `['.js', '.mjs', '.jsx']` from upstream `base/imports.js`. Resolving `./foo` to `foo.ts` works, but the plugin then refuses to read it.\n\nI tried creating two files, `test_a.ts` and `test_b.ts` which imports from each other. As of now, it doesn't show any error but after the suggested fix below, error is visible.\n\n**Suggested fix.** This adds no new errors on the current code.\n\n```js\nconst importPlugin = require('eslint-plugin-import');\n\nconst { settings, rules } = importPlugin.flatConfigs.typescript;\n// ...\n  {\n    files: ['**/*.ts'],\n    settings,\n    rules,\n  },\n```\n\nThe `explicit-member-accessibility` rule repeats what upstream `eslint9/configs/typescript.js` already sets for `**/*.ts`, so you can replace that rule rather than keep both."
+      }
+    ],
+    "label": "unknown",
+    "signal": "the reviewer resolved it with no reply and no change to its line"
+  },
+  {
+    "name": "vscode!3413/5e96937b",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3413",
+    "reviewer": "juhee.lee",
+    "path": "test/e2e/wdio.conf.js",
+    "side": "new",
+    "lineThen": 40,
+    "lineAtNow": true,
+    "baseThen": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+    "reviewed": "0034d237b7c284327c9a7109695318ade8bdf6e5",
+    "baseNow": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+    "now": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "juhee.lee",
+        "body": "**blocking:** Good call clearing these for E2E. The Jest unit tests need the same, though. Each test file gets its own copy of the shell's `process.env`, and the `afterEach` deletes in this MR only clean up values the tests set themselves. With glab-style variables exported, tests that pass on `main` fail on this branch:\n\n| Shell exports | Failing tests |\n|---------------|---------------|\n| `GITLAB_HOST` only | `authenticate_command.test.ts` › \"offers remote URLs as instance URLs\" (the picker gains the extra instance) |\n| `GITLAB_HOST` + `GITLAB_TOKEN` | The one above, plus `account_service.test.ts` › \"removes account\" and \"offers account for removal even if it does not have a token\" (`getAllAccounts()` returns the env-var account) |\n\n```shell\nGITLAB_HOST=gitlab.example.com GITLAB_TOKEN=glpat-shell \\\n  npx jest src/desktop/accounts/account_service.test.ts src/desktop/accounts/authenticate_command.test.ts\n```\n\nThe account tests only fail when no stored account has a token. Otherwise, the new rule that stored accounts hide the env-var account hides it in the tests too. CI stays green because it doesn't export these variables, but a bare `GITLAB_HOST` is common for glab users on self-managed, and the MR's premise is that these are often exported machine-wide.\n\nCould we clear them in a Jest `setupFiles` entry? It runs once per test file, inside that file's environment:\n\n```js\n// jest.config.js\nsetupFiles: ['<rootDir>/jest_clear_gitlab_env.js'],\n```\n\n```js\n// jest_clear_gitlab_env.js\n// Keep a developer's shell (e.g. a glab GITLAB_TOKEN) out of unit tests.\n[\n  'GITLAB_WORKFLOW_INSTANCE_URL',\n  'GITLAB_WORKFLOW_TOKEN',\n  'GITLAB_WORKFLOW_TOKEN_FILE',\n  'GITLAB_HOST',\n  'GITLAB_TOKEN',\n  'GITLAB_CLIENT_ID',\n].forEach(name => Reflect.deleteProperty(process.env, name));\n```\n\nCopying the list is simpler than sharing it with this file, since `test/e2e` is a separate ES-module package."
+      },
+      {
+        "reviewer": false,
+        "name": "james.casey",
+        "body": "Thanks, good catch. Fixed in bf5f887f: added `jest_clear_gitlab_env.js` as a Jest `setupFiles` entry. It clears the same six variables as `wdio.conf.js`, so it runs in each test file's own environment.\n\nI checked it with your reproduction. Before the change, `GITLAB_HOST=gitlab.example.com GITLAB_TOKEN=glpat-shell npx jest src/desktop/accounts/account_service.test.ts src/desktop/accounts/authenticate_command.test.ts` gave **3 failed, 30 passed**. After it, the same command with `GITLAB_CLIENT_ID` and `GITLAB_WORKFLOW_TOKEN_FILE` also exported passed every touched suite (24 suites, 177 tests). The full `npx jest` run passed too (292 suites, 2551 tests)."
+      }
+    ],
+    "label": "addressed",
+    "signal": "james.casey resolved it and the reviewer approved; the author said it was done, and the line didn't change"
+  },
+  {
+    "name": "vscode!3355/6e1882f6",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3355",
+    "reviewer": "juhee.lee",
+    "path": "src/desktop/accounts/auth_flows/oauth_flow.ts",
+    "side": "new",
+    "lineThen": 105,
+    "lineAtNow": false,
+    "baseThen": "d30ff002256fb7fc6ba0f45878e4630a0889c790",
+    "reviewed": "9638347b17af4867bd9b47a14cd26f6fdf56d22e",
+    "baseNow": "2333ccb1861ff8c5a69e9c4408f5478d8f70cf98",
+    "now": "c7a4b1773d13ade5f14413d081de14231d816a1b",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "juhee.lee",
+        "body": "**blocking(security-review): Document the proxy contract**\n\nAny value here switches `state` to base64url JSON `{ s, c }`, so this variable only works behind a proxy that unwraps it. Please document both env vars and what a proxy must do. The extension's docs live in gitlab-org/gitlab (`doc/editor_extensions/visual_studio_code/setup.md`, next to \"Store tokens in environment variables\"), so this would be a separate MR there:\n\n- Check c before redirecting. Without this check, the proxy is an open redirect that leaks authorization codes.\n- Forward `code` and `state=s`, not the whole state.\n\nChe already does all of this. The docs are for anyone building another proxy."
+      },
+      {
+        "reviewer": false,
+        "name": "rnikiten",
+        "body": "Done in a separate MR, as you suggested: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265525. It documents both\nenvironment variables and the proxy contract — validating the callback URI before\nredirecting, and forwarding `code` and `state=s` to the callback URI."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "vscode!3375/923ed414",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3375",
+    "reviewer": "kjamoralin",
+    "path": "src/common/language_server/editor_selection.test.ts",
+    "side": "new",
+    "lineThen": 135,
+    "lineAtNow": false,
+    "baseThen": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+    "reviewed": "be3f86c200330611875f9d135edbb4e6e4ef38b7",
+    "baseNow": "2c12c656018f999121614c0196b0f2e18fc284e9",
+    "now": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "kjamoralin",
+        "body": "> 🤖 AI-Generated\n\n**nit (non-blocking):** I think this test only checks the mock `Selection` in `src/common/test_utils/selection.ts`, which already orders `start`/`end`; `toLspRange` just copies them. Could we drop it, or rename it to say it relies on `Selection.start`/`end` being ordered?"
+      },
+      {
+        "reviewer": false,
+        "name": "ychen16",
+        "body": "🤖: Renamed it in e20c4bb1 to `uses Selection.start/end (not anchor/active), so a backwards selection starts before it ends`. I kept it rather than dropping it: it still fails if someone switches `toLspRange` to `anchor`/`active`, and the new name says it relies on `start`/`end` being ordered."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "vscode!3281/fe9c9efb",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3281",
+    "reviewer": "ohoral",
+    "path": "src/common/code_suggestions/code_suggestions_provider.ts",
+    "side": "new",
+    "lineThen": 359,
+    "lineAtNow": false,
+    "baseThen": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+    "reviewed": "4517ecd384fe4421b630295ed0767c867148e799",
+    "baseNow": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+    "now": "3fc901732b86a2358854c6f973030321f63ddf79",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "ohoral",
+        "body": "**suggestion:** This gate lives in code that never runs; consider deleting the legacy path instead of re-pointing it at a constant (though the follow-up is preferable)\n\n---\n\n🤖 `CodeSuggestionsProvider` is only constructed by the `CodeSuggestions` class, and no production file imports that class any more (the last caller went in 7e37fe28). The only live language gate is inside the language server. So the \"Gate inline completions on the language server's `supportedLanguages` list\" bullet in the description, and the two rewritten tests for it, describe code that does not execute.\n\nKeeping it also preserves a second source of truth for language support: exact-match `includes` here versus the LS's case-insensitive matching in !3710.\n\nI'd rather remove the unused `CodeSuggestions`/`CodeSuggestionsProvider` path and the legacy `else` branch in `code_suggestions_state_manager.ts` (whose \"users who don't have the language server\" comment is stale) in this MR or a follow-up. If it stays, the comment above `DUO_CODE_SUGGESTIONS_LANGUAGES` in `constants.ts` still points at the model gateway's `prompt.py` as the source of the list and should reference the LS `supportedLanguages` export instead."
+      },
+      {
+        "reviewer": false,
+        "name": "mikewronski",
+        "body": "I've removed the unused paths in this MR which blew up the diff size, but since its all based on line removals perhaps its OK. Let me know if this should rather be split."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "vscode!3281/6c9d2b4a",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3281",
+    "reviewer": "ohoral",
+    "path": "src/common/code_suggestions/state_policy/language_policy.ts",
+    "side": "new",
+    "lineThen": 44,
+    "lineAtNow": false,
+    "baseThen": "2e5bfc65e54fcbe6ec113ff775d275297697f51b",
+    "reviewed": "de8b0c6b2ba436712011eecbd3b1120b736b93fc",
+    "baseNow": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+    "now": "3fc901732b86a2358854c6f973030321f63ddf79",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "ohoral",
+        "body": "**nitpick:** The LS side in !3710 trims and lowercases both the document language and every `disabledSupportedLanguages` entry before comparing, but this `includes` (and `isLanguageEnabled` in `duo_quick_pick/utils.ts`) is an exact match. A hand-typed `\"Python\"` in `settings.json` disables suggestions in the LS while the status bar and quick pick keep saying enabled. The toggle command always writes the exact `languageId`, so it only bites on manual edits. A shared helper that normalises the same way would keep the two in step."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "vscode!3386/7b9f0efc",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3386",
+    "reviewer": "dbernardi",
+    "path": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+    "side": "new",
+    "lineThen": 22,
+    "lineAtNow": false,
+    "baseThen": "ce071a9a354e5e08674151c61f2823e72e2dc4ff",
+    "reviewed": "d80fafcf4f4097e5f7a4efea35932a9e9c67c79e",
+    "baseNow": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+    "now": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "dbernardi",
+        "body": "**suggestion (non-blocking):** `updatedAt` is only checked to be a string, so `\"\"` or a malformed value passes and `dayjs(chat.updatedAt).fromNow()` renders `Invalid Date`. Something like `dayjs(chat.updatedAt).isValid()` here would treat it as a malformed response like the other cases."
+      },
+      {
+        "reviewer": false,
+        "name": "juhee.lee",
+        "body": "Added `dayjs(chat.updatedAt).isValid()` to `isRecentChat`, so an empty or malformed timestamp is treated as a malformed response. The data provider tests cover `''` and `'yesterday'`.\n\nChanged in 796054c3c."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "vscode!3386/b187a522",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3386",
+    "reviewer": "dbernardi",
+    "path": "src/desktop/extension.ts",
+    "side": "new",
+    "lineThen": 586,
+    "lineAtNow": false,
+    "baseThen": "75052908f3b437fb81b2f172c52189e98fd6a34f",
+    "reviewed": "5052aed2f2e4e8b3dc907cf0558008e9f6b6753b",
+    "baseNow": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+    "now": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "dbernardi",
+        "body": "**nitpick (non-blocking):** since this runs inside the LS `try` block and reads flags once right after `instanceFeatureFlagService.init()`, the notice is skipped for the session if the LS fails to start or there's no active account at activation (user signs in later). It comes back next session, so it's a delay rather than a loss. Just flagging in case that's not intended."
+      },
+      {
+        "reviewer": false,
+        "name": "juhee.lee",
+        "body": "The no-account case wasn't intended. The notice now checks again whenever the instance feature flags change (`InstanceFeatureFlagService.onChange`, which fires when an account change refetches different flags), so it shows up once the user signs in. It still shows at most once per session.\n\nSkipping it when the LS fails to start is intended. The panel is served by the LS, so the notice would point to a broken view.\n\nChanged in f5361ca62."
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "vscode!3368/6458d28f",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3368",
+    "reviewer": "juhee.lee",
+    "path": "eslint.config.js",
+    "side": "new",
+    "lineThen": 5,
+    "lineAtNow": false,
+    "baseThen": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+    "reviewed": "70d7235bf409d8d110ecd7cbbee6a70d0fc83798",
+    "baseNow": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+    "now": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "juhee.lee",
+        "body": "**blocking:** dot-directories are linted now, so `npm run lint` may run out of memory in some local setups\n\nESLint 8 ignored dotfiles and dot-directories automatically. By default, flat config only ignores `**/node_modules/` and `.git/` ([docs](https://eslint.org/docs/latest/use/configure/ignore), pointing to v10 doc but I was hitting out of memory error locally in this branch). So `eslint .` now goes into:\n\n- `.yalc/`, used by the yalc workflow in `docs/developer/gitlab-ui.md`\n- `.vscode-test/` and `.vscode-test-web/`, the VS Code downloads that `test:integration` creates\n- `test/e2e/.wdio-vscode-service/`\n\n```suggestion:-0+0\n  { ignores: ['**/.*/', 'node_modules/', 'webviews/', 'out/', 'dist-*/', 'eslint.config.js'] },\n```"
+      }
+    ],
+    "label": "addressed",
+    "signal": "the reviewer resolved it, and a push changed its line"
+  },
+  {
+    "name": "vscode!3413/a9715331",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3413",
+    "reviewer": "juhee.lee",
+    "path": "src/desktop/commands/validate_accounts.ts",
+    "side": "new",
+    "lineThen": 40,
+    "lineAtNow": true,
+    "baseThen": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+    "reviewed": "0034d237b7c284327c9a7109695318ade8bdf6e5",
+    "baseNow": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+    "now": "b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "juhee.lee",
+        "body": "**suggestion (non-blocking):** If the token came from `GITLAB_WORKFLOW_TOKEN_FILE`, `setEnvVariablesFromFile` has already copied it into `GITLAB_WORKFLOW_TOKEN`, so this message tells the user to fix a variable they never set. Could it also mention `GITLAB_WORKFLOW_TOKEN_FILE` when that's set?"
+      },
+      {
+        "reviewer": false,
+        "name": "james.casey",
+        "body": "Done in b579d005. When `GITLAB_WORKFLOW_TOKEN_FILE` is set, the message now says \"the token in the GITLAB_WORKFLOW_TOKEN or GITLAB_WORKFLOW_TOKEN_FILE environment variable\". I added a case for it to the existing `it.each` table."
+      }
+    ],
+    "label": "addressed",
+    "signal": "james.casey resolved it and the reviewer approved; the author said it was done, and the line didn't change"
+  }
+]

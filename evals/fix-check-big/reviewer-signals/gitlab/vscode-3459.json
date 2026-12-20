@@ -1,0 +1,523 @@
+{
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3459",
+  "title": "chore(deps): update integration testing (major)",
+  "description": "This MR contains the following updates:\n\n| Package | Type | Update | Change | Pending |\n|---|---|---|---|---|\n| [@types/sinon](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/sinon) ([source](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/sinon)) | devDependencies | major | [`^17.0.4` → `^22.0.1`](https://renovatebot.com/diffs/npm/@types%2fsinon/17.0.4/22.0.1) | `22.0.2` |\n| [mocha](https://mochajs.org/) ([source](https://github.com/mochajs/mocha)) | devDependencies | major | [`^11.7.5` → `^12.0.3`](https://renovatebot.com/diffs/npm/mocha/11.7.5/12.0.3) |  |\n| [sinon](https://sinonjs.org/) ([source](https://github.com/sinonjs/sinon)) | devDependencies | major | [`^21.0.1` → `^22.1.0`](https://renovatebot.com/diffs/npm/sinon/21.0.1/22.1.0) |  |\n\nMR created with the help of [gitlab-org/frontend/renovate-gitlab-bot](https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot)\n\n---\n\n### Release Notes\n\n<details>\n<summary>mochajs/mocha (mocha)</summary>\n\n### [`v12.0.3`](https://github.com/mochajs/mocha/blob/HEAD/CHANGELOG.md#1203-2026-10-01)\n\n[Compare Source](https://github.com/mochajs/mocha/compare/v12.0.2...v12.0.3)\n\n##### 🩹 Fixes\n\n- keep watching when the last test file is removed ([#&#8203;6355](https://github.com/mochajs/mocha/issues/6355)) ([921c161](https://github.com/mochajs/mocha/commit/921c161f90a0982fe021873db1fc87b64aead525))\n- show require() error on unsupported directory import ([#&#8203;6354](https://github.com/mochajs/mocha/issues/6354)) ([a68344f](https://github.com/mochajs/mocha/commit/a68344fdce07a3a26356a175ff65f6b990e3761c))\n- support `--X` one-char aliases ([#&#8203;6391](https://github.com/mochajs/mocha/issues/6391)) ([1227939](https://github.com/mochajs/mocha/commit/12279398f98942f21eeca7c1df5967f5f3bbe83f))\n\n##### 📚 Documentation\n\n- refresh help output, fix stale links ([#&#8203;6357](https://github.com/mochajs/mocha/issues/6357)) ([bb2e69a](https://github.com/mochajs/mocha/commit/bb2e69a953645fa12b534d20182a5ca5fbbc995b))\n\n##### 🧹 Chores\n\n- add --import=tsx integration test ([#&#8203;6356](https://github.com/mochajs/mocha/issues/6356)) ([3382fdd](https://github.com/mochajs/mocha/commit/3382fdd29e920deb625e279d3bf83b6bf0bbe405))\n- touch a new file without stamping it afterwards ([#&#8203;6349](https://github.com/mochajs/mocha/issues/6349)) ([d59467a](https://github.com/mochajs/mocha/commit/d59467a8a50c07628f5ccb11c683e8820dd4a291))\n\n### [`v12.0.2`](https://github.com/mochajs/mocha/blob/HEAD/CHANGELOG.md#1202-2026-09-17)\n\n[Compare Source](https://github.com/mochajs/mocha/compare/v12.0.1...v12.0.2)\n\n##### 🩹 Fixes\n\n- fail nested tests on beforeEach failure ([#&#8203;6292](https://github.com/mochajs/mocha/issues/6292)) ([a75b43b](https://github.com/mochajs/mocha/commit/a75b43b0d69fb0529945bc71aaca9a1a5dc24188))\n- give CLI reporter-option precedence over config file ([#&#8203;6331](https://github.com/mochajs/mocha/issues/6331)) ([571110f](https://github.com/mochajs/mocha/commit/571110f0e87a3871b7ae6cea3eb4f19101a39f2c))\n- propagate spec file path on parallel worker death ([#&#8203;6268](https://github.com/mochajs/mocha/issues/6268)) ([55a544a](https://github.com/mochajs/mocha/commit/55a544a409cc1dc8171b715ab4010c705ab53027))\n- use find-up-simple to workaround ERR\\_PACKAGE\\_PATH\\_NOT\\_EXPORTED ([#&#8203;6342](https://github.com/mochajs/mocha/issues/6342)) ([a652ff5](https://github.com/mochajs/mocha/commit/a652ff5c1b14e2476a0e81ddabf5992fb7de5c12))\n- watch existing dirs so first run starts armed ([#&#8203;6263](https://github.com/mochajs/mocha/issues/6263)) ([f5c8aca](https://github.com/mochajs/mocha/commit/f5c8acac5f556e58d6d7327e660070684b8d06bb))\n\n##### 📚 Documentation\n\n- add remaining external services ([#&#8203;6316](https://github.com/mochajs/mocha/issues/6316)) ([bfe0b5d](https://github.com/mochajs/mocha/commit/bfe0b5d2f93f9c3f44a0da8936884c64ddf997e0))\n- update copyright year, holder, and URLs ([#&#8203;6303](https://github.com/mochajs/mocha/issues/6303)) ([288c075](https://github.com/mochajs/mocha/commit/288c075644caef5e4cb30223677b2f5a9784de46))\n\n##### 🧹 Chores\n\n- add \"stale branch\" workflow ([#&#8203;6315](https://github.com/mochajs/mocha/issues/6315)) ([ad17f9f](https://github.com/mochajs/mocha/commit/ad17f9f5f8f5d56e0a6b3e05aaf1290b9adf2375))\n- add dependency conflict detection workflow ([#&#8203;6246](https://github.com/mochajs/mocha/issues/6246)) ([ef0ae32](https://github.com/mochajs/mocha/commit/ef0ae32e6ef1d90fd72d08bc3ba7b507c9057911))\n- add folder for reproducing issues ([#&#8203;6330](https://github.com/mochajs/mocha/issues/6330)) ([6728030](https://github.com/mochajs/mocha/commit/672803069c1f927103ca9ed3937c4a3e4a341550))\n- add stale triage reminder for unreviewed issues ([#&#8203;6314](https://github.com/mochajs/mocha/issues/6314)) ([ee35133](https://github.com/mochajs/mocha/commit/ee351334a007970a06ae1810a85d6cd3297fcac4))\n- auto-remove \"waiting for author\" label on author activity ([#&#8203;6213](https://github.com/mochajs/mocha/issues/6213)) ([dbd4322](https://github.com/mochajs/mocha/commit/dbd43220b3ff3a00aed3fb6e04a44178ba04b869))\n- convert file-unloader to ESM ([#&#8203;6294](https://github.com/mochajs/mocha/issues/6294)) ([dc73f4c](https://github.com/mochajs/mocha/commit/dc73f4c7f5244911d019ace1eda4f746d6b393ce))\n- **deps:** update dependency [@&#8203;playwright/test](https://github.com/playwright/test) to v1.63.0 ([#&#8203;6299](https://github.com/mochajs/mocha/issues/6299)) ([931baa5](https://github.com/mochajs/mocha/commit/931baa53d43fe23a05ba09a889268215e450babd))\n- **deps:** update dependency eslint to v10.10.0 ([#&#8203;6296](https://github.com/mochajs/mocha/issues/6296)) ([3cb22d1](https://github.com/mochajs/mocha/commit/3cb22d1a6e0393d88c4b173b860d9216709bfb61))\n- **deps:** update dependency knip to v6.35.0 ([#&#8203;6324](https://github.com/mochajs/mocha/issues/6324)) ([a2416af](https://github.com/mochajs/mocha/commit/a2416af29d057f1df122f5961ad030f56151ac7b))\n- **deps:** update octoguide/bot action to v0.23.0 ([#&#8203;6304](https://github.com/mochajs/mocha/issues/6304)) ([bbe5a27](https://github.com/mochajs/mocha/commit/bbe5a27ea957f1960179646c8f4a0e752a9757cc))\n- exclude \"v11.x\" from \"stale branch\" workflow ([#&#8203;6338](https://github.com/mochajs/mocha/issues/6338)) ([e7b7fe1](https://github.com/mochajs/mocha/commit/e7b7fe12499fd709302a60add0dc6e19a9a901e1))\n- fix owner in auto-add workflow ([#&#8203;6309](https://github.com/mochajs/mocha/issues/6309)) ([037aa8b](https://github.com/mochajs/mocha/commit/037aa8bc39378fc87bf8d5e9c61d2a0c9a85c49e))\n- fixup \"auto-add\" workflow ([#&#8203;6308](https://github.com/mochajs/mocha/issues/6308)) ([b3f7cbc](https://github.com/mochajs/mocha/commit/b3f7cbcb9915a9b83220e9bff31eb2d798cc3185))\n- fixup workflow perms in-job ([#&#8203;6327](https://github.com/mochajs/mocha/issues/6327)) ([633480c](https://github.com/mochajs/mocha/commit/633480c976dc49d73693148b43983778e2f44f49))\n- provide write perms to workflows ([#&#8203;6325](https://github.com/mochajs/mocha/issues/6325)) ([d6f6f4c](https://github.com/mochajs/mocha/commit/d6f6f4cd13d1bfe1a5fc53fbefff56c1825022d8))\n- remove \"stale\" label on author activity ([#&#8203;6312](https://github.com/mochajs/mocha/issues/6312)) ([e60fbda](https://github.com/mochajs/mocha/commit/e60fbda5769ea693d0969646b5fcdd742b9cc873))\n- remove unused .editorconfig file ([#&#8203;6306](https://github.com/mochajs/mocha/issues/6306)) ([880269f](https://github.com/mochajs/mocha/commit/880269ff709414c6015bb0aee45213ed965ca51d))\n- replace find-conflicts with improved smoke versions ([#&#8203;6344](https://github.com/mochajs/mocha/issues/6344)) ([2668e71](https://github.com/mochajs/mocha/commit/2668e712ee733c93005323ce0218853171f57449))\n- set author to Mark Wiemer ([#&#8203;6305](https://github.com/mochajs/mocha/issues/6305)) ([cd2a730](https://github.com/mochajs/mocha/commit/cd2a73057f6bce8a29dbfb1b39912ea950d31af4))\n- **site:** update Astro (7.3.2) and fast-uri (3.1.7) ([#&#8203;6301](https://github.com/mochajs/mocha/issues/6301)) ([a4f2213](https://github.com/mochajs/mocha/commit/a4f221333238e72532019de1bd0dcb91731a4003))\n- stabilize `--parallel` integration suite ([#&#8203;6313](https://github.com/mochajs/mocha/issues/6313)) ([856a1ae](https://github.com/mochajs/mocha/commit/856a1ae6a8626b0ebe265fd151983c2323e9ea31))\n- stop auto-adding MRs to project ([#&#8203;6352](https://github.com/mochajs/mocha/issues/6352)) ([a8309fd](https://github.com/mochajs/mocha/commit/a8309fd4a82f573b23a6185525cdfc18517f081d))\n- track Codecov in issue without failing CI ([#&#8203;6323](https://github.com/mochajs/mocha/issues/6323)) ([c39f602](https://github.com/mochajs/mocha/commit/c39f602fcec5ad9dd9f8ce20f62ba18b899e590a))\n- widen --exit detection window ([#&#8203;6293](https://github.com/mochajs/mocha/issues/6293)) ([ee3a4b1](https://github.com/mochajs/mocha/commit/ee3a4b1340a41d0f366e2e5628f5e5866f51b958))\n\n### [`v12.0.1`](https://github.com/mochajs/mocha/blob/HEAD/CHANGELOG.md#1201-2026-09-08)\n\n[Compare Source](https://github.com/mochajs/mocha/compare/v12.0.0...v12.0.1)\n\n##### 🩹 Fixes\n\n- bump serialize-javascript to ^7.1.1 ([#&#8203;6278](https://github.com/mochajs/mocha/issues/6278)) ([02558a3](https://github.com/mochajs/mocha/commit/02558a399ce2349177c39aabe4f1420579bbfb69))\n- **deps:** update dependency find-up to v8 ([#&#8203;5747](https://github.com/mochajs/mocha/issues/5747)) ([ee11d29](https://github.com/mochajs/mocha/commit/ee11d292560ee49a97ee7b0ca5fed621daf388f1))\n- **deps:** update dependency is-path-inside to v4 ([#&#8203;5748](https://github.com/mochajs/mocha/issues/5748)) ([5b27e3a](https://github.com/mochajs/mocha/commit/5b27e3acc227b32fb38986b39d76805589100ab1))\n- **deps:** update dependency starlight-blog to ^0.29.0 ([#&#8203;6248](https://github.com/mochajs/mocha/issues/6248)) ([532b82b](https://github.com/mochajs/mocha/commit/532b82b50f7fe67995559bfbcc8b0e2842b89719))\n- keep unknown config values from becoming test specs ([#&#8203;6244](https://github.com/mochajs/mocha/issues/6244)) ([15aa7d1](https://github.com/mochajs/mocha/commit/15aa7d1554865fc7f37e166340903c1b752def7c))\n- only reject positional args that are entirely numeric ([#&#8203;6222](https://github.com/mochajs/mocha/issues/6222)) ([1633779](https://github.com/mochajs/mocha/commit/163377915b2ae96194b721b662e9dee0b6dfd4c5))\n- **reporter:** split err.stack at trailing frame block so embedded stacks render once ([#&#8203;5997](https://github.com/mochajs/mocha/issues/5997)) ([90f48e4](https://github.com/mochajs/mocha/commit/90f48e40b95eb622ad7123915e730c284652a1e8))\n\n##### 📚 Documentation\n\n- **blog:** fixup v12 blog ([#&#8203;6258](https://github.com/mochajs/mocha/issues/6258)) ([6bcbee4](https://github.com/mochajs/mocha/commit/6bcbee4fd9a95351cedf0fdcb14c7d696486bc5a))\n- fix minor API documentation issue ([#&#8203;6241](https://github.com/mochajs/mocha/issues/6241)) ([683fd10](https://github.com/mochajs/mocha/commit/683fd10e50681bb13fd3ac487f55a2af8b3fe576))\n- publish v12 stable blog ([#&#8203;6249](https://github.com/mochajs/mocha/issues/6249)) ([d5ad803](https://github.com/mochajs/mocha/commit/d5ad803fd8cf15da508a344ce8172db22d0ca66e))\n\n##### 🧹 Chores\n\n- auto-add GitHub items to project ([#&#8203;5686](https://github.com/mochajs/mocha/issues/5686)) ([d24c320](https://github.com/mochajs/mocha/commit/d24c3205cb0a61e758e1971db26324d2b30f5ccd))\n- convert lib/runner.js to ESM ([#&#8203;6260](https://github.com/mochajs/mocha/issues/6260)) ([123b2d5](https://github.com/mochajs/mocha/commit/123b2d5c9da27c0df71a8b3a072c319dfdb9ef34))\n- **deps:** update actions/add-to-project action to v2 ([#&#8203;6276](https://github.com/mochajs/mocha/issues/6276)) ([00f873b](https://github.com/mochajs/mocha/commit/00f873bea8d09df52627bd06a60b551d6cb94191))\n- **deps:** update actions/github-script action to v9 ([#&#8203;6277](https://github.com/mochajs/mocha/issues/6277)) ([49ed525](https://github.com/mochajs/mocha/commit/49ed52521b4dd930747a962f343e8e3e6e308d7d))\n- **deps:** update dependency astro to v7.2.9 ([#&#8203;6223](https://github.com/mochajs/mocha/issues/6223)) ([513bd50](https://github.com/mochajs/mocha/commit/513bd500a8bd87f6f70a227dc710b4301e4534ef))\n- **deps:** update dependency eslint to v10.9.1 ([#&#8203;6251](https://github.com/mochajs/mocha/issues/6251)) ([e28b90c](https://github.com/mochajs/mocha/commit/e28b90c24aec0e50dd04eac43a4ee8cc09008150))\n- **deps:** update dependency eslint-plugin-n to v18.3.0 ([#&#8203;6240](https://github.com/mochajs/mocha/issues/6240)) ([3a11840](https://github.com/mochajs/mocha/commit/3a118405f375361f8084093dd85eaa89e79a5af7))\n- **deps:** update dependency globals to v17.11.0 ([#&#8203;6243](https://github.com/mochajs/mocha/issues/6243)) ([1cf345b](https://github.com/mochajs/mocha/commit/1cf345b2c807b06fa3af9cc8141eca9c0683a5e9))\n- **deps:** update dependency globals to v17.12.0 ([#&#8203;6288](https://github.com/mochajs/mocha/issues/6288)) ([97b8df6](https://github.com/mochajs/mocha/commit/97b8df6ade18bd581dd335f0f0b902159c17fae8))\n- **deps:** update dependency js-yaml to v5.4.1 ([#&#8203;6247](https://github.com/mochajs/mocha/issues/6247)) ([9593caa](https://github.com/mochajs/mocha/commit/9593caaa7750c1d123101da1367bdd90f22dcffb))\n- **deps:** update dependency knip to v6.32.3 ([#&#8203;6224](https://github.com/mochajs/mocha/issues/6224)) ([6781fa1](https://github.com/mochajs/mocha/commit/6781fa1e111fa36597bda03ad97dc2624007db40))\n- **deps:** update dependency knip to v6.34.0 ([#&#8203;6279](https://github.com/mochajs/mocha/issues/6279)) ([85ff1b6](https://github.com/mochajs/mocha/commit/85ff1b61d7288160db833420d7e8a7a752df2b90))\n- **deps:** update dependency rollup to v4.63.1 ([#&#8203;6274](https://github.com/mochajs/mocha/issues/6274)) ([e5a779e](https://github.com/mochajs/mocha/commit/e5a779eb40bf2aa2659f41878fcb2f90f95fbcbf))\n- **deps:** update dependency serialize-javascript to v7.1.0 ([#&#8203;6239](https://github.com/mochajs/mocha/issues/6239)) ([77e4d4a](https://github.com/mochajs/mocha/commit/77e4d4a92efdd4f1b61db10ab7a879a6c12ccd29))\n- **deps:** update dependency webpack to v5.110.1 ([#&#8203;6275](https://github.com/mochajs/mocha/issues/6275)) ([ec436d5](https://github.com/mochajs/mocha/commit/ec436d581ea02dbfafde824491a45f4e6578f42c))\n- **deps:** update matteogabriele/agentscan-action action to v2.5.0 ([#&#8203;6280](https://github.com/mochajs/mocha/issues/6280)) ([0bb7925](https://github.com/mochajs/mocha/commit/0bb7925f98e5e915f845c35c0ad3ec3c1cec5967))\n- remove unused .lintstagedrc.json ([#&#8203;6270](https://github.com/mochajs/mocha/issues/6270)) ([d84fdbf](https://github.com/mochajs/mocha/commit/d84fdbf117397df12179f9de514b4495d684c555))\n- update spam filter ([#&#8203;6271](https://github.com/mochajs/mocha/issues/6271)) ([b932787](https://github.com/mochajs/mocha/commit/b932787b80f8a38e36b2e7027bb4ed2fae69b5c5))\n- use a junction to link the config fixture on Windows ([#&#8203;6218](https://github.com/mochajs/mocha/issues/6218)) ([a6b5d98](https://github.com/mochajs/mocha/commit/a6b5d981b641525b09a0f4b11f6c8be7ff85bae3))\n\n### [`v12.0.0`](https://github.com/mochajs/mocha/blob/HEAD/CHANGELOG.md#1200-2026-08-31)\n\n[Compare Source](https://github.com/mochajs/mocha/compare/v11.8.0...v12.0.0)\n\n##### 🩹 Fixes\n\n- fixup parsing negative numbers and quoted strings ([#&#8203;6250](https://github.com/mochajs/mocha/issues/6250)) ([2962875](https://github.com/mochajs/mocha/commit/2962875f70df72ec5f0aaba45b3776167902894e))\n- preserve FIFO descriptors when respawning ([#&#8203;6254](https://github.com/mochajs/mocha/issues/6254)) ([3bb317d](https://github.com/mochajs/mocha/commit/3bb317dbe7edc460f44328e630f607aa26773a4d))\n\n##### 📚 Documentation\n\n- fix minor correctness issues ([#&#8203;6215](https://github.com/mochajs/mocha/issues/6215)) ([e6b9ee7](https://github.com/mochajs/mocha/commit/e6b9ee773481fd739ae24caeb42f32ac0b010f95))\n- link to mochajs.org instead of the wiki ([#&#8203;6216](https://github.com/mochajs/mocha/issues/6216)) ([8720225](https://github.com/mochajs/mocha/commit/8720225413002aeda0a8760e911374fddd6e7b24))\n\n##### 🧹 Chores\n\n- setup Release Please for v12 stable ([#&#8203;6084](https://github.com/mochajs/mocha/issues/6084)) ([219674f](https://github.com/mochajs/mocha/commit/219674fa5bfaf8fa740fab783344703a2991532d))\n\n### [`v11.8.0`](https://github.com/mochajs/mocha/releases/tag/v11.8.0)\n\n[Compare Source](https://github.com/mochajs/mocha/compare/v11.7.6...v11.8.0)\n\n##### 🌟 Features\n\n- add --fail-hook-affected-tests option to report skipped tests as failed ([#&#8203;5519](https://github.com/mochajs/mocha/issues/5519)) ([#&#8203;6052](https://github.com/mochajs/mocha/issues/6052)) ([7830309](https://github.com/mochajs/mocha/commit/78303092b0f7a6e5c328d3cc4e7246e2bb02d511))\n\n##### 🧹 Chores\n\n- add modern Netlify to v11.x branch ([#&#8203;6082](https://github.com/mochajs/mocha/issues/6082)) ([26deb23](https://github.com/mochajs/mocha/commit/26deb2319892b0c3e297c9364f2c9a0e24455489)), closes [#&#8203;5696](https://github.com/mochajs/mocha/issues/5696)\n- change site title to Mocha 11, update index note ([#&#8203;6086](https://github.com/mochajs/mocha/issues/6086)) ([1f44d5f](https://github.com/mochajs/mocha/commit/1f44d5fc78d7e5c3804164fecd9a7abec495a310))\n- **CI:** bump Node from 22 to 24 in publish action ([#&#8203;6206](https://github.com/mochajs/mocha/issues/6206)) ([05aec43](https://github.com/mochajs/mocha/commit/05aec436cd268ceab50cc9422d03cfd0cf309391))\n\n### [`v11.7.6`](https://github.com/mochajs/mocha/releases/tag/v11.7.6)\n\n[Compare Source](https://github.com/mochajs/mocha/compare/v11.7.5...v11.7.6)\n\n##### 🩹 Fixes\n\n- make `describe().timeout()` work ([aafe6fd](https://github.com/mochajs/mocha/commit/aafe6fd8c8f0a897c35cfb228aa8ecf43805b697))\n- **test:** replace `wmic` usage with native Windows API ([#&#8203;5694](https://github.com/mochajs/mocha/issues/5694)) ([73ebdfa](https://github.com/mochajs/mocha/commit/73ebdfadb95198704ca57ec8087d97f7f3a7a37a))\n\n##### 🧹 Chores\n\n- format all code ([#&#8203;5629](https://github.com/mochajs/mocha/issues/5629)) ([0696784](https://github.com/mochajs/mocha/commit/0696784dd2d7f9b11471acd5854603fa57fe6fab))\n- remove Netlify ([#&#8203;5630](https://github.com/mochajs/mocha/issues/5630)) ([8d01d33](https://github.com/mochajs/mocha/commit/8d01d335becbcb12439328be90ce75351418d787))\n\n</details>\n\n<details>\n<summary>sinonjs/sinon (sinon)</summary>\n\n### [`v22.1.0`](https://github.com/sinonjs/sinon/blob/HEAD/CHANGES.md#2210)\n\n[Compare Source](https://github.com/sinonjs/sinon/compare/v22.0.0...v22.1.0)\n\n- [`d36e921b`](https://github.com/sinonjs/sinon/commit/d36e921baf382598cfa9323cb672c87ce85e2ad5)\n  fix: let returns override returnsArg (王胜)\n  > Signed-off-by: 王胜 <2318857637@&#8203;qq.com>\n- [`40c4caa0`](https://github.com/sinonjs/sinon/commit/40c4caa0f47b8fb184319a8873bac616c3eef871)\n  fix: align restoreObject docs test with idempotent behavior ([#&#8203;2745](https://github.com/sinonjs/sinon/issues/2745)) (Julia Miller)\n  > restoreObject was made idempotent in [#&#8203;2737](https://github.com/sinonjs/sinon/issues/2737) — it no longer throws\n  > for objects with no restorable methods. Updates the docs page\n  > and its corresponding test to reflect this.\n- [`a68dac19`](https://github.com/sinonjs/sinon/commit/a68dac198c6d0d9ce797dc9178d0c57ea6455aab)\n  fix: throw a clear error when throwArg index equals the argument count ([#&#8203;2743](https://github.com/sinonjs/sinon/issues/2743)) (spokodev)\n  > - fix: throw a clear error when throwArg index equals the argument count\n  >\n  > spyCall.throwArg(pos) guarded with pos > this.args.length, so calling it\n  > with pos equal to the number of recorded arguments slipped past the guard\n  > and reached throw this.args\\[pos], throwing undefined instead of the\n  > intended TypeError. A thrown undefined cannot be inspected as an Error and\n  > is reported by test frameworks as no exception thrown.\n  >\n  > Use >= to match ensureArgs in behavior.js and the sibling callArg helpers,\n  > which already reject an out-of-range index with a clear error.\n- [`9ea504e3`](https://github.com/sinonjs/sinon/commit/9ea504e317e9a27c376a9740bc04ec75f699ed30)\n  feat: make sinon.restoreObject idempotent ([#&#8203;2737](https://github.com/sinonjs/sinon/issues/2737)) (Ilia Choly)\n  > Passing an object with no live fakes to restoreObject now restores\n  > nothing instead of throwing, giving it symmetry with sinon.restore()\n  > and sandbox.restore(). The strict \"found no methods\" check is retained\n  > for spy(object) and stub(object), which now use a dedicated\n  > walkObjectStrict export, while restoreObject uses the loose walkObject.\n  > Passing a falsy value still throws.\n  >\n  > Fixes [#&#8203;2736](https://github.com/sinonjs/sinon/issues/2736)\n- [`4db4feff`](https://github.com/sinonjs/sinon/commit/4db4feffe19d3f117d46b9015b4890187a282cf0)\n  fix: preserve fake undefined argument validation (Vishal Kumar Singh)\n- [`755a40d7`](https://github.com/sinonjs/sinon/commit/755a40d772b02a7ba7e9a1d465a5f26d486ebbdb)\n  fix: isolate callId counter per sandbox for parallel test support (Vishal Kumar Singh)\n  > The global callId counter in proxy-invoke.js caused calledImmediatelyBefore\n  > and calledImmediatelyAfter to fail when tests run in parallel with separate\n  > sandboxes. Each sandbox now maintains its own callId counter, passed through\n  > the spy/stub/fake creation chain via a context object.\n  >\n  > Fixes [#&#8203;2472](https://github.com/sinonjs/sinon/issues/2472)\n\n*Released by Morgan Roderick on 2026-07-20.*\n\n### [`v22.0.0`](https://github.com/sinonjs/sinon/blob/HEAD/CHANGES.md#2200)\n\n[Compare Source](https://github.com/sinonjs/sinon/compare/v21.1.2...v22.0.0)\n\n- [`ed911df5`](https://github.com/sinonjs/sinon/commit/ed911df50d2967d52f9ca341f1f15c8b4def8878)\n  Update Ruby gems (Carl-Erik Kopseng)\n- [`75a1e5b8`](https://github.com/sinonjs/sinon/commit/75a1e5b80d9aab698fadd8bb8c30998f109e1841)\n  Update to Node 26 (Carl-Erik Kopseng)\n- [`197d6608`](https://github.com/sinonjs/sinon/commit/197d660899fc8f9ac523e8ad9712f600c72cdbd2)\n  Update documentation on faking timers to reflect the current state of fake-timers (Carl-Erik Kopseng)\n- [`c5ddf80b`](https://github.com/sinonjs/sinon/commit/c5ddf80bd8653ad9a3e539103a3c801e7bec112c)\n  Update fake-timers\\@&#8203;15.4: includes new Temporal API (Carl-Erik Kopseng)\n- [`f4ab02f6`](https://github.com/sinonjs/sinon/commit/f4ab02f6b78d4602401369d5797bbbb2a1110c7e)\n  Update updatable packages (Carl-Erik Kopseng)\n- [`0536afc8`](https://github.com/sinonjs/sinon/commit/0536afc8fedd1db7dbc3557a2d162d1d8a1d12aa)\n  Quality: Global mutable call id can grow unbounded across long-lived processes ([#&#8203;2691](https://github.com/sinonjs/sinon/issues/2691)) (tuanaiseo)\n  > - refactor: global mutable call id can grow unbounded across l\n  >\n  > `callId` is module-scoped and incremented on every invocation. In long-running test runners or embedded usage, this can grow indefinitely and eventually lose integer precision semantics for strict ordering comparisons.\n  >\n  > Affected files: proxy-invoke.js\n  >\n  > Signed-off-by: tuanaiseo <221258316+tuanaiseo@users.noreply.github.com>\n  >\n  > - Wrap around for all values that are too high\n  >\n  > ***\n  >\n  > Signed-off-by: tuanaiseo <221258316+tuanaiseo@users.noreply.github.com>\n  > Co-authored-by: Carl-Erik Kopseng <carlerik@gmail.com>\n- [`f4f7d93b`](https://github.com/sinonjs/sinon/commit/f4f7d93bc6bd664400e74d153fd5812dae84d222)\n  Perform additional cleanup when calling callThrough() ([#&#8203;2670](https://github.com/sinonjs/sinon/issues/2670)) (Cyrille)\n- [`6199e9e4`](https://github.com/sinonjs/sinon/commit/6199e9e43db4440ea350961e2ef204236ca4ca4f)\n  improve GitHubworkflows by introducing zizmor for monitoring ([#&#8203;2686](https://github.com/sinonjs/sinon/issues/2686)) (Till!)\n  > - fix(workflows): fetch-depth is for actions/checkout\n  >\n  > - chore(workflows): update\n  >\n  > * pin all actions to precise commits\n  > * avoid credential leakage from actions/checkout\n  > * group action updates going forward\n  > * add zimor config to ignore \"secrets outside env\"\n  > * add job to keep validating workflows\n- [`f7476b59`](https://github.com/sinonjs/sinon/commit/f7476b59deda4893f9fa5b1e1dcfa74a059d4d4e)\n  Use path.normalize() for path normalization (Carl-Erik Kopseng)\n- [`2c975393`](https://github.com/sinonjs/sinon/commit/2c975393f19b33c611cf7c4221f585cdffa3a619)\n  fix: make build and node test scripts cross-platform (laplace young)\n- [`a7692917`](https://github.com/sinonjs/sinon/commit/a76929179340333cb7e9d55d8c00791683d674a5)\n  fix: isolate walk state from Object prototype (laplace young)\n- [`66df977a`](https://github.com/sinonjs/sinon/commit/66df977a5cb7139de221512f80ca36504e8eb671)\n  Fix sinon.restore() cascade-restoring sub-sandboxes ([#&#8203;2704](https://github.com/sinonjs/sinon/issues/2704)) (Charlie Leitheiser)\n  > The ESM port of `createApi` ([#&#8203;2683](https://github.com/sinonjs/sinon/issues/2683), shipped in 21.1.0) replaced `createSandbox: createSandbox` with a wrapper that pushes every newly-created sandbox into the root sandbox's fake collection:\n  >\n  > ```\n  > createSandbox: function createSandbox(config) {\n  >     const s = createConfiguredSandbox(config);\n  >     sandbox.getFakes().push(s);\n  >     return s;\n  > }\n  > ```\n  >\n  > `Sandbox#restore` then walks that collection and calls `.restore()` on each entry. Because a sub-sandbox is itself an entry, every top-level `sinon.restore()` cascades into every sub-sandbox and undoes its stubs/timers/etc. — defeating the whole point of having an isolated sub-sandbox. The same cascade hits `resetHistory` and\n  > `verifyAndRestore`. This is the regression reported in [#&#8203;2701](https://github.com/sinonjs/sinon/issues/2701).\n  >\n  > Restore the pre-21.1 behaviour: hand the root API a direct reference to `createConfiguredSandbox`. Sub-sandboxes are now isolated; only `subSandbox.restore()` (or `verifyAndRestore`) clears their fakes.\n  >\n  > Also flip the four sandbox tests that were locking in the buggy cascade: they now assert the parent's restore/resetHistory leaves the child untouched, with an explicit child-side cleanup at the\n  > end.\n  >\n  > Closes [#&#8203;2701](https://github.com/sinonjs/sinon/issues/2701)\n- [`f0bd6e1b`](https://github.com/sinonjs/sinon/commit/f0bd6e1b67155804f04e4b00623c4fb1d2549f97)\n  fix: exclude **proto** from walk() ([#&#8203;2699](https://github.com/sinonjs/sinon/issues/2699)) (Kevin Locke)\n  > [`__proto__`] is a special property to access an object's prototype. It\n  > has many pitfalls:\n  >\n  > - Setting it to an object value changes an object's prototype, which is\n  >   generally discouraged and may be unexpected by the `iterator` callback.\n  > - Setting it to a non-object value does nothing (meaning `seen[k] =\n  >   true` has no effect).\n  > - When Node.js is run with the [`--disable-proto=throw`] option, getting\n  >   or setting `__proto__` causes an exception with code\n  >   `ERR_PROTO_ACCESS` to be thrown.\n  >\n  > Additionally, since this property (and all properties of\n  > `Object.prototype`) are currently unused in this project by consumers of\n  > `walk()`, it is both safe and preferable to exclude.\n  >\n  > [`__proto__`]: https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-object.prototype.__proto__\n  >\n  > [`--disable-proto=throw`]: https://nodejs.org/api/cli.html#disable-protomode\n  >\n  > Fixes: [#&#8203;2695](https://github.com/sinonjs/sinon/issues/2695)\n  >\n  > Signed-off-by: Kevin Locke <kevin@kevinlocke.name>\n- [`1f8afd50`](https://github.com/sinonjs/sinon/commit/1f8afd50683aac84dbd501676399f39ae2b942bd)\n  chore: add context7.json for ownership confirmation (Morgan Roderick)\n\n*Released by [Carl-Erik Kopseng](https://github.com/fatso83) on 2026-05-05.*\n\n### [`v21.1.2`](https://github.com/sinonjs/sinon/blob/HEAD/CHANGES.md#2112)\n\n[Compare Source](https://github.com/sinonjs/sinon/compare/v21.1.1...v21.1.2)\n\n- [`53817f7d`](https://github.com/sinonjs/sinon/commit/53817f7d3ab9447001ae7e622361c2f148170965)\n  Upgrade to ESLint 10 and new shared config ([#&#8203;2696](https://github.com/sinonjs/sinon/issues/2696)) (Carl-Erik Kopseng)\n  > - Upgrade to ESLint 10 and new shared config\n  > - Update deps\n- [`d7a682e0`](https://github.com/sinonjs/sinon/commit/d7a682e0a8e8db3111c3e7f8cb238b2c7dfddb0e)\n  fix: move npm-run-all to devDeps ([#&#8203;2694](https://github.com/sinonjs/sinon/issues/2694)) (Avi Vahl)\n  > used only during dev, and caused a considerable dep count jump downstream\n- [`5b8720ec`](https://github.com/sinonjs/sinon/commit/5b8720ec579787f4830fcb40cf97c9d2744ade74)\n  use latest shared eslint-config (Carl-Erik Kopseng)\n\n*Released by [Carl-Erik Kopseng](https://github.com/fatso83) on 2026-04-11.*\n\n### [`v21.1.1`](https://github.com/sinonjs/sinon/blob/HEAD/CHANGES.md#2111)\n\n[Compare Source](https://github.com/sinonjs/sinon/compare/v21.1.0...v21.1.1)\n\n- [`3c8b023b`](https://github.com/sinonjs/sinon/commit/3c8b023b942b7cbd235b3804e81a36293f1c1b1a)\n  Update deps (Carl-Erik Kopseng)\n- [`2eabf5da`](https://github.com/sinonjs/sinon/commit/2eabf5dabdc242dd1cba1d6f0ffdbbfdf026da2b)\n  fix([#&#8203;2692](https://github.com/sinonjs/sinon/issues/2692)): Remove ESM-only supports-color as it breaks CJS exports ([#&#8203;2693](https://github.com/sinonjs/sinon/issues/2693)) (Carl-Erik Kopseng)\n  > - fix([#&#8203;2692](https://github.com/sinonjs/sinon/issues/2692)): Remove ESM-only supports-color as it breaks CJS exports\n\n*Released by [Carl-Erik Kopseng](https://github.com/fatso83) on 2026-04-10.*\n\n### [`v21.1.0`](https://github.com/sinonjs/sinon/blob/HEAD/CHANGES.md#2110)\n\n[Compare Source](https://github.com/sinonjs/sinon/compare/v21.0.3...v21.1.0)\n\n- [`0a5526c5`](https://github.com/sinonjs/sinon/commit/0a5526c54b44885cd0e85fb3c42218e75caa93ee)\n  updated deps (Carl-Erik Kopseng)\n- [`5262204f`](https://github.com/sinonjs/sinon/commit/5262204f018503e7f22e82f53cc776edda38d88e)\n  fix: build artifacts before running bundled tests (Carl-Erik Kopseng)\n- [`819bb64b`](https://github.com/sinonjs/sinon/commit/819bb64b5b83e4811fabeaed1d21cef677647c34)\n  Migration to ECMAScript modules (ESM) ([#&#8203;2683](https://github.com/sinonjs/sinon/issues/2683)) (Carl-Erik Kopseng)\n  > This allowed us to finally consume ESM-only dependencies and has broken us free from some CJS shackes. Now produce the same API surface for CJS consumers, as well, by generating `./lib`\n  >\n  > - Modern ignores 😁\n  > - test: add distribution harness\n  > - test: verify packed cjs and esm entrypoints\n  > - test: lock distribution api manifest\n  > - test: smoke test built pkg artifacts\n  > - docs: require contract tests for package migration\n  > - test: guard esm migration regressions\n  > - docs: require contract gate for esm migration\n  > - build: generate cjs lib from esm source entries\n  > - refactor: port root api surface to esm\n  > - build: clean port of root api to esm\n  > - docs: include implementation plans\n  > - fix: align lint and smoke tests with esm migration\n  > - refactor: complete esm port of all core components\n  > - refactor: finalize esm migration with sandbox and naming fixes\n  > - fix: finish esm migration stabilization\n  > - chore: stop tracking generated lib output\n  > - remove plans\n  > - prettier\n  > - linting\n  > - fix: make distribution tests self-contained\n  > - fix: build before coverage test bundle\n  > - refactor: move simple unit tests to src\n  > - refactor: flatten test and coverage script chains\n  > - refactor: use parallel mocha for node tests\n  > - test: restore fake timers cleanup\n  > - refactor: remove node test runner script\n  > - remove unneccessary clutter\n  > - fix: make mocha watch use polling\n  > - simplify\n  > - Increase coverage\n  > - Fix coverage by removing duplicated tests\n  >\n  > These were covering the generated lib/ folder.\n  >\n  > - Move shared util into esm dir\n  > - fix package dep issues\n  > - Adjust coverage\n  > - Upgrade all dependencies\n  >\n  > npx npm-check-updates -u\n- [`cd2bf5a3`](https://github.com/sinonjs/sinon/commit/cd2bf5a3025cc3f2adb51f5065cf7fb0a9721af3)\n  Use newer endpoint (Carl-Erik Kopseng)\n\n*Released by [Carl-Erik Kopseng](https://github.com/fatso83) on 2026-04-09.*\n\n### [`v21.0.3`](https://github.com/sinonjs/sinon/blob/HEAD/CHANGES.md#2103)\n\n[Compare Source](https://github.com/sinonjs/sinon/compare/v21.0.2...v21.0.3)\n\n- [`0494251b`](https://github.com/sinonjs/sinon/commit/0494251bc54c56e7e79258586238db88f0d191b3)\n  fix([#&#8203;2678](https://github.com/sinonjs/sinon/issues/2678)): upgrade samsam to fix buffer comparisons (Carl-Erik Kopseng)\n\n*Released by [Carl-Erik Kopseng](https://github.com/fatso83) on 2026-03-16.*\n\n### [`v21.0.2`](https://github.com/sinonjs/sinon/blob/HEAD/CHANGES.md#2102)\n\n[Compare Source](https://github.com/sinonjs/sinon/compare/v21.0.1...v21.0.2)\n\n- [`024321c4`](https://github.com/sinonjs/sinon/commit/024321c48e670de35098b2555173e25f024db90d)\n  fix: skip Node specific tests in browser env (Carl-Erik Kopseng)\n- [`b836fccb`](https://github.com/sinonjs/sinon/commit/b836fccb8adabd3d116338b19ae1f6a4ccfc7d3e)\n  fix: js-yaml breaking change from v3 to v4 (Carl-Erik Kopseng)\n- [`ebf0c431`](https://github.com/sinonjs/sinon/commit/ebf0c4313f41edfdf71f206c826a8ce7d56f2d2c)\n  docs: add how-to article for stubbing ES module imports ([#&#8203;1832](https://github.com/sinonjs/sinon/issues/1832)) ([#&#8203;2676](https://github.com/sinonjs/sinon/issues/2676)) (Eduard Barrera)\n  > - docs: add how-to article for stubbing ES module imports with esm package\n  >\n  > Adds a comprehensive How-To guide that addresses issue [#&#8203;1832](https://github.com/sinonjs/sinon/issues/1832), documenting\n  > how to configure Node.js to allow Sinon stubs to work with ES modules.\n  >\n  > - Explains why ES module namespace bindings are immutable by spec\n  > - Shows how to use the 'esm' npm package with mutableNamespace: true\n  > - Provides a complete working example with project layout, package.json,\n  >   loader file, source modules, and a full test suite\n  > - Documents limitations (destructured imports, non-standard behavior)\n  > - Replaces the TODO comment in link-seams-commonjs.md with a cross-reference\n  >\n  > Closes [#&#8203;1832](https://github.com/sinonjs/sinon/issues/1832)\n  > Co-authored-by: Eduard Barrera <eduardbar@users.noreply.github.com>\n  > Co-authored-by: Carl-Erik Kopseng <carlerik@gmail.com>\n- [`ebcd506c`](https://github.com/sinonjs/sinon/commit/ebcd506cbb55df6c7d2bda558f58386a218df9be)\n  Fix spies not being reset properly ([#&#8203;2673](https://github.com/sinonjs/sinon/issues/2673)) (simon-id)\n- [`3beab2ba`](https://github.com/sinonjs/sinon/commit/3beab2ba97fe74cdb0f495420ac06652e59835aa)\n  Make doc tests pass with new jQuery (Carl-Erik Kopseng)\n- [`766715c6`](https://github.com/sinonjs/sinon/commit/766715c68a94fd66e9ca79f62c23d07fd1645d4c)\n  build: reduce transitive audit findings (Carl-Erik Kopseng)\n- [`92aaf5c9`](https://github.com/sinonjs/sinon/commit/92aaf5c9d1686a9b4a025c31cb3b0813e7fd2350)\n  build: upgrade eslint config and replace dependency-check (Carl-Erik Kopseng)\n- [`c6aaa871`](https://github.com/sinonjs/sinon/commit/c6aaa8719ea831c43112ff0d0727a35e6bf92731)\n  chore: ignore project worktrees (Carl-Erik Kopseng)\n- [`ef387e8e`](https://github.com/sinonjs/sinon/commit/ef387e8ec6eb692f63844130b4590d018729a723)\n  Upgrade most deps (Carl-Erik Kopseng)\n- [`3cf4e77d`](https://github.com/sinonjs/sinon/commit/3cf4e77d2c20a63a27c0ac14e0186f45761a0b77)\n  docs: improve writing of documentation ([#&#8203;2675](https://github.com/sinonjs/sinon/issues/2675)) (Eduardo de la Cruz Palacios)\n- [`6349032f`](https://github.com/sinonjs/sinon/commit/6349032fc42f01c302e05d3146e489d92fc9dbf9)\n  Check login status before publishing steps are performed (Carl-Erik Kopseng)\n\n*Released by [Carl-Erik Kopseng](https://github.com/fatso83) on 2026-03-04.*\n\n</details>\n\n---\n\n### Configuration\n\n📅 **Schedule**: (UTC)\n\n- Branch creation\n  - At any time (no schedule defined)\n- Automerge\n  - At any time (no schedule defined)\n\n🚦 **Automerge**: Disabled by config. Please merge this manually once you are satisfied.\n\n♻ **Rebasing**: Whenever MR becomes conflicted, or you tick the rebase/retry checkbox.\n\n👻 **Immortal**: This MR will be recreated if closed unmerged. Get [config help](https://github.com/renovatebot/renovate/discussions) if that's undesired.\n\n---\n\n - [ ] <!-- rebase-check -->If you want to rebase/retry this MR, check this box\n\n---\n\nThis MR has been generated by [Mend Renovate CLI](https://github.com/renovatebot/renovate).\n<!--renovate-debug:eyJjcmVhdGVkSW5WZXIiOiI0NC4xMDEuMC1naXRsYWIiLCJ1cGRhdGVkSW5WZXIiOiI0NC4xMDEuMC1naXRsYWIiLCJ0YXJnZXRCcmFuY2giOiJtYWluIiwibGFiZWxzIjpbImF1dG9tYXRpb246Ym90LWF1dGhvcmVkIiwiZGV2b3BzOjpjcmVhdGUiLCJncm91cDo6ZWRpdG9yIGV4dGVuc2lvbnMiLCJtYWludGVuYW5jZTo6ZGVwZW5kZW5jeSIsInNlY3Rpb246OmRldiIsInR5cGU6Om1haW50ZW5hbmNlIl19-->",
+  "createdAt": "2026-10-30T07:09:31Z",
+  "mergedAt": "2026-11-04T02:38:00Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3459",
+  "author": {
+    "username": "gitlab-dependency-update-bot"
+  },
+  "diffRefs": {
+    "baseSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820",
+    "headSha": "2742a5925e125870c85eccbb3433aceb4745a447",
+    "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+  },
+  "diffStatsSummary": {
+    "additions": 209,
+    "deletions": 399,
+    "fileCount": 3
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "juhee.lee"
+      },
+      {
+        "username": "dbernardi"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "2742a5925e125870c85eccbb3433aceb4745a447",
+        "committedDate": "2026-11-02T15:48:19-08:00",
+        "authoredDate": "2026-11-02T15:48:19-08:00"
+      },
+      {
+        "sha": "147fa5d7b4685c4eea97190998eacbd244ae8877",
+        "committedDate": "2026-11-02T13:26:38-08:00",
+        "authoredDate": "2026-11-02T13:26:38-08:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/cea3d61ec729711dca547aeb7372e9c1c1480bc2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4122671070",
+            "body": "### Renovate Comment\n\n\n## What are the next steps?\n\nIf you have been assigned as a reviewer to this Merge Request,\nplease review this Merge Request with the same scrutiny as any community contribution:\n\n1.  Ensure that the dependencies updated meet our standards:\n    - _Security_: Dependencies do not contain malicious code\n    - _Performance_: Dependencies do not bloat the application code or prolong CI times unnecessarily\n    - _Stability_: Pipelines are passing\n\n2.  Review the changes introduced by the version upgrade. Consider using https://my.diffend.io to compare the two versions in case the updated dependency is either a Ruby Gem or a Node.js package, for example to [compare `pg_query` `2.1.0` and `2.1.4`](https://my.diffend.io/gems/pg_query/2.1.0/2.1.4).\n\n3.  Review the upstream changelog or release notes for behavior changes, such as changed status codes, changed defaults, and deprecations. Do this even on patch bumps.\n    - If a change qualifies as a [breaking change](https://docs.gitlab.com/development/api_styleguide/#what-is-a-breaking-change), mark this MR as draft and complete the [breaking-change approval process](https://docs.gitlab.com/development/deprecation_guidelines/#how-do-i-get-approval-to-move-forward-with-a-breaking-change) before merging.\n    - Once approved, or for behavior changes that are [not breaking changes](https://docs.gitlab.com/development/api_styleguide/#what-is-not-a-breaking-change), add a `Changelog: changed` trailer to the commit, consider notifying support, and have a rollback plan before merging.\n\n4.  Check if `bundle install` works locally, in the context of GDK.\n\n5.  If tests are passing and you've reviewed the updated dependencies, execute pipelines in the [context of the main project][main_context]\n\n    This MR is created from a fork, therefore not _all_ jobs (e.g. Danger) might have been executed.\n    Instead of hitting MWPS right away, you might want to wait until the pipeline you've just triggered finished.\n\n    _Note_: This might not be available in projects, in that case merging right away is an option\n\n6.  Assign the current milestone to the MR\n\n7.  Merge away!\n\n## Troubleshooting\n\nWe have assembled some [FAQs] to help reviewers of these kind of merge requests.\n\n<small>\n\n[Improve this message][message_source] – The JSON comment below is for [automation purposes][process].\n\n</small>\n\n[renovate-gitlab-bot]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot\n[main_context]: https://docs.gitlab.com/ee/ci/pipelines/merge_request_pipelines.html#run-pipelines-in-the-parent-project\n[message_source]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/renovate/comment_templates/default.md\n[process]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/process.md\n[FAQs]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/faq.md\n\n\n```json\n{\"labels\":[\"maintenance::dependency\",\"type::maintenance\",\"automation:bot-authored\",\"group::editor extensions\",\"devops::create\",\"section::dev\"],\"assignees\":[\"gitlab-dependency-update-bot\"],\"reviewers\":[\"dbernardi\",\"viktomas\",\"tristan.read\"]}\n```",
+            "createdAt": "2026-10-30T07:09:32Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/efa1a80171e946d00c3539f1f8cf847d3c09a389",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4122671837",
+            "body": "mentioned in issue #593",
+            "createdAt": "2026-10-30T07:09:41Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4c7cb9ffcde6781bf58d5c3e2e530d73799fb80e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4122672199",
+            "body": "requested review from @dbernardi",
+            "createdAt": "2026-10-30T07:09:45Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9414982e9897b19555458a8a4336e6b4a6f70f76",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4122672204",
+            "body": "assigned to @gitlab-dependency-update-bot",
+            "createdAt": "2026-10-30T07:09:45Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e742f2f857eac69e13000c9f71da449ba491229f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4128545164",
+            "body": "added 6 commits\n\n<ul><li>c1ace5f2313bd6ad5abe72fca10df0243ba0d45f...3dcdba7c4307b93c7fd15778c81fb23c7a858cf3 - 5 commits from branch <code>gitlab-org:main</code></li><li>d9d35fd4085554238a91efdfafa9ab597127cf04 - chore(deps): update integration testing</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3459/diffs?diff_id=2156541407&start_sha=c1ace5f2313bd6ad5abe72fca10df0243ba0d45f)",
+            "createdAt": "2026-10-30T23:12:29Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fde5d370a3f8922f4565d2d5e6c48eb8cb262028",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4132274034",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@mosumah` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mosumah) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mosumah.png){width=12} (UTC-5) | `@dmishunov` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dmishunov) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dmishunov.png){width=12} (UTC+1) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/17682312854) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-10-31T18:48:03Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/30177334753521dbff77a21328bee1328351ec8e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4132824381",
+            "body": "approved this merge request",
+            "createdAt": "2026-10-31T19:46:39Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/664c15c21a712186c9d962aaad379200a8797b79",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4136935749",
+            "body": "Merge request already approved.\n\n\nAdding ~\"automation:bot-no-updates\" in order to prevent renovate from updating the MR.\n\nIf you want the MR to be updated again, please remove the label _and_ check the \"rebase checkbox\" in the description.\n\n\n<!-- STOP_RENOVATE_COMMENT -->",
+            "createdAt": "2026-11-02T01:11:27Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e8f6c5d860b39a6bff1bc1f9fdfc860917f6bd49",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4145110586",
+            "body": "added 25 commits\n\n<ul><li>d9d35fd4085554238a91efdfafa9ab597127cf04...5e660a6cc8f9aee750ed5df1d598c898bb940820 - 24 commits from branch <code>gitlab-org:main</code></li><li>147fa5d7b4685c4eea97190998eacbd244ae8877 - chore(deps): update integration testing</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3459/diffs?diff_id=2162845225&start_sha=d9d35fd4085554238a91efdfafa9ab597127cf04)",
+            "createdAt": "2026-11-02T21:26:43Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7e0cc747037bb8579b62e6a8886e491553fc14cb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4145916034",
+            "body": "added 1 commit\n\n<ul><li>2742a5925e125870c85eccbb3433aceb4745a447 - test: load mocha 12 default export in integration runner</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3459/diffs?diff_id=2163187986&start_sha=147fa5d7b4685c4eea97190998eacbd244ae8877)",
+            "createdAt": "2026-11-02T23:48:24Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5385a71749616b9f4cab4c86d524077e286a8c4a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4146301834",
+            "body": "started session [10492981](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10492981) triggered by @dbernardi",
+            "createdAt": "2026-11-03T01:47:30Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/461e5e94a39a08bfe15f966468276c9cbeb3aec3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4146303447",
+            "body": "completed session [10492981](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/10492981)",
+            "createdAt": "2026-11-03T01:48:14Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/67d819e1439acae0c46416e6ff53363c91e74092",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4147082909",
+            "body": "requested review from @juhee.lee",
+            "createdAt": "2026-11-03T05:05:14Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/716fe0e0893dd604059c76db02a33489e2f97da8",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-04T01:45:31Z",
+      "resolvedBy": {
+        "username": "dbernardi"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4147083811",
+            "body": "@juhee.lee I had to rebase this to fix a failing pipeline, mind adding another approval and merging please? :rocket:",
+            "createdAt": "2026-11-03T05:05:33Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4154414354",
+            "body": "Re-running the pipelines to fix the Danger Review job, expired token issue. Set on MWPS!",
+            "createdAt": "2026-11-03T20:21:34Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4b943f91975704d2cc6f68b62bc566a88214c888",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4154403728",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-11-03T20:19:54Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/87d862b9e44f4736818b40aed617cfd74aecd37d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4154410262",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-8) | `@tristan.read` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/tristan.read) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/tristan.read.png){width=12} (UTC+13) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/17721275001) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-11-03T20:21:07Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b60ea53a9147d210372f2ee6c762df44fc87b6dc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4154415416",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-03T20:21:44Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bff4c32b5c9f47e124f2a6c885e7cc40f57b2816",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155962364",
+            "body": "resolved all threads",
+            "createdAt": "2026-11-04T01:45:31Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/027e89b886024bef77a96287a0f61a17c7ca7d70",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4155962390",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-11-04T01:45:32Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5c8a43c778d050aa714e4bc38dfd1969ffb100e9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4156164655",
+            "body": "mentioned in commit e1fa421583d1896d7946af3affec8222951e77e4",
+            "createdAt": "2026-11-04T02:38:03Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0676fc413fb468a1a2c44711a6a0e868e381c655",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4158882128",
+            "body": ":tada: This MR is included in version 7.4.2 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.4.2).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-11-04T11:10:51Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
+}
