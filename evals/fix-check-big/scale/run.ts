@@ -14,6 +14,7 @@ import {
   createRunClaude,
   FIX_CHECK_CALL,
   fixCheckerOn,
+  fixCheckFits,
   fixCheckTokens,
   type RunClaude,
 } from "../../../src/adapters/model/index.ts";
@@ -57,8 +58,12 @@ const window = claudeCodeFixCheckWindow(model);
 const budget =
   values["max-tokens"] === undefined ? window.maxInputTokens : Number(values["max-tokens"]);
 const sized = {
-  fits: (input: FixCheckInput, thread: CheckedThread) =>
-    fixCheckTokens(window, input, thread) <= budget,
+  fits: (input: FixCheckInput, thread: CheckedThread, atMost?: number) =>
+    fixCheckFits(
+      { ...window, maxInputTokens: budget },
+      fixCheckTokens(window, input, thread),
+      atMost,
+    ),
 };
 const runs = Number(values.runs);
 

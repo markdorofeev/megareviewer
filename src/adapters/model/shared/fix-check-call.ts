@@ -72,6 +72,18 @@ export interface FixCheckWindow {
   readonly maxInputTokens: number;
 }
 
+/**
+ * The share of the window a fix check leaves free. The estimate shares its bytes a token with the
+ * transport's passes, and on dense code it runs under the model's count: scale's hono rounds were
+ * 1.84 characters a token, about 4% under Claude Code's 1.9 bytes a token.
+ */
+export const FIX_CHECK_WINDOW_MARGIN = 0.05;
+
+/** Whether a call of `tokens` fits the window, less its margin, and `atMost` when given. */
+export const fixCheckFits = (window: FixCheckWindow, tokens: number, atMost?: number): boolean =>
+  tokens <= Math.floor(window.maxInputTokens * (1 - FIX_CHECK_WINDOW_MARGIN)) &&
+  tokens <= (atMost ?? Number.POSITIVE_INFINITY);
+
 /** The tokens a fix check's call would send, by the transport's estimate. */
 export const fixCheckTokens = (
   window: FixCheckWindow,
@@ -96,7 +108,8 @@ export const fixCheckerOn = (
   /** The evals' fallback asks another effort of it. */
   call: OneCall<FixAnswer> = FIX_CHECK_CALL,
 ): FixChecker => ({
-  fits: (input, thread) => fixCheckTokens(window, input, thread, call) <= window.maxInputTokens,
+  fits: (input, thread, atMost) =>
+    fixCheckFits(window, fixCheckTokens(window, input, thread, call), atMost),
   async check(input, thread, options) {
     const called = await callOn(run, call, fixCheckMessage(thread), {
       ...options,

@@ -49,6 +49,7 @@ import {
   INTERRUPTED_CHECK,
   NO_MODEL,
   OWN_INPUT,
+  OWN_INPUT_TOKENS,
   ownChangesTooLarge,
   planFixChecks,
 } from "./fix-checks.ts";
@@ -449,6 +450,18 @@ describe("planFixChecks", () => {
     expect(plan.input.files).toEqual([file("a.ts", 30)]);
     expect(plan.input.hunks.map(({ hunk }) => hunk.path)).toEqual(["a.ts", "small.ts", "mid.ts"]);
     expect(plan.input.leftOutChanges).toEqual(["big.ts"]);
+  });
+
+  it("caps the other files' changes, but always sends the thread's own file and changes that fit", () => {
+    const own = OWN_INPUT_TOKENS;
+    const whole = input([file("a.ts", own)], [change("a.ts", 10), change("b.ts", 10)]);
+    // The shared input is 10 over what the checker holds; the thread's own file and change, 6 over the cap.
+    const [plan] = planFixChecks(whole, [thread], holding(own + 20));
+    expect(plan?.kind).toBe("own");
+    if (plan?.kind !== "own") return;
+    expect(plan.input.files).toEqual([file("a.ts", own)]);
+    expect(plan.input.hunks.map(({ hunk }) => hunk.path)).toEqual(["a.ts"]);
+    expect(plan.input.leftOutChanges).toEqual(["b.ts"]);
   });
 
   it("leaves out the thread's own file when only its changes fit, and says so", () => {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { FIX_CHECK_CALL, fixCheckerOn, fixCheckTokens } from "./fix-check-call.ts";
+import {
+  FIX_CHECK_CALL,
+  FIX_CHECK_WINDOW_MARGIN,
+  fixCheckerOn,
+  fixCheckTokens,
+} from "./fix-check-call.ts";
 import { inputOfChars, RECORDED_FIX_CHECKS, SIZED_THREAD } from "./fixtures/fix-check-sizes.ts";
 import { FIX_CHECK_SYSTEM_PROMPT, fixCheckMessage, fixCheckPrefix } from "./prompts/fix-check.ts";
 
@@ -37,14 +42,19 @@ describe("fixCheckTokens", () => {
 });
 
 describe("fixCheckerOn's fits", () => {
-  it("holds an input up to the window's input tokens, and not past them", () => {
-    const input = inputOfChars(150_000);
-    const tokens = fixCheckTokens(WINDOW, input, SIZED_THREAD);
-    expect(
-      fixCheckerOn(never, { ...WINDOW, maxInputTokens: tokens }).fits(input, SIZED_THREAD),
-    ).toBe(true);
-    expect(
-      fixCheckerOn(never, { ...WINDOW, maxInputTokens: tokens - 1 }).fits(input, SIZED_THREAD),
-    ).toBe(false);
+  const input = inputOfChars(150_000);
+  const tokens = fixCheckTokens(WINDOW, input, SIZED_THREAD);
+
+  it("holds an input up to the window less its margin, and not past it", () => {
+    const window = (max: number) => ({ ...WINDOW, maxInputTokens: max });
+    const exact = Math.ceil(tokens / (1 - FIX_CHECK_WINDOW_MARGIN));
+    expect(fixCheckerOn(never, window(exact)).fits(input, SIZED_THREAD)).toBe(true);
+    expect(fixCheckerOn(never, window(tokens)).fits(input, SIZED_THREAD)).toBe(false);
+  });
+
+  it("holds it within a smaller number of tokens only when it's asked to", () => {
+    const checker = fixCheckerOn(never, { ...WINDOW, maxInputTokens: 10 * tokens });
+    expect(checker.fits(input, SIZED_THREAD, tokens)).toBe(true);
+    expect(checker.fits(input, SIZED_THREAD, tokens - 1)).toBe(false);
   });
 });

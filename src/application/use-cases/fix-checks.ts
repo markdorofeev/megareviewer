@@ -34,6 +34,15 @@ export const NO_MODEL = "No model has been chosen on this machine yet";
 export const ownChangesTooLarge = (path: string) =>
   `The changes since your review on its file, ${path}, are too large to check`;
 
+/**
+ * The most tokens a thread's own input takes with other files' changes in it. Its own file and the
+ * changes on it always go, up to the model's window; the cap limits only the changes on other files,
+ * so the call stays near a shared input's size: filling it to a 400k-token window would write a
+ * cache of its own for each thread, about $1.5 and 8 s a thread on Sonnet, where the adversarial
+ * eval's own-file inputs, with no other files' changes at all, were right 8 of 8 times at $0.015.
+ */
+export const OWN_INPUT_TOKENS = 60_000;
+
 /** What a call's record says when it got an input of its own. */
 export const OWN_INPUT =
   "Checked with an input of its own: the round's shared input is too large for the model";
@@ -57,9 +66,10 @@ const changesSize = (hunks: FixCheckInput["hunks"]): number =>
 
 /**
  * A thread's own input when the shared one doesn't fit: its file whole and the changes on it, then
- * the changes on other files, smallest first, while they fit. A file's changes are in whole or left
- * out, never cut, and the input names those left out. When its file doesn't fit with its changes,
- * the file is left out and says so; null when even its changes alone don't fit.
+ * the changes on other files, smallest first, while the input stays within `OWN_INPUT_TOKENS`. A
+ * file's changes are in whole or left out, never cut, and the input names those left out. When its
+ * file doesn't fit the window with its changes, the file is left out and says so; null when even
+ * its changes alone don't fit.
  */
 const ownInput = (
   whole: FixCheckInput,
@@ -98,7 +108,7 @@ const ownInput = (
   let over = others.length + 1;
   while (over - fit > 1) {
     const middle = Math.floor((fit + over) / 2);
-    if (checker.fits(withOthers(middle, files), thread)) fit = middle;
+    if (checker.fits(withOthers(middle, files), thread, OWN_INPUT_TOKENS)) fit = middle;
     else over = middle;
   }
   return withOthers(fit, files);

@@ -83,8 +83,9 @@ export interface FixChecker {
   /**
    * Whether the input and the thread fit the model's window, as the transport counts the prompt
    * it would send: the same estimate its analysis makes of a pass's, less room for the answer.
+   * With `atMost`, they must also come to no more than that many tokens.
    */
-  fits(input: FixCheckInput, thread: CheckedThread): boolean;
+  fits(input: FixCheckInput, thread: CheckedThread, atMost?: number): boolean;
   check(
     input: FixCheckInput,
     thread: CheckedThread,

@@ -4,7 +4,7 @@
 **Depends on:** 103
 **Owns:**
 - The fix check's size, input, fallback and line check in `src/domain/review/fix-check.ts` and `src/application/use-cases/fix-checks.ts`.
-- What each `FixChecker` says it can hold, in `src/application/ports/` and each transport under `src/adapters/model/`.
+- What each `FixChecker` says it can hold, in `src/application/ports/` and each transport under `src/adapters/model/`, and its wiring in `src/cli/model-access.ts`.
 - Outdated threads' lines as the reviewer saw them, through the ports that read a file at a commit.
 - The prompt's rendering of the new input parts, but not its instructions.
 - The fix check's golden set in `evals/fix-check-cases.ts`.
@@ -55,12 +55,14 @@ Today an input over the limit leaves out the largest files, which are the thread
 The new order:
 1. **The shared input,** as now, when it fits. One prefix is cached for the round.
 2. **Otherwise, per thread:**
-   - Its own file whole, and the changes since the review on that file.
-   - Then, while they fit, the changes on other files, smallest first.
+   - Its own file whole, and the changes since the review on that file, always, up to the model's window.
+   - Then the changes on other files, smallest first, while the whole input stays within 60k tokens (`OWN_INPUT_TOKENS`). The cap limits only these extras.
    - The input names what it left out, as it does now, so the model knows a fix elsewhere may be unseen.
 3. **If even its own file's changes don't fit,** that thread fails with why, as now.
 
 In the adversarial session's own-file variant this checked 4 of the 5 threads the product gave up on. It made 8 calls, all right, none wrongly addressed, at $0.015 a thread.
+
+**Why the cap:** filling each thread's input to the window, as this decision first said, makes each such thread write a cache of its own: on the adversarial re-indent each of three threads sent ~347k tokens, $1.39 and 6–8 s a first call, so a 10-thread PR would be a $15 check the reviewer never asked for. With the cap, the same threads sent ~51k tokens, $0.21 and 2–3.5 s, all right (Notes). The own-file variant needed no extras at all.
 
 Nothing is cut or dropped silently: each call's record says which input it got. Rejected:
 - Leaving out hunks with a mechanical proof first: it didn't help in the adversarial session, since no proof covers re-indentation, by design.
@@ -170,7 +172,10 @@ Keep the spend under $40 at API prices, and print the estimate before each run. 
 - **Step 2, the per-thread fallback** (`planFixChecks`, exported for the evals, which plan their rounds through it on Claude Code's count, `evals/fix-check-big/sized.ts`).
   - A thread the shared input doesn't fit gets its own; the others keep the shared one and its cache. When its file doesn't fit beside its changes, the file is left out, `too-large`, and its changes still go: D1's case, a thread on a file too large for any input, is checked on its changes rather than failed. It fails only when the changes on its file don't fit.
   - The most other files that fit is found by halving, since each file's changes only add to the prompt: a few renders a thread, not one a file.
-  - **Each input of its own fills to the model's limit,** as the doc says ("while they fit"), so each such thread writes a cache of its own, up to 400k tokens: reformat's three threads each sent ~347k tokens, $1.39 and 6–8 s for the first call, against $0.015 a thread for 2026-12-19's own-file arm, which had only its own file's changes. Raised with the coordinator.
-  - Adversarial re-run, reformat and generated-new, 2 runs: 8 of 8 calls right, no false *addressed*. B1, the one-line fix hidden in the 98,000-line re-indent, *addressed* both runs; B2 and B3 *not addressed*; generated-new's D2 *unclear*, its claimed fix in a file whose changes are left out. D1 on generated-new still fails without a call: the regenerated file's interdiff alone is ~4,200 lines, over the limit. 2026-12-19's product made no call for any of these. $4.31.
+  - **Capped at 60k tokens, on the coordinator's decision.** As first built, an input of its own filled to the model's limit ("while they fit"), so each such thread wrote a cache of its own, up to 400k tokens. The cap went into a commit after step 2's, which was already pushed.
+  - **Adversarial, reformat and generated-new, 2 runs, uncapped then capped:** 8 of 8 calls right both times, no false *addressed*. B1, the one-line fix hidden in the 98,000-line re-indent, *addressed* every run; B2 and B3 *not addressed*; generated-new's D2 *unclear* or *not addressed*, its claimed fix in a file whose changes are left out. Uncapped, each reformat thread sent ~347k tokens: $1.39 and 6.0–8.1 s for its first call, $4.31 in all. Capped, ~51k tokens: $0.21 and 2.3–3.5 s, then $0.008–0.010 and 1.5–3.2 s from the cache, $0.65 in all. D1 on generated-new still fails without a call: the regenerated file's interdiff alone is ~4,200 lines, over the window. 2026-12-19's product made no call for any of these.
+  - **Scale at 10k, capped, T1, T9 and T10, 2 runs:** the shared input (~450k tokens) doesn't fit, so each gets its own, ~52k tokens, $0.21 a thread for the first call and $0.009 from the cache. T1 and T9 *addressed*, right. **T10 is *unclear* both runs**, rightly by what it's shown: its thread is on context.ts, the fix is in hono-base.ts, and hono-base.ts's changes are among the 96 files left out, which the reason says ("whose changes aren't shown"). So the Definition of done's "T10 at 10k is *addressed* with its lines" can't hold on the product's path at 10k any more; it was measured on a shared input with the limit raised to 1M. Step 3 checks the clipping that way, as 2026-12-19 did. $0.66.
+  - The fix check's `fits` keeps 5% of the window free (`FIX_CHECK_WINDOW_MARGIN`), on the coordinator's decision, for step 1's 4% undercount.
+  - `web/src/pages/review/ReviewPage.test.tsx`'s "shows the title and the description's first sentence, rule marks only, and no points" failed in some full runs (an outdated thread's article renders), at step 1's tree too, and passed alone and in the next `pnpm check`: flaky, and nothing here touches the web. Left as it is.
 
 ## Open issues

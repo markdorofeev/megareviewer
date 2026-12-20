@@ -4,6 +4,7 @@
 import {
   claudeCodeFixCheckWindow,
   FIX_CHECK_CALL,
+  fixCheckFits,
   fixCheckTokens,
 } from "../../src/adapters/model/index.ts";
 import type {
@@ -19,7 +20,8 @@ export const claudeCodeSized = (
 ): Pick<FixChecker, "fits"> => {
   const window = claudeCodeFixCheckWindow(model);
   return {
-    fits: (input, thread) => fixCheckTokens(window, input, thread, call) <= window.maxInputTokens,
+    fits: (input, thread, atMost) =>
+      fixCheckFits(window, fixCheckTokens(window, input, thread, call), atMost),
   };
 };
 

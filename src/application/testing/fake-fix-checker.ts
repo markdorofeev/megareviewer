@@ -58,8 +58,10 @@ export class FakeFixChecker implements FixChecker {
     this.capacity = options.capacity ?? Number.POSITIVE_INFINITY;
   }
 
-  fits(input: FixCheckInput, thread: CheckedThread): boolean {
-    return fakeFixCheckSize(input, thread) <= this.capacity;
+  /** `atMost` is in the fake's size, as `capacity` is. */
+  fits(input: FixCheckInput, thread: CheckedThread, atMost?: number): boolean {
+    const size = fakeFixCheckSize(input, thread);
+    return size <= this.capacity && size <= (atMost ?? Number.POSITIVE_INFINITY);
   }
 
   script(...answers: Result<FixAnswer, PassError>[]): void {

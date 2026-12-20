@@ -101,8 +101,10 @@ export { createRunOpencode, type RunOpencode } from "./opencode/run-opencode.ts"
 export { EFFORTS, type Effort } from "./shared/effort.ts";
 export {
   FIX_CHECK_CALL,
+  FIX_CHECK_WINDOW_MARGIN,
   type FixCheckWindow,
   fixCheckerOn,
+  fixCheckFits,
   fixCheckTokens,
 } from "./shared/fix-check-call.ts";
 export { advisorOn } from "./shared/guardrail-call.ts";
