@@ -341,8 +341,13 @@ export interface CheckedAnswer {
   readonly verdict: FixVerdict;
   readonly reason: string;
   readonly lines: readonly FixLines[];
-  /** For the call's record: each line range clipped or dropped, and an addressed made unclear. */
+  /** For the call's record: each line range dropped, and an addressed made unclear. */
   readonly problems: readonly string[];
+  /**
+   * For the call's record, as information: each range clipped to the lines it may rest on, which
+   * is the server reading an answer, not the model getting something wrong.
+   */
+  readonly notes: readonly string[];
 }
 
 const named = (lines: FixLines): string =>
@@ -469,6 +474,7 @@ export const checkAnswer = (
     : "not in the changes since the last review";
   const kept: FixLines[] = [];
   const problems: string[] = [];
+  const notes: string[] = [];
   for (const lines of answer.lines) {
     const pieces = clip(lines, allowed);
     kept.push(...pieces);
@@ -478,14 +484,14 @@ export const checkAnswer = (
       pieces[0]?.startLine !== lines.startLine ||
       pieces[0]?.line !== lines.line
     ) {
-      problems.push(
+      notes.push(
         `Clipped ${named(lines)} to ${pieces.map(named).join(", ")}: the rest is ${outside}`,
       );
     }
   }
   if (answer.verdict === "addressed" && kept.length === 0) {
     problems.push("Addressed with no line in the changes since the last review: made unclear");
-    return { verdict: "unclear", reason: answer.reason, lines: kept, problems };
+    return { verdict: "unclear", reason: answer.reason, lines: kept, problems, notes };
   }
-  return { verdict: answer.verdict, reason: answer.reason, lines: kept, problems };
+  return { verdict: answer.verdict, reason: answer.reason, lines: kept, problems, notes };
 };

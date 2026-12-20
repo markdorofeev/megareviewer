@@ -273,6 +273,31 @@ describe("checkFixes", () => {
     }
   });
 
+  it("notes a range it clipped on the call, without counting it a problem", async () => {
+    const { useCases, checker, store, idle, id } = await setup({ threads: [TTL] });
+    checker.scriptFor(
+      TTL.path,
+      ok({
+        verdict: "addressed",
+        reason: "The TTL is half an hour now.",
+        lines: [{ path: TTL.path, side: "new", startLine: 3, line: 5 }],
+      }),
+    );
+    await useCases.checkFixes(id);
+    await idle();
+    const [check] = await store.getFixChecks(id, head);
+    expect(check).toMatchObject({
+      verdict: "addressed",
+      lines: [{ path: TTL.path, startLine: 4, line: 4 }],
+      call: { outcome: "ok", problems: [] },
+    });
+    expect(check?.call?.notes).toEqual([
+      expect.stringMatching(
+        /^Clipped src\/services\/receipts\.ts:3-5 \(new\) to src\/services\/receipts\.ts:4 \(new\)/,
+      ),
+    ]);
+  });
+
   it("gives each call the shared input and its thread, with whose words are whose", async () => {
     const { useCases, checker, idle, id } = await setup();
     await useCases.checkFixes(id);
@@ -556,11 +581,17 @@ describe("checkFixes on a large file", () => {
     await useCases.checkFixes(id);
     await idle();
     const stored = await store.getFixChecks(id, head);
-    expect(stored.find((one) => one.threadId === ROUTE.id)?.call?.problems).toEqual([
-      OWN_INPUT,
-      `Left out of the input as too large for the model: ${ROUTE.path}`,
-    ]);
-    expect(stored.find((one) => one.threadId === TTL.id)?.call?.problems).toEqual([OWN_INPUT]);
+    expect(stored.find((one) => one.threadId === ROUTE.id)?.call).toMatchObject({
+      outcome: "problems",
+      problems: [`Left out of the input as too large for the model: ${ROUTE.path}`],
+      notes: [OWN_INPUT],
+    });
+    // Its own input is how the server read it, not something wrong with the answer.
+    expect(stored.find((one) => one.threadId === TTL.id)?.call).toMatchObject({
+      outcome: "ok",
+      problems: [],
+      notes: [OWN_INPUT],
+    });
     expect(stored.map((one) => one.state)).toEqual(["done", "done"]);
     const byPath = new Map(checker.calls.map((call) => [call.thread.path, call.input] as const));
     expect(byPath.get(TTL.path)?.files.map((one) => one.path)).toEqual([TTL.path]);

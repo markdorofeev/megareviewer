@@ -543,6 +543,13 @@ const CallRow = ({
             ))}
           </ul>
         )}
+        {call.notes !== undefined && (
+          <ul data-slot="call-notes" className="mt-1 pl-4 text-muted-foreground">
+            {call.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        )}
         <ReadLog call={call} />
         <SearchLog call={call} />
         {call.session !== undefined && (

@@ -81,12 +81,12 @@ for (const name of readdirSync(RESULTS).filter((one) => one.startsWith("2026-12-
     totals.falseNow += now.falseAddressed ? 1 : 0;
     totals.droppedThen += call.problems.filter((problem) => DROPPED.test(problem)).length;
     totals.droppedNow += checked.problems.filter((problem) => problem.startsWith("Dropped")).length;
-    totals.clippedNow += checked.problems.filter((problem) => problem.startsWith("Clipped")).length;
+    totals.clippedNow += checked.notes.length;
     if (checked.verdict !== call.kept || call.problems.length > 0) {
       changed.push(
         `${name.slice(25, -5)} ${call.thread}: ${call.answered}, kept ${call.kept} with ${call.lines.length} ranges then; ` +
           `now ${checked.verdict} with ${checked.lines.map((l) => `${l.path}:${l.startLine}-${l.line}`).join(", ") || "none"}` +
-          `${checked.problems.length > 0 ? ` (${checked.problems.join("; ")})` : ""}`,
+          `${[...checked.problems, ...checked.notes].length > 0 ? ` (${[...checked.problems, ...checked.notes].join("; ")})` : ""}`,
       );
     }
   }

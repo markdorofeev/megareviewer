@@ -433,6 +433,46 @@ describe("ModelCalls", () => {
     expect(screen.getByText(/128\.3 s from the first call/)).toBeTruthy();
   });
 
+  it("lists a fix check's notes as they are, an answer without problems still answered", () => {
+    const check: FixCheck = {
+      threadId: "T1",
+      lastReviewHead: "e".repeat(40),
+      state: "done",
+      verdict: "addressed",
+      reason: "Done.",
+      lines: [],
+      error: null,
+      startedAt: "2026-10-21T10:05:00.000Z",
+      endedAt: "2026-10-21T10:05:02.000Z",
+      call: {
+        pass: "fix-check",
+        attempt: 1,
+        startedAt: "2026-10-21T10:05:00.000Z",
+        durationMs: 1_800,
+        outcome: "ok",
+        problems: [],
+        notes: ["Clipped src/a.ts:8-10 (new) to src/a.ts:9 (new): the rest is outside the lines"],
+        error: null,
+        reads: [],
+      },
+      usage: null,
+    };
+    render(
+      <ModelCalls
+        calls={calls}
+        fixChecks={[{ check, thread: "Cap the total wait" }]}
+        option={fixtureAnalysisView.analysis.modelOption}
+        transcriptUrl={(transcript) => `/t/${transcript}`}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
+    const last = within(screen.getByRole("dialog")).getAllByRole("row").at(-1);
+    expect(last?.textContent).toContain("✓ Answered");
+    expect(last?.querySelector("[data-slot=call-notes]")?.textContent).toContain(
+      "Clipped src/a.ts:8-10",
+    );
+  });
+
   it("lists each thread's fix check after the questions, with its thread's words, and not one checking", () => {
     const fixCheck = (threadId: string, done: boolean): FixCheck => ({
       threadId,

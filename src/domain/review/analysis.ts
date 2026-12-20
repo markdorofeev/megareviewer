@@ -191,6 +191,12 @@ export const ModelCall = z
     outcome: ModelCallOutcome,
     /** What the checks found wrong with the answer: what a retry is told, or what was dropped or mended. */
     problems: z.array(z.string()).readonly(),
+    /**
+     * What the server did with the call that's nothing wrong with it, such as the input it gave
+     * a fix check or the cited lines it clipped to the changes. Absent when none, and on calls
+     * stored before.
+     */
+    notes: z.array(z.string()).readonly().optional(),
     error: ModelError.nullable(),
     /** What it read of the harness, in order. Empty for a call without the read tool. */
     reads: z.array(HarnessRead).readonly().default([]),

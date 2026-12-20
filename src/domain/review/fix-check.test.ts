@@ -207,6 +207,7 @@ describe("checkAnswer", () => {
       reason: "The amount is checked before paying.",
       lines: [...answer().lines, test],
       problems: [],
+      notes: [],
     });
   });
 
@@ -240,8 +241,10 @@ describe("checkAnswer", () => {
       NOW,
     );
     expect(checked.lines).toEqual([{ path: "src/charge.ts", side: "new", startLine: 4, line: 5 }]);
-    expect(checked.problems).toEqual([
+    expect(checked.notes).toEqual([
       "Clipped src/charge.ts:4-9 (new) to src/charge.ts:4-5 (new): the rest is not in the changes since the last review",
+    ]);
+    expect(checked.problems).toEqual([
       "Dropped src/other.ts:2 (new): not in the changes since the last review",
       "Dropped src/charge.ts:40 (old): not in the changes since the last review",
     ]);
@@ -257,7 +260,9 @@ describe("checkAnswer", () => {
       NOW,
     );
     expect(checked.lines).toEqual([{ ...past, line: 5 }]);
-    expect(checked.problems).toHaveLength(1);
+    // A clip is the server reading the answer, not something wrong with it.
+    expect(checked.problems).toEqual([]);
+    expect(checked.notes).toHaveLength(1);
   });
 
   it("keeps a range across two hunks as its piece in each", () => {
@@ -279,7 +284,7 @@ describe("checkAnswer", () => {
       { ...across, startLine: 3, line: 5 },
       { ...across, startLine: 22, line: 24 },
     ]);
-    expect(checked.problems).toEqual([
+    expect(checked.notes).toEqual([
       "Clipped src/charge.ts:3-24 (new) to src/charge.ts:3-5 (new), src/charge.ts:22-24 (new): the rest is not in the changes since the last review",
     ]);
   });

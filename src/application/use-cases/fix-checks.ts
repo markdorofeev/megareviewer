@@ -229,14 +229,13 @@ export const checkedThread = (
   })),
 });
 
-/** What a call's record says of the input it got: its own, and what it left out. */
-const inputNotes = (plan: FixCheckPlan): string[] => {
+/** What a call's record says of what its input left out, which the model didn't see. */
+const leftOutOf = (plan: FixCheckPlan): string[] => {
   if (plan.kind === "failed") return [];
   const { input } = plan;
   const tooLarge = input.files.flatMap((file) => (file.leftOut === "too-large" ? [file.path] : []));
   const changes = input.leftOutChanges ?? [];
   return [
-    ...(plan.kind === "own" ? [OWN_INPUT] : []),
     ...(tooLarge.length === 0
       ? []
       : [`Left out of the input as too large for the model: ${tooLarge.join(", ")}`]),
@@ -246,6 +245,12 @@ const inputNotes = (plan: FixCheckPlan): string[] => {
           `Left out of the input as too large for the model, the changes on: ${changes.join(", ")}`,
         ]),
   ];
+};
+
+/** The call's notes, when it has any: the record has none rather than an empty list. */
+const notesOf = (...lists: readonly (readonly string[])[]): { notes?: readonly string[] } => {
+  const notes = lists.flat();
+  return notes.length === 0 ? {} : { notes };
 };
 
 /** Runs at most `limit` tasks at once, in the order they're queued. */
@@ -405,10 +410,11 @@ export const createFixCheckUseCases = (
       outcome:
         checked === null
           ? "failed"
-          : checked.problems.length > 0 || inputNotes(plan).length > 0
+          : checked.problems.length > 0 || leftOutOf(plan).length > 0
             ? "problems"
             : "ok",
-      problems: [...inputNotes(plan), ...(checked?.problems ?? [])],
+      problems: [...leftOutOf(plan), ...(checked?.problems ?? [])],
+      ...notesOf(plan.kind === "own" ? [OWN_INPUT] : [], checked?.notes ?? []),
       error: error === null ? null : { kind: error.kind, message: error.message },
       reads: [],
       ...(session === undefined ? {} : { session }),
